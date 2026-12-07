@@ -1,0 +1,43 @@
+import { createServerClient, parseCookieHeader, serializeCookieHeader } from "@supabase/ssr";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "~/lib/database.types";
+import { getServerEnv } from "~/lib/env.server";
+
+export type AppSupabaseClient = SupabaseClient<Database>;
+
+/**
+ * A Supabase client acting as the visitor of this request (cookie session, publishable key).
+ * Any cookies or cache headers it needs to send back are collected in `headers`; every response
+ * built from this request must include them.
+ */
+export function createSupabaseServerClient(request: Request): { supabase: AppSupabaseClient; headers: Headers } {
+  const env = getServerEnv();
+  const headers = new Headers();
+  const supabase = createServerClient<Database>(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+    cookies: {
+      getAll() {
+        return parseCookieHeader(request.headers.get("Cookie") ?? "");
+      },
+      setAll(cookies, cacheHeaders) {
+        for (const { name, value, options } of cookies) {
+          headers.append("Set-Cookie", serializeCookieHeader(name, value, options));
+        }
+        for (const [key, value] of Object.entries(cacheHeaders)) {
+          headers.set(key, value);
+        }
+      },
+    },
+  });
+  return { supabase, headers };
+}
+
+/**
+ * Secret-key client that bypasses row-level security. Only for: the outbound delivery worker,
+ * the bootstrap script, and looking up an invitation by token hash.
+ */
+export function createSupabaseAdminClient(): AppSupabaseClient {
+  const env = getServerEnv();
+  return createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}

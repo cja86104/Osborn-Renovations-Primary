@@ -9,6 +9,9 @@ export type TestIdentity = { id: string; email: string; password: string; role: 
 
 const createdUsers: string[] = [];
 const createdSubCompanies: string[] = [];
+const createdJobs: string[] = [];
+// One sign-in per identity per test file: Supabase Auth rate-limits sign-ins per IP.
+const sessions = new Map<string, TestClient>();
 
 function fail(context: string, error: { message: string } | null): never {
   throw new Error(`${context}: ${error?.message ?? "no data returned"}`);
@@ -23,6 +26,29 @@ export async function createSubCompany(name: string, trade: string): Promise<str
   if (error !== null) fail("createSubCompany", error);
   createdSubCompanies.push(data.id);
   return data.id;
+}
+
+export async function createJob(name: string): Promise<string> {
+  const { data, error } = await adminClient().from("jobs").insert({ name }).select("id").single();
+  if (error !== null) fail("createJob", error);
+  createdJobs.push(data.id);
+  return data.id;
+}
+
+/** Fixture-only membership insert (the derive trigger sets job role and sub company from the profile). */
+export async function addMemberAsFixture(jobId: string, userId: string): Promise<void> {
+  const { error } = await adminClient().from("job_members").insert({ job_id: jobId, user_id: userId, job_role: "crew" });
+  if (error !== null) fail("addMemberAsFixture", error);
+}
+
+/** An auth user with no profile yet: what an invitee is between signing in and accepting. */
+export async function createAuthOnlyUser(email?: string): Promise<TestIdentity> {
+  const address = email ?? `t-${randomUUID()}@example.test`;
+  const password = randomBytes(18).toString("base64url");
+  const { data, error } = await adminClient().auth.admin.createUser({ email: address, password, email_confirm: true });
+  if (error !== null) fail("createAuthOnlyUser", error);
+  createdUsers.push(data.user.id);
+  return { id: data.user.id, email: address, password, role: "homeowner" };
 }
 
 export async function createIdentity(input: {
@@ -51,18 +77,26 @@ export async function createIdentity(input: {
 }
 
 export async function signInAs(identity: TestIdentity): Promise<TestClient> {
+  const cached = sessions.get(identity.id);
+  if (cached !== undefined) return cached;
   const env = getTestEnv();
   const client = createClient<Database>(env.url, env.publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   const { error } = await client.auth.signInWithPassword({ email: identity.email, password: identity.password });
   if (error !== null) fail(`signInAs ${identity.role}`, error);
+  sessions.set(identity.id, client);
   return client;
 }
 
 /** Deletes every user and sub company this process created (profiles cascade from auth users). */
 export async function disposeIdentities(): Promise<void> {
+  sessions.clear();
   const admin = adminClient();
+  if (createdJobs.length > 0) {
+    const { error } = await admin.from("jobs").delete().in("id", createdJobs.splice(0));
+    if (error !== null) fail("disposeIdentities jobs", error);
+  }
   for (const id of createdUsers.splice(0)) {
     const { error } = await admin.auth.admin.deleteUser(id);
     if (error !== null) fail(`disposeIdentities user ${id}`, error);

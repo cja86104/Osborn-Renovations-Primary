@@ -47,6 +47,78 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"invitations": {
+                  Row: {
+                    "created_at": string,"display_name": string,"email": string,"expires_at": string,"id": string,"intended_role": Database["public"]['Enums']["app_role"],"invited_by": string,"job_id": string | null,"redeemed_at": string | null,"redeemed_by": string | null,"revoked_at": string | null,"revoked_by": string | null,"sub_company_id": string | null,"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"display_name": string,"email": string,"expires_at": string,"id"?: string,"intended_role": Database["public"]['Enums']["app_role"],"invited_by": string,"job_id"?: string | null,"redeemed_at"?: string | null,"redeemed_by"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"sub_company_id"?: string | null,"token_hash": string
+                  }
+                  Update: {
+                    "created_at"?: string,"display_name"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"intended_role"?: Database["public"]['Enums']["app_role"],"invited_by"?: string,"job_id"?: string | null,"redeemed_at"?: string | null,"redeemed_by"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"sub_company_id"?: string | null,"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invitations_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "invitations_sub_company_id_fkey"
+      columns: ["sub_company_id"]
+isOneToOne: false
+      referencedRelation: "sub_companies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"job_members": {
+                  Row: {
+                    "added_by": string | null,"created_at": string,"id": string,"job_id": string,"job_role": Database["public"]['Enums']["job_role"],"removed_at": string | null,"removed_by": string | null,"sub_company_id": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_by"?: string | null,"created_at"?: string,"id"?: string,"job_id": string,"job_role": Database["public"]['Enums']["job_role"],"removed_at"?: string | null,"removed_by"?: string | null,"sub_company_id"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "added_by"?: string | null,"created_at"?: string,"id"?: string,"job_id"?: string,"job_role"?: Database["public"]['Enums']["job_role"],"removed_at"?: string | null,"removed_by"?: string | null,"sub_company_id"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "job_members_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_members_sub_company_id_fkey"
+      columns: ["sub_company_id"]
+isOneToOne: false
+      referencedRelation: "sub_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_members_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"jobs": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"name": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"labor_rates": {
                   Row: {
                     "created_at": string,"created_by": string | null,"effective_from": string,"id": string,"rate_cents_per_hour": number,"role": Database["public"]['Enums']["app_role"]
@@ -135,11 +207,20 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "app_role":
+            "add_job_member":
+{ Args: { "p_job": string,"p_user": string }; Returns: undefined
+                           },
+"app_role":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["app_role"]
+                           },
+"create_invitation":
+{ Args: { "p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token_hash": string }; Returns: string
                            },
 "current_sub_company":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"is_job_member":
+{ Args: { "p_job": string }; Returns: boolean
                            },
 "is_org_staff":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -147,15 +228,32 @@ isOneToOne: false
 "is_staff":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"job_contacts":
+{ Args: { "p_job": string }; Returns: {
+              "display_name": string,"job_role": Database["public"]['Enums']["job_role"],"phone": string,"user_id": string
+            }[]
+                           },
+"redeem_invitation":
+{ Args: { "p_token_hash": string }; Returns: string
+                           },
+"remove_job_member":
+{ Args: { "p_job": string,"p_user": string }; Returns: undefined
+                           },
+"revoke_invitation":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "set_user_role":
 { Args: { "p_role": Database["public"]['Enums']["app_role"],"p_user": string }; Returns: undefined
                            },
 "set_user_status":
 { Args: { "p_status": Database["public"]['Enums']["user_status"],"p_user": string }; Returns: undefined
+                           },
+"shares_job_with":
+{ Args: { "p_user": string }; Returns: boolean
                            }
           }
           Enums: {
-            "app_role": "owner"|"office"|"crew_lead"|"crew"|"sub"|"homeowner","user_status": "active"|"disabled"
+            "app_role": "owner"|"office"|"crew_lead"|"crew"|"sub"|"homeowner","job_role": "crew_lead"|"crew"|"sub"|"homeowner","user_status": "active"|"disabled"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -271,7 +369,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["owner", "office", "crew_lead", "crew", "sub", "homeowner"],"user_status": ["active", "disabled"]
+            "app_role": ["owner", "office", "crew_lead", "crew", "sub", "homeowner"],"job_role": ["crew_lead", "crew", "sub", "homeowner"],"user_status": ["active", "disabled"]
           }
         }
 } as const

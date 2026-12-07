@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canInvite, jobRoleFor, ORG_ROLES, STAFF_ROLES } from "~/lib/auth/roles";
+import { canInvite, jobRoleFor, ORG_ROLES, roleLabel, STAFF_ROLES } from "~/lib/auth/roles";
 
 describe("canInvite", () => {
   it("lets office invite crew", () => {
@@ -45,5 +45,16 @@ describe("role groups", () => {
   });
   it("staff are owner, office, crew lead and crew", () => {
     expect([...STAFF_ROLES]).toEqual(["owner", "office", "crew_lead", "crew"]);
+  });
+});
+
+describe("roleLabel", () => {
+  it("names every role for people, not code", () => {
+    expect(roleLabel("owner")).toBe("Owner");
+    expect(roleLabel("office")).toBe("Office");
+    expect(roleLabel("crew_lead")).toBe("Crew lead");
+    expect(roleLabel("crew")).toBe("Crew");
+    expect(roleLabel("sub")).toBe("Trade partner");
+    expect(roleLabel("homeowner")).toBe("Homeowner");
   });
 });

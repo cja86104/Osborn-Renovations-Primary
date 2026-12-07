@@ -32,3 +32,16 @@ export function jobRoleFor(role: AppRole): JobRole | null {
       return role;
   }
 }
+
+const ROLE_LABELS: Record<AppRole, string> = {
+  owner: "Owner",
+  office: "Office",
+  crew_lead: "Crew lead",
+  crew: "Crew",
+  sub: "Trade partner",
+  homeowner: "Homeowner",
+};
+
+export function roleLabel(role: AppRole): string {
+  return ROLE_LABELS[role];
+}
