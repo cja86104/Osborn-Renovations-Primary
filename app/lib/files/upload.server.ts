@@ -21,8 +21,9 @@ export type UploadErrorCode = "empty" | "too_large" | "unsupported_type" | "not_
 
 export class UploadError extends Error {
   readonly code: UploadErrorCode;
-  constructor(code: UploadErrorCode, message: string) {
-    super(message);
+  /** `cause` holds the underlying database/storage error for logs; `message` is safe to show the user. */
+  constructor(code: UploadErrorCode, message: string, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
     this.name = "UploadError";
     this.code = code;
   }
@@ -56,18 +57,18 @@ async function storeOne(
     uploaded_by: ctx.user.id,
   });
   if (row.error !== null) {
-    throw new UploadError("not_allowed", "You can't add files here.");
+    throw new UploadError("not_allowed", "You can't add files here.", row.error);
   }
   const stored = await ctx.supabase.storage.from(bucket).upload(path, file.data, {
     contentType: file.mimeType,
     upsert: false,
   });
   if (stored.error !== null) {
-    throw new UploadError("storage_failed", "The file couldn't be stored. Please try again.");
+    throw new UploadError("storage_failed", "The file couldn't be stored. Please try again.", stored.error);
   }
   const ready = await ctx.supabase.from("files").update({ status: "ready" }).eq("id", file.id);
   if (ready.error !== null) {
-    throw new UploadError("storage_failed", "The file couldn't be stored. Please try again.");
+    throw new UploadError("storage_failed", "The file couldn't be stored. Please try again.", ready.error);
   }
 }
 
@@ -109,7 +110,9 @@ export async function uploadFile(ctx: ServerCtx, input: UploadInput): Promise<{ 
     const { error } = await ctx.supabase.from("file_grants").insert(
       input.grants.map((g) => ({ file_id: fileId, user_id: g.userId ?? null, sub_company_id: g.subCompanyId ?? null })),
     );
-    if (error !== null) throw new UploadError("not_allowed", "Only owner or office can share files with specific people.");
+    if (error !== null) {
+      throw new UploadError("not_allowed", "Only owner or office can share files with specific people.", error);
+    }
   }
 
   return { fileId, derivativeIds };

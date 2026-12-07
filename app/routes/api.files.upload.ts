@@ -57,6 +57,7 @@ export async function action({ request }: Route.ActionArgs) {
     return data(result, { status: 201, headers: session.headers });
   } catch (err) {
     if (err instanceof UploadError) {
+      if (err.cause !== undefined) console.error("upload failed", err.code, err.cause);
       return data({ error: err.message }, { status: STATUS[err.code], headers: session.headers });
     }
     throw err;
