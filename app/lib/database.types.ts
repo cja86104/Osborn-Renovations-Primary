@@ -45,7 +45,71 @@ export type Database = {
                     "address_line1"?: string | null,"address_line2"?: string | null,"brand_primary"?: string,"brand_secondary"?: string,"city"?: string | null,"contract_boilerplate"?: string | null,"created_at"?: string,"dba"?: string | null,"deposit_rules"?: string | null,"email"?: string | null,"id"?: boolean,"insurer_name"?: string | null,"insurer_policy_number"?: string | null,"legal_name"?: string,"logo_file_id"?: string | null,"notification_defaults"?: NonNullable<Json>,"payment_terms"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"region"?: string | null,"timezone"?: string,"trades"?: (string)[],"updated_at"?: string,"updated_by"?: string | null,"warranty_terms"?: string | null
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "company_settings_logo_file_fk"
+      columns: ["logo_file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"file_grants": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"file_id": string,"id": string,"sub_company_id": string | null,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"file_id": string,"id"?: string,"sub_company_id"?: string | null,"user_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"file_id"?: string,"id"?: string,"sub_company_id"?: string | null,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "file_grants_file_id_fkey"
+      columns: ["file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "file_grants_sub_company_id_fkey"
+      columns: ["sub_company_id"]
+isOneToOne: false
+      referencedRelation: "sub_companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "file_grants_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"files": {
+                  Row: {
+                    "audience": Database["public"]['Enums']["file_audience"],"bucket": string,"byte_size": number,"created_at": string,"derivative_of": string | null,"height": number | null,"id": string,"job_id": string | null,"mime_type": string,"original_name": string | null,"path": string,"sha256": string,"status": string,"uploaded_by": string | null,"variant": string,"width": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audience": Database["public"]['Enums']["file_audience"],"bucket": string,"byte_size": number,"created_at"?: string,"derivative_of"?: string | null,"height"?: number | null,"id"?: string,"job_id"?: string | null,"mime_type": string,"original_name"?: string | null,"path": string,"sha256": string,"status"?: string,"uploaded_by"?: string | null,"variant"?: string,"width"?: number | null
+                  }
+                  Update: {
+                    "audience"?: Database["public"]['Enums']["file_audience"],"bucket"?: string,"byte_size"?: number,"created_at"?: string,"derivative_of"?: string | null,"height"?: number | null,"id"?: string,"job_id"?: string | null,"mime_type"?: string,"original_name"?: string | null,"path"?: string,"sha256"?: string,"status"?: string,"uploaded_by"?: string | null,"variant"?: string,"width"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "files_derivative_of_fkey"
+      columns: ["derivative_of"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "files_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"invitations": {
                   Row: {
@@ -202,7 +266,13 @@ isOneToOne: false
                            "address_line1"?: string | null,"address_line2"?: string | null,"brand_primary"?: string | null,"brand_secondary"?: string | null,"city"?: string | null,"dba"?: string | null,"email"?: string | null,"legal_name"?: string | null,"logo_file_id"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"region"?: string | null,"timezone"?: string | null,"trades"?: (string)[] | null
                          }
                         Relationships: [
-                    
+                    {
+      foreignKeyName: "company_settings_logo_file_fk"
+      columns: ["logo_file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    }
                   ]
                 }
           }
@@ -213,11 +283,26 @@ isOneToOne: false
 "app_role":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["app_role"]
                            },
+"can_create_file":
+{ Args: { "p_audience": Database["public"]['Enums']["file_audience"],"p_bucket": string,"p_job": string }; Returns: boolean
+                           },
+"can_read_file":
+{ Args: { "p_file": string }; Returns: boolean
+                           },
+"can_read_object":
+{ Args: { "p_bucket": string,"p_name": string }; Returns: boolean
+                           },
+"can_write_object":
+{ Args: { "p_bucket": string,"p_name": string }; Returns: boolean
+                           },
 "create_invitation":
 { Args: { "p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token_hash": string }; Returns: string
                            },
 "current_sub_company":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"file_id_from_object_name":
+{ Args: { "p_name": string }; Returns: string
                            },
 "is_job_member":
 { Args: { "p_job": string }; Returns: boolean
@@ -253,7 +338,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "owner"|"office"|"crew_lead"|"crew"|"sub"|"homeowner","job_role": "crew_lead"|"crew"|"sub"|"homeowner","user_status": "active"|"disabled"
+            "app_role": "owner"|"office"|"crew_lead"|"crew"|"sub"|"homeowner","file_audience": "staff"|"job_team"|"job_shared_homeowner"|"named_users","job_role": "crew_lead"|"crew"|"sub"|"homeowner","user_status": "active"|"disabled"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -369,7 +454,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["owner", "office", "crew_lead", "crew", "sub", "homeowner"],"job_role": ["crew_lead", "crew", "sub", "homeowner"],"user_status": ["active", "disabled"]
+            "app_role": ["owner", "office", "crew_lead", "crew", "sub", "homeowner"],"file_audience": ["staff", "job_team", "job_shared_homeowner", "named_users"],"job_role": ["crew_lead", "crew", "sub", "homeowner"],"user_status": ["active", "disabled"]
           }
         }
 } as const

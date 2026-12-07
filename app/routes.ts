@@ -5,4 +5,6 @@ export default [
   route("auth/callback", "routes/auth.callback.tsx"),
   route("auth/sign-out", "routes/auth.sign-out.tsx"),
   route("invite/:token", "routes/invite.$token.tsx"),
+  route("api/files/upload", "routes/api.files.upload.ts"),
+  route("api/files/:id/url", "routes/api.files.$id.url.ts"),
 ] satisfies RouteConfig;
