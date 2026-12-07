@@ -1,0 +1,87 @@
+@import "tailwindcss";
+@import "./fonts.css";
+
+/*
+ * Direction B design tokens. Brand colors (--brand-*) come from company settings at request time
+ * (see app/lib/theme/brand.ts); everything else here is the product's design system.
+ * Until a brand is set, brand tokens fall back to ink so nothing renders colorless.
+ */
+@theme {
+  --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Hanken Grotesk Variable", "Helvetica Neue", Arial, sans-serif;
+
+  --color-paper: #f7f2ea;
+  --color-paper-deep: #efe6d6;
+  --color-surface: #fffdf9;
+  --color-ink: #16191d;
+  --color-ink-muted: #5d636b;
+  --color-line: #e1d7c5;
+  --color-line-strong: #c9bba3;
+  --color-success: #2f6b4f;
+  --color-warning: #9a6a12;
+  --color-danger: #a3342b;
+
+  --color-brand: var(--brand-primary, #16191d);
+  --color-brand-ink: var(--brand-primary-ink, #ffffff);
+  --color-accent: var(--brand-secondary, #5d636b);
+  --color-accent-ink: var(--brand-secondary-ink, #ffffff);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --shadow-xs: 0 1px 1px rgb(22 25 29 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(22 25 29 / 0.08);
+  --shadow-md: 0 1px 2px rgb(22 25 29 / 0.08);
+  --shadow-lg: 0 2px 6px rgb(22 25 29 / 0.1);
+  --shadow-xl: 0 2px 6px rgb(22 25 29 / 0.1);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  h1 {
+    font-size: clamp(2rem, 4vw, 2.75rem);
+  }
+  h2 {
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+  }
+  h3 {
+    font-size: 1.375rem;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}

@@ -1,9 +1,30 @@
-import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import {
+  isRouteErrorResponse,
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+  useRouteLoaderData,
+} from "react-router";
 
 import type { Route } from "./+types/root";
-import "./app.css";
+import { Toaster } from "./components/ui/toast";
+import { brandCssVariables } from "./lib/theme/brand";
+import "./styles/app.css";
+
+export type RootBrand = { primary: string; secondary: string };
+
+export type RootLoaderData = { brand: RootBrand | null };
+
+/** Company brand colors are wired in Phase 1 Task 10 (company settings); until then no brand is emitted. */
+export function loader(): RootLoaderData {
+  return { brand: null };
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  const data = useRouteLoaderData<RootLoaderData>("root");
+  const brandCss = data?.brand ? brandCssVariables(data.brand) : null;
   return (
     <html lang="en">
       <head>
@@ -11,9 +32,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <Meta />
         <Links />
+        {brandCss !== null && <style>{brandCss}</style>}
       </head>
       <body>
         {children}
+        <Toaster />
         <ScrollRestoration />
         <Scripts />
       </body>
