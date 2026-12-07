@@ -12,7 +12,8 @@
     "db:test": "vitest run --project integration",
     "test:e2e": "playwright test",
     "db:push:test": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-push-test.ts",
-    "db:types": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-types.ts"
+    "db:types": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-types.ts",
+    "bootstrap:owner": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/bootstrap-owner.ts"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "^5.3.1",

@@ -23,6 +23,7 @@ React Router v7 (framework mode) on Vite, deployed to Vercel with `@vercel/react
 | `npm run db:test` | Integration tests against Osborn Testing (`tests/integration`) |
 | `npm run test:e2e` | Playwright: iPhone WebKit + desktop Chromium (`tests/e2e`) |
 | `npm run db:push:test` | Apply `supabase/migrations` to Osborn Testing; asks to confirm (`-- --dry-run` to preview). Reads `TEST_DATABASE_URL` from `.env` or `.env.local` |
+| `npm run bootstrap:owner` | One-time first owner + company record for a new installation (see Commissioning) |
 | `npm run db:types` | Regenerate `app/lib/database.types.ts` from Osborn Testing (reads `TEST_DATABASE_URL`) |
 
 Scripts in `scripts/` are TypeScript run directly by Node 22 (type stripping); they refuse any value that points at the production project.
@@ -48,3 +49,18 @@ Before handing back any work: `npm run typecheck && npm run lint && npm test && 
 ## Design system (direction B)
 
 Photography leads. Instrument Serif for display, Hanken Grotesk for interface text, both self-hosted. Brand colors come from company settings as CSS variables. Tabular figures on amounts. Field screens: 48 px minimum targets, highest contrast. Light theme only. Never: Inter or system-font headings, the default shadcn theme, purple/blue gradients, large soft shadows, glow, emoji icons, decorative card accent bars.
+
+## Commissioning (first owner)
+
+Run once per installation, after its migrations are applied, from the repo folder:
+
+```
+npm run bootstrap:owner -- --target production --confirm <production project ref> \
+  --email <owner email> --name "<owner name>" --company "<legal name>" \
+  --timezone <IANA zone, e.g. America/New_York> --primary "<#RRGGBB>" --secondary "<#RRGGBB>"
+```
+
+It refuses if an owner already exists, requires the explicit target and production confirmation, reads the
+secret key from `.env`/`.env.local`, and deletes the new login again if any later step fails. The owner then
+signs in with an email link and sets a password in their account. Keep Osborn Testing free of a permanent owner:
+the automated tests create and remove their own.
