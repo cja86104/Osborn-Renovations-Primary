@@ -1,0 +1,104 @@
+import { afterAll, describe, expect, it } from "vitest";
+import { deliverDue, enqueueEmail, type EmailTransport, type OutboundEmail } from "~/lib/outbound/queue.server";
+import { MAX_ATTEMPTS } from "~/lib/outbound/rules";
+import { adminClient } from "./support/clients";
+import { getTestEnv } from "./support/env";
+
+const prefix = `test-${crypto.randomUUID()}:`;
+const data = {
+  companyName: "Test Company",
+  inviterName: "Office",
+  recipientName: "Recipient",
+  roleLabel: "Crew",
+  acceptUrl: "https://www.example.com/invite/token",
+  expiresAt: new Date(Date.now() + 86_400_000),
+  timezone: "America/New_York",
+};
+
+function recordingTransport(fail = false): EmailTransport & { sent: OutboundEmail[] } {
+  const sent: OutboundEmail[] = [];
+  return {
+    sent,
+    send(message) {
+      if (fail) return Promise.reject(new Error("provider unavailable"));
+      sent.push(message);
+      return Promise.resolve({ providerId: `prov-${String(sent.length)}` });
+    },
+  };
+}
+
+async function row(key: string) {
+  const { data: r, error } = await adminClient().from("outbound_operations").select("*").eq("operation_key", key).single();
+  if (error !== null) throw new Error(error.message);
+  return r;
+}
+
+afterAll(async () => {
+  getTestEnv();
+  await adminClient().from("outbound_operations").delete().like("operation_key", `${prefix}%`);
+});
+
+describe("outbound queue", () => {
+  it("enqueueing twice with one key creates one row", async () => {
+    getTestEnv();
+    const key = `${prefix}dupe`;
+    const first = await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });
+    const second = await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });
+    expect(first.created).toBe(true);
+    expect(second.created).toBe(false);
+    expect(second.id).toBe(first.id);
+  });
+
+  it("sends, records the provider id and erases the payload", async () => {
+    const key = `${prefix}ok`;
+    await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });
+    const transport = recordingTransport();
+    const result = await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key }, transport);
+    expect(result.sent).toBe(1);
+    expect(transport.sent[0]?.idempotencyKey).toBe(key);
+    expect(transport.sent[0]?.subject).toBe("Test Company invited you");
+    const r = await row(key);
+    expect(r.status).toBe("sent");
+    expect(r.provider_id).toBe("prov-1");
+    expect(r.payload).toBeNull();
+  });
+
+  it("a failed send schedules a retry with backoff and never stores the message body", async () => {
+    const key = `${prefix}retry`;
+    await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });
+    const result = await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key }, recordingTransport(true));
+    expect(result.deferred).toBe(1);
+    const r = await row(key);
+    expect(r.status).toBe("pending");
+    expect(r.attempts).toBe(1);
+    const waitMinutes = (new Date(r.next_attempt_at).getTime() - Date.now()) / 60_000;
+    expect(waitMinutes).toBeGreaterThan(1.5);
+    expect(waitMinutes).toBeLessThan(2.5);
+    expect(r.last_error).toContain("provider unavailable");
+    expect(r.last_error).not.toContain("invite/token");
+  });
+
+  it(`ends in failed after ${String(MAX_ATTEMPTS)} attempts and erases the payload`, async () => {
+    const key = `${prefix}dead`;
+    await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+      await adminClient().from("outbound_operations").update({ next_attempt_at: new Date(Date.now() - 1000).toISOString() }).eq("operation_key", key);
+      await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key }, recordingTransport(true));
+    }
+    const r = await row(key);
+    expect(r.status).toBe("failed");
+    expect(r.attempts).toBe(MAX_ATTEMPTS);
+    expect(r.payload).toBeNull();
+  });
+
+  it("two concurrent deliveries never send the same row twice", async () => {
+    const key = `${prefix}race`;
+    await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });
+    const transport = recordingTransport();
+    await Promise.all([
+      deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key }, transport),
+      deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key }, transport),
+    ]);
+    expect(transport.sent).toHaveLength(1);
+  });
+});

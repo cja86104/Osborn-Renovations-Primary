@@ -5,7 +5,35 @@ export type Database = {
   
   "public": {
           Tables: {
-            "company_financial_settings": {
+            "audit_field_policy": {
+                  Row: {
+                    "columns": (string)[],"table_name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "columns": (string)[],"table_name": string
+                  }
+                  Update: {
+                    "columns"?: (string)[],"table_name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"audit_log": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"actor_type": string,"after": Json | null,"ai_model": string | null,"ai_tool": string | null,"before": Json | null,"id": number,"occurred_at": string,"row_id": string | null,"table_name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"actor_type": string,"after"?: Json | null,"ai_model"?: string | null,"ai_tool"?: string | null,"before"?: Json | null,"id"?: never,"occurred_at"?: string,"row_id"?: string | null,"table_name": string
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"actor_type"?: string,"after"?: Json | null,"ai_model"?: string | null,"ai_tool"?: string | null,"before"?: Json | null,"id"?: never,"occurred_at"?: string,"row_id"?: string | null,"table_name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"company_financial_settings": {
                   Row: {
                     "default_markup_bps": number | null,"id": boolean,"overhead_bps": number | null,"sales_tax_bps": number | null,"updated_at": string,"updated_by": string | null
                   }
@@ -197,6 +225,60 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"notification_prefs": {
+                  Row: {
+                    "email": boolean,"in_app": boolean,"kind": string,"sms": boolean,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "email"?: boolean,"in_app"?: boolean,"kind": string,"sms"?: boolean,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "email"?: boolean,"in_app"?: boolean,"kind"?: string,"sms"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notification_prefs_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notifications": {
+                  Row: {
+                    "body": string | null,"created_at": string,"entity_id": string | null,"entity_type": string | null,"id": string,"kind": string,"link_path": string | null,"read_at": string | null,"recipient_id": string,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string | null,"created_at"?: string,"entity_id"?: string | null,"entity_type"?: string | null,"id"?: string,"kind": string,"link_path"?: string | null,"read_at"?: string | null,"recipient_id": string,"title": string
+                  }
+                  Update: {
+                    "body"?: string | null,"created_at"?: string,"entity_id"?: string | null,"entity_type"?: string | null,"id"?: string,"kind"?: string,"link_path"?: string | null,"read_at"?: string | null,"recipient_id"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_recipient_id_fkey"
+      columns: ["recipient_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"outbound_operations": {
+                  Row: {
+                    "attempts": number,"channel": string,"created_at": string,"id": string,"last_error": string | null,"lease_until": string | null,"next_attempt_at": string,"operation_key": string,"payload": Json | null,"provider_id": string | null,"recipient": string,"sent_at": string | null,"status": string,"template": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"channel": string,"created_at"?: string,"id"?: string,"last_error"?: string | null,"lease_until"?: string | null,"next_attempt_at"?: string,"operation_key": string,"payload"?: Json | null,"provider_id"?: string | null,"recipient": string,"sent_at"?: string | null,"status"?: string,"template": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "attempts"?: number,"channel"?: string,"created_at"?: string,"id"?: string,"last_error"?: string | null,"lease_until"?: string | null,"next_attempt_at"?: string,"operation_key"?: string,"payload"?: Json | null,"provider_id"?: string | null,"recipient"?: string,"sent_at"?: string | null,"status"?: string,"template"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"profile_contacts": {
                   Row: {
                     "email": string,"phone": string | null,"profile_id": string,"updated_at": string
@@ -295,6 +377,30 @@ isOneToOne: false
 "can_write_object":
 { Args: { "p_bucket": string,"p_name": string }; Returns: boolean
                            },
+"claim_outbound":
+{ Args: { "p_key_prefix"?: string,"p_lease_seconds": number,"p_limit": number }; Returns: {
+              "attempts": number,
+"channel": string,
+"created_at": string,
+"id": string,
+"last_error": string | null,
+"lease_until": string | null,
+"next_attempt_at": string,
+"operation_key": string,
+"payload": Json | null,
+"provider_id": string | null,
+"recipient": string,
+"sent_at": string | null,
+"status": string,
+"template": string,
+"updated_at": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "outbound_operations"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "create_invitation":
 { Args: { "p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token_hash": string }; Returns: string
                            },
@@ -317,6 +423,9 @@ isOneToOne: false
 { Args: { "p_job": string }; Returns: {
               "display_name": string,"job_role": Database["public"]['Enums']["job_role"],"phone": string,"user_id": string
             }[]
+                           },
+"notify":
+{ Args: { "p_body": string,"p_entity_id": string,"p_entity_type": string,"p_kind": string,"p_link": string,"p_recipient": string,"p_title": string }; Returns: string
                            },
 "redeem_invitation":
 { Args: { "p_token_hash": string }; Returns: string

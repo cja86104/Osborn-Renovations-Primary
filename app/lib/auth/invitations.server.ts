@@ -1,7 +1,10 @@
-import type { AppRole } from "~/lib/auth/roles";
+import { roleLabel, type AppRole } from "~/lib/auth/roles";
 import type { ServerCtx } from "~/lib/auth/session.server";
 import { createInvitationToken, INVITATION_TTL_DAYS } from "~/lib/auth/tokens.server";
+import { companyDisplayName, getCompanyPublic } from "~/lib/company.server";
 import { getServerEnv } from "~/lib/env.server";
+import { deliverDue, enqueueEmail } from "~/lib/outbound/queue.server";
+import { resendTransportFromEnv } from "~/lib/outbound/resend.server";
 import { createSupabaseAdminClient } from "~/lib/supabase/server.server";
 
 export type CreateInvitationInput = {
@@ -58,4 +61,32 @@ export async function findOpenInvitation(tokenHash: string): Promise<OpenInvitat
   if (data === null || data.redeemed_at !== null || data.revoked_at !== null) return null;
   if (new Date(data.expires_at).getTime() <= Date.now()) return null;
   return { email: data.email, displayName: data.display_name, role: data.intended_role };
+}
+
+/**
+ * Creates the invitation and emails it. The email goes through the durable outbound queue: it is
+ * attempted right away, and if that fails the cron worker keeps retrying.
+ */
+export async function inviteUser(ctx: ServerCtx, input: CreateInvitationInput): Promise<{ invitationId: string }> {
+  const company = await getCompanyPublic(ctx.supabase);
+  if (company === null) throw new InvitationError("Set up the company before inviting people.", "company_missing");
+  const created = await createInvitation(ctx, input);
+  const admin = createSupabaseAdminClient();
+  const operationKey = `invitation:${created.invitationId}`;
+  await enqueueEmail(admin, {
+    operationKey,
+    to: input.email,
+    template: "invitation",
+    data: {
+      companyName: companyDisplayName(company),
+      inviterName: ctx.user.displayName,
+      recipientName: input.displayName,
+      roleLabel: roleLabel(input.role),
+      acceptUrl: created.acceptUrl,
+      expiresAt: created.expiresAt,
+      timezone: company.timezone,
+    },
+  });
+  await deliverDue(admin, { limit: 1, leaseSeconds: 120, keyPrefix: operationKey }, resendTransportFromEnv());
+  return { invitationId: created.invitationId };
 }
