@@ -22,8 +22,10 @@ React Router v7 (framework mode) on Vite, deployed to Vercel with `@vercel/react
 | `npm test` | Unit tests (`tests/unit`) |
 | `npm run db:test` | Integration tests against Osborn Testing (`tests/integration`) |
 | `npm run test:e2e` | Playwright: iPhone WebKit + desktop Chromium (`tests/e2e`) |
-| `npm run db:push:test` | Apply `supabase/migrations` to Osborn Testing (needs `TEST_DATABASE_URL`) |
-| `npm run db:types` | Regenerate `app/lib/database.types.ts` from Osborn Testing |
+| `npm run db:push:test` | Apply `supabase/migrations` to Osborn Testing; asks to confirm (`-- --dry-run` to preview). Reads `TEST_DATABASE_URL` from `.env` or `.env.local` |
+| `npm run db:types` | Regenerate `app/lib/database.types.ts` from Osborn Testing (reads `TEST_DATABASE_URL`) |
+
+Scripts in `scripts/` are TypeScript run directly by Node 22 (type stripping); they refuse any value that points at the production project.
 
 Before handing back any work: `npm run typecheck && npm run lint && npm test && npm run build` must all exit 0.
 

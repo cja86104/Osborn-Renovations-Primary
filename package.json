@@ -11,8 +11,8 @@
     "test": "vitest run --project unit",
     "db:test": "vitest run --project integration",
     "test:e2e": "playwright test",
-    "db:push:test": "supabase db push --db-url \"$TEST_DATABASE_URL\"",
-    "db:types": "supabase gen types typescript --project-id xyxmvyqemvuffzfceodn > app/lib/database.types.ts"
+    "db:push:test": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-push-test.ts",
+    "db:types": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-types.ts"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "^5.3.1",

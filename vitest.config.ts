@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -16,6 +17,7 @@ export default defineConfig({
           include: ["tests/integration/**/*.test.ts"],
           environment: "node",
           fileParallelism: false,
+          env: loadEnv("test", process.cwd(), "TEST_"),
           testTimeout: 30_000,
           hookTimeout: 60_000,
         },
