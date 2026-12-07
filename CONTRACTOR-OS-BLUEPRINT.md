@@ -2,7 +2,7 @@
 
 **Canonical build specification · 7 December 2026 · Allen Code Co.**
 
-**Authority.** Build every company installation from this document. It incorporates the supplied Contractor OS scope and supersedes its build instructions. Kirra supplied the document structure only. Chris approves changes to scope, architecture, dependencies, AI routing and release. All thirteen phases are planned. Implementation, vendor connections, validation and deployment have not been attested here.
+**Authority.** Build every company installation from this document. It incorporates the supplied Contractor OS scope and supersedes its build instructions. Kirra supplied the document structure only. Chris approves changes to scope, architecture, dependencies, AI routing and release. All core phases (1–13 plus Phase 2B, the public website) are planned. Implementation, vendor connections, validation and deployment have not been attested here.
 
 **How to use this file.** Start with the system diagrams and locked decisions, then work one numbered phase at a time. A feature described in an earlier screen belongs to the phase that delivers its underlying transaction. Only expose actions whose production workflow exists. Read the phase and its acceptance gate again before handing it back.
 
@@ -61,6 +61,10 @@ These are settled and are not reopened during the build.
 | Image generation | xAI Grok Imagine Image 2.0 through OpenRouter, for design previews. Swappable by config. |
 | Speech | Same setup as Auntie's Tykes: Whisper Large v3 Turbo pinned to Groq for speech-to-text, Gemini Flash Lite TTS with a GPT-4o mini TTS fallback for speech-out. |
 | Platform | Phone-first PWA. Must work in Safari on iPhone. |
+| Framework | React Router v7 in framework mode on Vite, deployed to Vercel with the official React Router preset. Replaces Next.js (amended 7 Dec 2026). |
+| Public website | Built into the same app as Phase 2B: server-rendered public pages fed by company settings, the intake form and the portfolio (added 7 Dec 2026). |
+| Visual system | Direction B, "custom-builder brochure": photography leads, Instrument Serif display with Hanken Grotesk text, brand colors from company settings applied as CSS variables, light theme. No default component-library look (added 7 Dec 2026). |
+| Email | Resend, used as Supabase Auth's custom SMTP and for app notifications (decided 7 Dec 2026). |
 | Reuse | Fresh repo, built from scratch. Renovation OS and Auntie's Tykes are reference only: no code is copied, and nothing in either repo is changed. Vision Home AI is not used. |
 | Budget and timeline | Owned by Chris, not part of this spec. |
 
@@ -86,21 +90,21 @@ Rules:
 
 ## Architecture and stack
 
-One Next.js app on Vercel, one Supabase project, and every AI call going through one OpenRouter client.
+One React Router (Vite) app on Vercel, one Supabase project, and every AI call going through one OpenRouter client.
 
 | Layer | Choice |
 | --- | --- |
-| App | Next.js App Router, TypeScript strict, Tailwind, shadcn/ui |
+| App | React Router v7 framework mode on Vite, TypeScript strict, Tailwind, shadcn/ui restyled to the visual system. Secret-bearing modules are named `*.server.ts` so they never ship to the browser |
 | Mobile | Installable PWA, phone-first, Safari on iPhone is the reference browser |
 | Database | Supabase Postgres with row-level security on every table |
 | Auth | Supabase Auth: email magic link and password for staff, magic link for homeowners and subs |
 | Files | Supabase Storage, private buckets, signed URLs, photos resized on upload |
-| Validation | Zod schema on every route and server action, from the first commit |
+| Validation | Zod schema on every route, loader input and action, from the first commit |
 | Payments | Stripe Checkout and Payment Element for cards and ACH, webhooks at https://www.<domain>/api/stripe/webhook |
 | Accounting | QuickBooks Online API with OAuth 2.0, tokens encrypted at rest |
 | E-sign | Built in: typed or drawn signature, IP, timestamp, document hash, signed PDF stored |
 | PDF | Server-side PDF generation for estimates, contracts, change orders, invoices, lien waivers |
-| Email and SMS | Postmark or Resend for email, Twilio for SMS (confirm which email provider matches Chris's other apps) |
+| Email and SMS | Resend for email (Supabase Auth SMTP and notifications), Twilio for SMS |
 | Jobs and cron | Vercel Cron for reminders, QuickBooks sync retries, expiring COIs |
 | Observability | Langfuse on every OpenRouter call, Vercel logs, Sentry for errors |
 | Tests | Vitest unit tests, Playwright end-to-end, typecheck, lint |
@@ -109,7 +113,7 @@ One Next.js app on Vercel, one Supabase project, and every AI call going through
 
 ```mermaid
 flowchart TD
-    U["Office, field, sub and homeowner surfaces"] --> N["Next.js app and validated server routes"]
+    U["Public site, office, field, sub and homeowner surfaces"] --> N["React Router app and validated server routes"]
     U --> Q["Device queue for field capture"]
     Q --> N
     N --> A["Supabase Auth"]
@@ -139,7 +143,7 @@ Model ids come from environment variables, never hardcoded, using the same confi
 | AI_MODEL_STT_PROVIDER | groq |
 | AI_MODEL_TTS | google/gemini-3.8-flash-lite-tts |
 | AI_MODEL_TTS_FALLBACK | openai/gpt-4o-mini-tts-2025-12-15 |
-| AI_MODEL_TTS_VOICE | To be picked with the client (Erinome is Auntie's Tykes' voice) |
+| AI_MODEL_TTS_VOICE | Per installation, picked with the client. First installation: Erinome |
 
 The required chat workflow takes photographs and PDFs and returns validated structured output. Verify exact model IDs, input modalities, pinned providers and account entitlement before enabling the feature. A mismatch blocks that integration pending Chris’s decision.
 
@@ -147,10 +151,11 @@ Record through MediaRecorder and upload to the transcription route. Prime a shar
 
 ## Build order
 
-Thirteen named sections, built in this order with a stop and sign-off after each. Every section ships complete and production-ready; the order is about dependencies, not about cutting scope.
+Fourteen named sections (Phases 1–13 plus 2B), built in this order with a stop and sign-off after each. Every section ships complete and production-ready; the order is about dependencies, not about cutting scope.
 
 1. Foundation: auth, roles, job membership, company settings, audit log, notifications, file storage.
 2. Leads and CRM: intake form, pipeline, follow-ups.
+2B. Public website: home, services, our work, about, request an estimate, contact, legal pages.
 3. Estimating and proposals: cost library, assemblies, good/better/best options.
 4. Contracts and e-sign: company-owned terms, immutable versions, signing and delivery.
 5. Payments and QuickBooks Online: deposits, milestones, invoices, two-way sync.
@@ -172,6 +177,7 @@ The numbers are the phase sign-off order. Arrows show the earlier records each l
 ```mermaid
 flowchart TD
     A["1 · Identity and permissions"] --> B["2 · Leads and properties"]
+    B --> W["2B · Public website"]
     B --> C["3 · Estimates and proposals"]
     C --> D["4 · Contracts and signatures"]
     D --> E["5 · Billing and QuickBooks"]
@@ -195,6 +201,7 @@ flowchart TD
 | Early surface | What ships in its phase | Later phase that extends it |
 | --- | --- | --- |
 | Foundation and leads | Real job identity, invitations, file audiences and atomic lead conversion | Phase 3 adds sent proposal redemption and acceptance |
+| Public website | Pages, website content editor, native intake form and owner-added showcase projects with recorded consent | Phase 12 publishes closed-out jobs into the same gallery and links real reviews |
 | Proposals, signatures and deposits | Narrow homeowner screens for the specific production action in Phases 3–5 | Phase 6 unifies those screens, messages and payment history |
 | Crew board | Assignment, dependencies and schedule conflict checks | Phase 11 enforces inspection outcomes and insurance blocks |
 | Field app | Durable audio and delivery evidence with real supplier references | Phase 10 matches receipts to POs. Phase 13 transcribes audio |
@@ -252,6 +259,19 @@ Every inquiry becomes a lead with one owner and a next step, so none are lost on
 - Winning a lead creates one job, carries forward the customer, property, photos and any accepted estimate, creates authorized memberships and links the originating lead in one transaction. A unique conversion key makes retries safe. An accepted proposal remains available as an immutable record.
 
 **Phase acceptance.** intake appears with its owner and next action, reminders fire, and two attempts to convert the same eligible lead produce one job with its property, photos and memberships. Phase 3 extends conversion to carry the exact accepted proposal.
+
+## Phase 2B · Public website
+
+The company's public website, built into the same app so the estimate form and the portfolio are live, not copied. Added 7 December 2026.
+
+- Pages: Home; Services (an index and one page per trade offered); Our work (gallery and project pages); About; Request an estimate (the Phase 2 intake form, native on the site); Contact; Privacy policy and Terms.
+- Everything company-specific comes from the installation: name, phone, address, registration identifiers marked for the website, trades and brand colors from company settings. Headlines, service descriptions, About copy and showcase projects are edited by owner or office in a Website area of the office app. Nothing about a company is hard-coded, so each installation gets its own site from the same code.
+- Showcase projects: owner or office can add past projects (title, town, trade, before/after photos, description) after recording the homeowner's consent. They live in `portfolio_items`, introduced here; Phase 12 later publishes closed-out jobs into the same table.
+- Search and speed: server-rendered pages, per-page title and description, sitemap, robots file and LocalBusiness/GeneralContractor structured data from company settings. Published images are resized into several widths with EXIF removed and served from a public bucket that holds only consented, published images.
+- Honesty: no invented testimonials, reviews, awards, years in business or project counts. Reviews appear only when Phase 12 links real ones. A section with no real content is hidden.
+- Launch gate: the site is not pointed at the public domain until the company has supplied a hero photo, the copy is approved, and the minimum number of real showcase projects Chris sets is published.
+
+**Phase acceptance.** every page renders server-side on iPhone Safari and desktop; the estimate form creates a lead with its owner and next action; a showcase project cannot publish without recorded consent; a change to company details appears on the site without a deploy.
 
 ## Phase 3 · Estimating and proposals
 
@@ -642,7 +662,7 @@ Acceptance evidence must support a buyer’s code review, independent security r
 
 - RLS on every table, with tests that try to read and write across roles and jobs and expect to be refused.
 - The Supabase service-role key is used only in server code and never shipped to the browser.
-- Zod validation on every route and server action. Uploads are checked for type and size, and photos have EXIF location stripped from homeowner-shared copies.
+- Zod validation on every route, loader input and action. Uploads are checked for type and size, and photos have EXIF location stripped from homeowner-shared copies.
 - Stripe and QBO webhooks are verified by signature. QBO tokens are encrypted at rest.
 - Rate limits on auth, public forms, AI routes and payment routes.
 - No card or bank numbers ever touch the app; Stripe holds them.
@@ -680,11 +700,17 @@ Target paths below name the responsibilities for the fresh repository. Confirm t
 | Target path | Responsibility |
 | --- | --- |
 | `CONTRACTOR-OS-BLUEPRINT.md` | Canonical scope, roadmap, gates and approved decisions |
-| `app/(office)/`, `app/(field)/`, `app/(portal)/`, `app/(sub)/` | Role-specific screens backed by production data |
-| `app/api/` | Authenticated integrations, callbacks, webhooks, uploads, authorized cron handlers and confirmation routes |
-| `lib/auth/`, `lib/domain/`, `lib/integrations/` | Authorization, business transactions and provider-specific boundaries |
-| `lib/ai/config.ts`, `lib/ai/openrouter.ts` | Validated route configuration and the sole AI transport |
-| `lib/offline/`, `public/` | Durable device queue, manifest, install assets and service worker delivery |
+| `CLAUDE.md` | Repository instructions: commands, standing rules and where things live |
+| `app/routes.ts` | Route configuration |
+| `app/routes/site/` | Public website (Phase 2B) |
+| `app/routes/office/`, `app/routes/field/`, `app/routes/portal/`, `app/routes/sub/` | Role-specific screens backed by production data |
+| `app/routes/api.*` | Resource routes: authenticated integrations, callbacks, webhooks, uploads, authorized cron handlers and confirmation routes |
+| `app/lib/auth/`, `app/lib/domain/`, `app/lib/integrations/` | Authorization, business transactions and provider-specific boundaries (`*.server.ts` where they hold secrets) |
+| `app/lib/ai/config.server.ts`, `app/lib/ai/openrouter.server.ts` | Validated route configuration and the sole AI transport |
+| `app/lib/offline/`, `public/` | Durable device queue, manifest, install assets and service worker delivery |
+| `app/styles/` | Design tokens and self-hosted fonts for the visual system |
+| `scripts/` | Private operational scripts (such as first-owner bootstrap) that read secrets from the environment only |
+| `docs/superpowers/specs/`, `docs/superpowers/plans/` | Approved designs and implementation plans per phase |
 | `supabase/migrations/` | Numbered, reviewed SQL migrations, policies, constraints and transaction functions |
 | `tests/unit/`, `tests/integration/`, `tests/e2e/` | Domain invariants, real database/provider boundaries and end-to-end workflows |
 
@@ -702,7 +728,7 @@ These need answers before or during the section they affect.
 
 - [ ] Company legal name, DBA, chosen identifiers, insurer and coverage details (Phases 1 and 4).
 - [ ] How many staff, crew leads, crew members and regular subs will have logins (Phase 1)
-- [ ] Domain name and email address the app sends from (Phase 1)
+- [x] Domain name (answered 7 Dec 2026 for the first installation). Sender address still open (Phase 1)
 - [ ] Which boroughs and townships they work in most, and their permit offices (Phase 11)
 - [ ] Who approves this company’s contract, change-order and waiver templates, and who can countersign (Phases 4 and 11)?
 - [ ] Their usual deposit and milestone payment structure for each trade (Phase 5)
@@ -712,12 +738,12 @@ These need answers before or during the section they affect.
 - [ ] Warranty length and terms (Phase 12)
 - [ ] Google Business Profile review link (Phase 12)
 - [ ] How much of their roofing work is insurance claims (sets how deep Phase 11's claims tracking goes)
-- [ ] Name and voice for the AI assistant (Phase 13)
-- [ ] Brand colors and logo files (Phase 1)
+- [ ] Name for the AI assistant (Phase 13). Voice answered 7 Dec 2026: Erinome
+- [ ] Logo files (Phase 1). Brand colors answered 7 Dec 2026: navy and tan
 
 ## Build status and standing rules
 
-All thirteen phases start **planned**. A phase changes to **in progress** when Chris starts it and **accepted** only after its evidence and limitations have been reviewed. A later dependency stays assigned to the owning phase. Live product screens use real persisted records, honest empty states and real integrations. No demo mode, seeded sample pricing, fake success paths, placeholder screens or simulated provider responses in the product.
+All core phases start **planned**. A phase changes to **in progress** when Chris starts it and **accepted** only after its evidence and limitations have been reviewed. A later dependency stays assigned to the owning phase. Live product screens use real persisted records, honest empty states and real integrations. No demo mode, seeded sample pricing, fake success paths, placeholder screens or simulated provider responses in the product.
 
 1. Read repository instructions, this blueprint, relevant migrations and actual callers before editing. Confirm the specific phase and its data boundaries. Resolve architecture and schema decisions with Chris before SQL or dependency additions.
 2. Implement one phase in full through its normal entry points. Use the repository’s locked toolchain. Authenticate before private data access, validate mutations and enforce authorization in Postgres and storage. Public intake accepts narrowly validated submissions through a dedicated route. A verified provider or authenticated worker supplies the identity for its own endpoint.
@@ -725,8 +751,22 @@ All thirteen phases start **planned**. A phase changes to **in progress** when C
 4. Recheck the phase against this blueprint. Report full changed paths, deletions, commands and results, outstanding issues, unverified behavior and any client decisions. Deliver complete files when handing off code. Stop for Chris. Chris controls Git, release and deployment.
 5. Maintain one versioned decision history in this document. Amend the affected workflow, schema, diagram and acceptance gate together. A phase report cannot silently redefine the product.
 
+## Decision history
+
+Newest last. Each entry names what changed and where the blueprint now says it.
+
+| Date | Decision | Approved by | Sections amended |
+| --- | --- | --- | --- |
+| 7 Dec 2026 | Framework changed from Next.js App Router to React Router v7 framework mode on Vite, on Vercel | Chris | Locked decisions, Architecture and stack, system diagram, Security, Repository map |
+| 7 Dec 2026 | Public website added to the build as Phase 2B, inside the same app | Chris | Locked decisions, Build order, dependency diagram, Phase handoffs, Phase 2B |
+| 7 Dec 2026 | Visual system set to direction B, custom-builder brochure | Chris | Locked decisions |
+| 7 Dec 2026 | Email provider set to Resend | Chris | Locked decisions, Architecture and stack |
+| 7 Dec 2026 | First installation's TTS voice set to Erinome | Chris | AI model configuration, Open questions |
+| 7 Dec 2026 | Repository license changed from MIT to proprietary, all rights reserved | Chris | License file (this document's License and privacy paragraph already matched) |
+| 7 Dec 2026 | Phase 1 design approved: `docs/superpowers/specs/2026-12-07-osborn-platform-and-foundation-design.md` | Chris | Read with Phase 1 |
+
 ## Optional client work after the core
 
-**Pennsylvania-specific behavior is outside all thirteen core phases.** If the first client requests it after completion, Chris may commission a separate client-only specification with approved templates, requirements, review and acceptance tests. Its subjects may include registration disclosures, deposit restrictions, cancellation notices and timing, prerequisites to work, refund deadlines, special clauses and waiver forms. Do not ship dormant state-specific tables, values, template text, overrides or branches in the reusable application. Ordinary permits, insurance records, waiver collection and contract signing remain company workflows.
+**Pennsylvania-specific behavior is outside all core phases.** If the first client requests it after completion, Chris may commission a separate client-only specification with approved templates, requirements, review and acceptance tests. Its subjects may include registration disclosures, deposit restrictions, cancellation notices and timing, prerequisites to work, refund deadlines, special clauses and waiver forms. Do not ship dormant state-specific tables, values, template text, overrides or branches in the reusable application. Ordinary permits, insurance records, waiver collection and contract signing remain company workflows.
 
 **License and privacy.** Allen Code Co owns and can relicense the source. Each customer receives the agreed license for its installation. Client documents, rates, photos, real jobs, credentials, branding and onboarding notes belong in private deployment configuration and data. Commercial terms, budget and timeline remain with Chris.
