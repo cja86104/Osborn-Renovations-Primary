@@ -1,6 +1,11 @@
-import { type RouteConfig, route } from "@react-router/dev/routes";
+import { index, type RouteConfig, route } from "@react-router/dev/routes";
 
 export default [
+  route("office", "routes/office.tsx", [
+    index("routes/office._index.tsx"),
+    route("notifications", "routes/office.notifications.tsx"),
+    route("account", "routes/office.account.tsx"),
+  ]),
   route("auth/sign-in", "routes/auth.sign-in.tsx"),
   route("auth/callback", "routes/auth.callback.tsx"),
   route("auth/sign-out", "routes/auth.sign-out.tsx"),

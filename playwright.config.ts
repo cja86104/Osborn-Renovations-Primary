@@ -1,11 +1,19 @@
 import { defineConfig, devices } from "@playwright/test";
+import { loadEnv } from "vite";
+
+// Browser tests use the Osborn Testing settings from .env / .env.local (TEST_ values), like npm run dev.
+for (const [key, value] of Object.entries(loadEnv("test", process.cwd(), "TEST_"))) {
+  process.env[key] ??= value;
+}
 
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
+  workers: 1,
   retries: 0,
+  timeout: 60_000,
   reporter: [["list"]],
   use: { baseURL, trace: "retain-on-failure" },
   projects: [
@@ -13,6 +21,6 @@ export default defineConfig({
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
   ],
   ...(process.env.E2E_BASE_URL === undefined
-    ? { webServer: { command: "npm run dev", url: baseURL, reuseExistingServer: true, timeout: 120_000 } }
+    ? { webServer: { command: "npm run dev", url: `${baseURL}/auth/sign-in`, reuseExistingServer: true, timeout: 120_000 } }
     : {}),
 });

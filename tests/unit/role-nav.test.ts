@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { navItemsFor } from "~/lib/auth/nav";
+
+const labels = (items: { label: string }[]) => items.map((i) => i.label);
+
+describe("navItemsFor", () => {
+  it("owner: home, jobs, people, settings, notifications", () => {
+    expect(labels(navItemsFor("owner", { hasUnread: false }))).toEqual(["Home", "Jobs", "People", "Settings", "Notifications"]);
+  });
+  it("office: home, jobs, people, notifications (no settings)", () => {
+    expect(labels(navItemsFor("office", { hasUnread: false }))).toEqual(["Home", "Jobs", "People", "Notifications"]);
+  });
+  it("field, sub and homeowner users: home and notifications only", () => {
+    for (const role of ["crew_lead", "crew", "sub", "homeowner"] as const) {
+      expect(labels(navItemsFor(role, { hasUnread: false }))).toEqual(["Home", "Notifications"]);
+    }
+  });
+  it("links point at the office routes", () => {
+    expect(navItemsFor("owner", { hasUnread: false }).map((i) => i.to)).toEqual([
+      "/office",
+      "/office/jobs",
+      "/office/people",
+      "/office/settings",
+      "/office/notifications",
+    ]);
+  });
+  it("marks Notifications as new when there are unread notifications", () => {
+    const items = navItemsFor("crew", { hasUnread: true });
+    expect(items.find((i) => i.label === "Notifications")?.badge).toBe("new");
+    expect(items.find((i) => i.label === "Home")?.badge).toBeUndefined();
+  });
+  it("has no badge when everything is read", () => {
+    expect(navItemsFor("crew", { hasUnread: false }).some((i) => i.badge !== undefined)).toBe(false);
+  });
+});

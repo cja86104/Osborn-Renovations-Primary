@@ -15,7 +15,8 @@ React Router v7 (framework mode) on Vite, deployed to Vercel with `@vercel/react
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Local dev server |
+| `npm run dev` | Local app on http://localhost:5173 against Osborn Testing |
+| `npm run review:accounts` / `review:clean` | Throwaway sign-ins for every role in Osborn Testing |
 | `npm run build` | Production build |
 | `npm run typecheck` | Route typegen + `tsc --noEmit` |
 | `npm run lint` | ESLint (typescript-eslint strict) |
@@ -62,5 +63,10 @@ npm run bootstrap:owner -- --target production --confirm <production project ref
 
 It refuses if an owner already exists, requires the explicit target and production confirmation, reads the
 secret key from `.env`/`.env.local`, and deletes the new login again if any later step fails. The owner then
-signs in with an email link and sets a password in their account. Keep Osborn Testing free of a permanent owner:
-the automated tests create and remove their own.
+signs in with an email link and sets a password in their account.
+
+## Local review
+
+`npm run dev` always runs against Osborn Testing (it maps the `TEST_` values and refuses production).
+`npm run review:accounts` creates throwaway sign-ins for every role plus a sample job and prints their passwords;
+`npm run review:clean` removes them. Browser tests need `npx playwright install webkit chromium` once.

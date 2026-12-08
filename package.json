@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "react-router dev",
+    "dev": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/dev.ts",
     "build": "react-router build",
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc --noEmit",
@@ -13,7 +13,9 @@
     "test:e2e": "playwright test",
     "db:push:test": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-push-test.ts",
     "db:types": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-types.ts",
-    "bootstrap:owner": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/bootstrap-owner.ts"
+    "bootstrap:owner": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/bootstrap-owner.ts",
+    "review:accounts": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/review-accounts.ts",
+    "review:clean": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/review-accounts.ts --clean"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "^5.3.1",
