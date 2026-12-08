@@ -96,4 +96,4 @@ All six migrations are applied to **Osborn Testing only**. Production has nothin
 
 ## Next step
 Phase 1 Task 10 (company settings screens in the Command Center design, including the map location field — the owner pans
-the map and saves its center and zoom), then Tasks 11–13. The plan's later migration numbers start at 0009.
+the map and saves its center and zoom), then Tasks 11–13. The plan's later migration numbers start at 0011 (0009 and 0010 hold the third-party review fixes).

@@ -5,6 +5,8 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { safeRedirectPath } from "~/lib/auth/redirects";
+import { signOutThisDevice } from "~/lib/auth/session.server";
+import { signInMethodAllowed } from "~/lib/auth/sign-in-method";
 import { getCompanyDisplayName } from "~/lib/company.server";
 import { getServerEnv } from "~/lib/env.server";
 import { createSupabaseServerClient } from "~/lib/supabase/server.server";
@@ -15,6 +17,7 @@ const HOME = "/office";
 const REASONS = {
   inactive: "This account isn't active. Contact the office if you think that's a mistake.",
   "link-expired": "That sign-in link has expired or was already used. Request a new one below.",
+  "email-link": "Homeowners and trade partners sign in with an email link. Request one below.",
 } as const;
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -31,7 +34,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     if (profile !== null) throw redirect(next, { headers });
   }
   const reasonParam = url.searchParams.get("reason");
-  const reason = reasonParam === "inactive" || reasonParam === "link-expired" ? REASONS[reasonParam] : null;
+  const reason =
+    reasonParam === "inactive" || reasonParam === "link-expired" || reasonParam === "email-link" ? REASONS[reasonParam] : null;
   return data({ companyName: await getCompanyDisplayName(supabase), next, reason }, { headers });
 }
 
@@ -61,13 +65,19 @@ export async function action({ request }: Route.ActionArgs) {
   const { supabase, headers } = createSupabaseServerClient(request);
 
   if (input.intent === "password") {
-    const { error } = await supabase.auth.signInWithPassword({ email: input.email, password: input.password });
+    const { data: signedIn, error } = await supabase.auth.signInWithPassword({ email: input.email, password: input.password });
     if (error !== null) {
       const message =
         error.status === 429
           ? "Too many attempts. Wait a minute and try again."
           : "That email and password don't match an active account.";
       return data<ActionResult>({ form: "password", error: message }, { status: 400, headers });
+    }
+    // Passwords are for staff. Homeowners and subs who somehow have one still sign in by email link.
+    const { data: profile } = await supabase.from("profiles").select("role").eq("id", signedIn.user.id).maybeSingle();
+    if (profile !== null && !signInMethodAllowed(profile.role, ["password"])) {
+      await signOutThisDevice(supabase);
+      return data<ActionResult>({ form: "password", error: REASONS["email-link"] }, { status: 400, headers });
     }
     throw redirect(next, { headers });
   }

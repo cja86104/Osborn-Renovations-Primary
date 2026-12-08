@@ -16,7 +16,7 @@ React Router v7 (framework mode) on Vite, deployed to Vercel with `@vercel/react
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Local app on http://localhost:5173 against Osborn Testing |
-| `npm run review:accounts` / `review:clean` | Throwaway sign-ins for every role in Osborn Testing |
+| `npm run review:accounts` / `review:clean` | Throwaway sign-ins for every role in Osborn Testing (passwords for staff; one-time email sign-in links for trade partners and homeowners) |
 | `npm run build` | Production build |
 | `npm run typecheck` | Route typegen + `tsc --noEmit` |
 | `npm run lint` | ESLint (typescript-eslint strict) |
@@ -26,6 +26,7 @@ React Router v7 (framework mode) on Vite, deployed to Vercel with `@vercel/react
 | `npm run db:push:test` | Apply `supabase/migrations` to Osborn Testing; asks to confirm (`-- --dry-run` to preview). Reads `TEST_DATABASE_URL` from `.env` or `.env.local` |
 | `npm run bootstrap:owner` | One-time first owner + company record for a new installation (see Commissioning) |
 | `npm run db:types` | Regenerate `app/lib/database.types.ts` from Osborn Testing (reads `TEST_DATABASE_URL`) |
+| `npm run files:unpublish-originals` | One-off for Osborn Testing before migration 0010: removes originals stored in `public-site` by the old logo upload (`-- --dry-run` to count) |
 
 Scripts in `scripts/` are TypeScript run directly by Node 22 (type stripping); they refuse any value that points at the production project.
 
@@ -39,6 +40,9 @@ Before handing back any work: `npm run typecheck && npm run lint && npm test && 
 - No mock data, placeholders, sample pricing, demo mode or simulated provider responses in product code. Missing company data reads "Not set yet" in settings and is hidden elsewhere.
 - Zod validates every action input, loader param and resource-route body.
 - Authorization is enforced in Postgres (RLS and security-definer functions) and storage policies, not only in the UI.
+- Files: originals never enter the `public-site` bucket; only EXIF-free derivatives are published (`uploadFile` with `publishToSite`). Anything carrying a price (contracts, estimates, change orders, invoices, bids) is shared with a homeowner or sub through `named_users` grants only, never `job_shared_homeowner` or `job_team`, which every job member can read.
+- Access that changes after it was granted is reconciled in the same transaction: a staff role change updates or closes that person's active job memberships, a named grant on a job file needs current job access, and changes that could lower the number of active owners take the shared `lock_active_owners()` lock first.
+- Sign-in methods: staff may use a password; homeowners and subs sign in by email link only, enforced at sign-in and on every protected request (`requireUser`). Sign-out ends this device only (`signOutThisDevice`).
 - Modules that touch secrets are named `*.server.ts`.
 - Supabase projects: production `cggyplbjclillyggwuts` (never touched by tests or tooling here); Osborn Testing `xyxmvyqemvuffzfceodn` for previews, local work and all tests.
 - Secrets live only in `.env` (gitignored) and Vercel. Never put keys or client personal data in tracked files.
@@ -69,7 +73,7 @@ signs in with an email link and sets a password in their account.
 ## Local review
 
 `npm run dev` always runs against Osborn Testing (it maps the `TEST_` values and refuses production).
-`npm run review:accounts` creates throwaway sign-ins for every role plus a sample job and prints their passwords;
+`npm run review:accounts` creates throwaway sign-ins for every role plus a sample job and prints staff passwords and one-time email sign-in links for the trade partner and homeowner (they never get passwords: email links only);
 `npm run review:clean` removes them. Browser tests need `npx playwright install webkit chromium` once.
 
 Dev server notes (Command Center map, 8 Dec 2026): packages that are only imported lazily (the map, 3D and flat-map libraries) must be listed in `optimizeDeps.include` in `vite.config.ts`, or the dev server re-bundles them under a loaded page and React breaks ("Invalid hook call"). MapLibre's worker address is set explicitly in `JobMap.client.tsx` (`setWorkerUrl` with a `?url` import); without it map tiles never load, in dev or in production. After adding packages run `npm ci`, stop the dev server and delete `node_modules\.vite`. Zod stays server-side: importing it into a client-only module pulls it into the browser bundle and the build prints two Rollup "annotation" warnings from zod's own files; validate external data in browser code by hand.

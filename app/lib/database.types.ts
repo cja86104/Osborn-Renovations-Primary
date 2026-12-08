@@ -404,6 +404,9 @@ isOneToOne: false
 "create_invitation":
 { Args: { "p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token_hash": string }; Returns: string
                            },
+"create_invitation_with_email":
+{ Args: { "p_display_name": string,"p_email": string,"p_email_payload": Json,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token_hash": string }; Returns: string
+                           },
 "current_sub_company":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -423,6 +426,9 @@ isOneToOne: false
 { Args: { "p_job": string }; Returns: {
               "display_name": string,"job_role": Database["public"]['Enums']["job_role"],"phone": string,"user_id": string
             }[]
+                           },
+"lock_active_owners":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "notify":
 { Args: { "p_body": string,"p_entity_id": string,"p_entity_type": string,"p_kind": string,"p_link": string,"p_recipient": string,"p_title": string }; Returns: string

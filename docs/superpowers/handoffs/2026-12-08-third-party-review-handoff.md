@@ -1,0 +1,111 @@
+# Handoff · Osborn Renovations · Third-party code review, after Section 2
+
+**Date:** 8 December 2026, afternoon · **Repo:** `cja86104/Osborn-Renovations-Primary` (local: `C:\Users\cjall\Desktop\Osborn-Renovations-Primary`)
+**Read first, in this order:** `CLAUDE.md` → this file → `docs/superpowers/handoffs/2026-12-08-phase-1-handoff.md` (Phase 1 status,
+Command Center, decisions) → `CONTRACTOR-OS-BLUEPRINT.md` and `docs/superpowers/specs/2026-12-07-osborn-platform-and-foundation-design.md`
+as each finding needs them. The ledger with every ruling and finding is `.superpowers/sdd/2026-12-07-phase-1-foundation/progress.md`
+(gitignored, on Chris's disk). Its review entries are headed "Third-party review".
+
+## What is happening
+Phase 1 Tasks 1–10 are built and committed. The last commit is **21e84c1** (Task 10, company settings). Before Tasks 11–13, Chris has a
+**third-party reviewer** going through the code section by section. Chris pastes each section's findings into the chat.
+**Every finding gets fixed, minors included ("THESE ARE NOT SMALL ITEMS THAT SHOULD BE IGNORED. EVER").**
+Chris's next message will be **Section 3's findings**.
+
+Handle each section like this:
+1. Use the superpowers receiving-code-review skill.
+2. Check each finding against the actual files before changing anything. Never guess; report only what the files show.
+3. Write a failing test first (TDD), then fix.
+4. Put database changes in a **new numbered migration**. Never edit an applied one.
+5. Update `CLAUDE.md` and the spec when a rule changes.
+6. Add the finding, its fix and any `Ruling:` lines to the ledger.
+7. Give Chris the exact commands to run, in order.
+
+## Sections so far
+**Section 1 — Auth and users: fixed, and green on Chris's machine.** Migration `0009_invitation_replacement.sql` is applied to
+Osborn Testing. The fixes:
+- Same-site redirect check (`app/lib/auth/redirects.ts`).
+- Homeowners and subs sign in by email link only. This is enforced in `requireUser` from the session's `amr` claim and on the password form (`app/lib/auth/sign-in-method.ts`).
+- Sign-out is this device only (`signOutThisDevice`).
+- One open invitation per email and job: a unique index plus an advisory lock.
+- The invitation and its email are created in one transaction (`create_invitation_with_email`).
+
+**Section 2 — Roles and access: fixed. Migration `0010_access_changes.sql` is applied to Osborn Testing, and its `db:test` run was green.**
+- F1: homeowners never receive an original photo under any audience, named grants included (`can_read_file`).
+- F2: a named grant on a job's file also needs current job access. Removing a person, or a sub company's last member, ends it.
+- F3: originals never enter `public-site`.
+  - The upload route no longer takes a bucket.
+  - `uploadFile(..., publishToSite: true)` keeps the original private and publishes only EXIF-free derivatives. Only owner or office can publish, and only a company image: no job, staff audience, no grants.
+  - Check constraint `files_public_site_derivatives_only`, plus a storage policy that refuses any `/original` object in `public-site`.
+  - The company logo (`logo_file_id`) now points at the published **w1600 derivative**. Task 12's PWA icons should use that file.
+  - The one-off `npm run files:unpublish-originals` (Testing only) cleared the old public originals so 0010 could apply.
+- F4: price-bearing documents (contracts, estimates, change orders, invoices, bids) are shared **only** through `named_users` grants.
+  The tests prove that the homeowner reads them and that crew, both trades and the other homeowner can't. The rule is in `CLAUDE.md` and spec §files.
+- F5: `set_user_role` updates the person's active `job_members.job_role`. A move to owner or office closes their memberships.
+  Stale rows were reconciled once.
+- F6: `set_user_role` and `set_user_status` take the shared `lock_active_owners()` advisory lock first.
+  `tests/integration/owner-invariant.test.ts` sets aside other active owners in Testing (including the review owner) while it runs, then restores them.
+  Its race is timing-based: before the fix, 2 of its 3 race shapes caught the bug.
+
+**Follow-up after the 0010 e2e run (NOT yet verified by Chris).** Three e2e failures were fixed in the code but haven't been run since:
+- The logo test failed in both browsers: "Logo saved." showed, but the page got no link for the published copy.
+  - `getFileUrl` (`app/lib/files/upload.server.ts`) now returns the **public URL** for `public-site` rows. Private files still get 5-minute signed URLs.
+  - It is not confirmed why `createSignedUrl` failed for the public copy; the change removes the signing step for public files.
+  - New integration test: "staff get a working link to the published copy". The e2e now checks the DB first, then that the image actually loaded (`naturalWidth > 0`).
+- The focus-ring test read `0px`. Sign-in ends with a mouse click, so Chromium's script `focus()` didn't match `:focus-visible`.
+  The test now presses Tab first and asserts `:focus-visible`. The CSS is unchanged.
+
+Chris was asked to run:
+```
+npm run typecheck; npm run lint; npm test; npm run build
+npm run db:test        # expect 109 passing
+npm run test:e2e       # expect fully green
+```
+If he reports failures, debug from the trace and output first (superpowers systematic-debugging) before changing code.
+Playwright error snapshots land in `test-results/<test>/error-context.md`, readable through the device shell.
+
+## Working tree: uncommitted
+Sections 1 and 2 and the follow-up are **all uncommitted on top of 21e84c1**. Chris commits. He may commit before or after Section 3;
+don't assume either way, so check `git status`. A suggested commit split, if he asks: Section 1 (auth), Section 2 (access) and the
+e2e follow-up. Never commit `Osborn-Renovations-Primary.zip` or anything `.env*`.
+
+## How the work is done here (tooling)
+- Edit and test in the **mirror** `$HOME/work/osborn` on the device shell (`mcp__remote-devices__device_bash`; the repo mounts at
+  `$HOME/mnt/Osborn-Renovations-Primary`). Then sync into the repo:
+  `rsync -a --exclude node_modules --exclude build --exclude .react-router --exclude '.env*' --exclude .git --exclude app/lib/database.types.ts --exclude .superpowers --exclude '*.zip' --exclude CONTRACTOR-OS-BLUEPRINT.md --exclude docs/superpowers/handoffs --exclude test-results --exclude playwright-report ./ $HOME/mnt/Osborn-Renovations-Primary/`
+  - The blueprint and the handoffs are edited **directly in the repo**.
+  - Edit the ledger in the mirror's `.superpowers/...`. It is excluded from the sync, so also copy it to the repo's `.superpowers/` if Chris needs it there.
+  - After Chris runs `db:types`, copy the repo's `app/lib/database.types.ts` into the mirror before typechecking.
+- Before syncing, run these in the mirror; all must exit 0: `npm run typecheck`, `npm run lint`, `npm test` (unit, currently 162) and `npm run build`. The build's one chunk-size warning is accepted; Chris chose not to raise the limit.
+- **Claude can't reach Supabase.** Chris runs every Supabase command: `db:push:test`, `db:types`, `db:test`, `test:e2e`, `review:*` and `files:*`.
+  Check SQL offline first in the PGlite harness `$HOME/work/pgrepro`:
+  - `m0010.mjs <migrations dir>` applies 0001–N with auth and storage stubs.
+  - `m0010b.mjs` is a behaviour-matrix example to copy.
+- Schema change order for Chris:
+  1. pre-push `db:test` (expected failures are the RED evidence)
+  2. `db:push:test` (type `y`; check it applies only the new file)
+  3. `db:types`
+  4. `db:test`
+  5. the four checks
+  6. `review:clean` and `review:accounts`
+  7. `test:e2e`
+- Next migration number: **0011**. Tasks 11–13 number from there.
+- New RPCs and columns fail typecheck until Chris pushes and runs `db:types`. Expect that and say so.
+
+## Standing rules (from Chris and CLAUDE.md)
+- Never create a branch, commit or push. Chris does.
+- Never guess. Read the files. Ask when something is unclear.
+- No `@ts-ignore`, `as any`, `eslint-disable` or `ignoreBuildErrors`, and no mock data or placeholders. Zod validates every input, and Zod stays server-side.
+- Authorization lives in Postgres (RLS, security-definer functions, column UPDATE grants) and in storage policies.
+- Production `cggyplbjclillyggwuts` is never touched. Osborn Testing is `xyxmvyqemvuffzfceodn`.
+- Fix every review finding. Keep `CLAUDE.md` current. Use the superpowers workflow.
+- Homeowners and subs sign in by email link only. Owner and office get the Command Center theme; everyone else gets daylight.
+
+## After the review
+1. Confirm the full suite is green.
+2. Help Chris commit.
+3. Continue Phase 1:
+   - **Task 11:** People, invitations and job membership screens. Its e2e uses the admin `generateLink`. Invitations go through `create_invitation_with_email`, and role changes through `set_user_role`, which now reconciles memberships.
+   - **Task 12:** PWA manifest and icons, from the published logo derivative.
+   - **Task 13:** Permission proof, iPhone check and the Phase 1 report.
+4. Later, at production commissioning: the off-site backup job.

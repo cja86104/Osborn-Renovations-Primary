@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/button";
 import { findOpenInvitation } from "~/lib/auth/invitations.server";
 import { maskEmail } from "~/lib/auth/mask-email";
 import { roleLabel } from "~/lib/auth/roles";
+import { signOutThisDevice } from "~/lib/auth/session.server";
 import { hashInvitationToken } from "~/lib/auth/tokens.server";
 import { getCompanyDisplayName } from "~/lib/company.server";
 import { getServerEnv } from "~/lib/env.server";
@@ -89,7 +90,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return data<ActionResult>({ sent: true }, { headers });
     }
     case "switch-account": {
-      await supabase.auth.signOut();
+      await signOutThisDevice(supabase);
       throw redirect(`/invite/${params.token}`, { headers });
     }
     case "accept": {

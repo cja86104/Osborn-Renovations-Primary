@@ -3,6 +3,7 @@ import sharp from "sharp";
 import type { Json } from "~/lib/database.types";
 import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings, setTestMapView } from "../integration/support/company";
+import { removeFilesUploadedBy } from "../integration/support/files";
 import { createIdentity, disposeIdentities, type TestIdentity } from "../integration/support/identities";
 import { signInThroughUi } from "./support/auth";
 
@@ -58,6 +59,7 @@ test.afterAll(async () => {
   await admin.from("company_identifiers").delete().like("label", "E2E %");
   await admin.from("labor_rates").delete().eq("rate_cents_per_hour", 9876);
   await setTestMapView(null);
+  await removeFilesUploadedBy([owner.id]);
   await disposeIdentities();
 });
 
@@ -180,7 +182,18 @@ test("the owner uploads a company logo", async ({ page }) => {
   await page.getByLabel("Company logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
   await page.getByRole("button", { name: "Upload logo" }).click();
   await expect(page.getByText("Logo saved.")).toBeVisible();
+
+  const admin = adminClient();
+  const logo = await admin.from("company_settings").select("logo_file_id").single();
+  if (logo.error !== null) throw logo.error;
+  const published = await admin.from("files").select("bucket, variant, derivative_of").eq("id", logo.data.logo_file_id ?? "").single();
+  if (published.error !== null) throw published.error;
+  expect(published.data).toMatchObject({ bucket: "public-site", variant: "w1600" });
+  const original = await admin.from("files").select("bucket").eq("id", published.data.derivative_of ?? "").single();
+  if (original.error !== null) throw original.error;
+  expect(original.data.bucket).toBe("private-files");
   await expect(page.getByRole("img", { name: "Company logo" })).toBeVisible();
+  expect(await page.getByRole("img", { name: "Company logo" }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 });
 
 test("the owner sets the map location from the picker and the home map opens there", async ({ page }) => {

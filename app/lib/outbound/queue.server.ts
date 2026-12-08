@@ -25,6 +25,11 @@ const invitationPayload = z.object({
   timezone: z.string().min(1),
 });
 
+/** The stored payload for an invitation email (validated; dates as ISO strings). */
+export function invitationEmailPayload(data: InvitationEmailData): z.infer<typeof invitationPayload> {
+  return invitationPayload.parse({ ...data, expiresAt: data.expiresAt.toISOString() });
+}
+
 /** Queues an email once per operation key; a repeat with the same key returns the existing row. */
 export async function enqueueEmail(
   admin: AppSupabaseClient,

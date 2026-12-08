@@ -49,10 +49,13 @@ async function create(): Promise<void> {
   const job = await admin.from("jobs").insert({ name: JOB }).select("id").single();
   if (job.error !== null) throw job.error;
 
-  console.log("Review accounts in Osborn Testing (password sign-in at http://localhost:5173/auth/sign-in):\n");
+  console.log("Review accounts in Osborn Testing. Staff: password sign-in at http://localhost:5173/auth/sign-in.");
+  console.log("Trade partners and homeowners sign in by email link only: open their one-time link below (expires).\n");
   for (const person of PEOPLE) {
     const email = `${person.role.replace("_", "-")}@${DOMAIN}`;
-    const password = randomBytes(12).toString("base64url");
+    const staff = person.role !== "sub" && person.role !== "homeowner";
+    // Homeowners and subs never get a password (approved design: email links only).
+    const password = staff ? randomBytes(12).toString("base64url") : undefined;
     const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
     if (created.error !== null) throw created.error;
     const id = created.data.user.id;
@@ -69,7 +72,14 @@ async function create(): Promise<void> {
       const member = await admin.from("job_members").insert({ job_id: job.data.id, user_id: id, job_role: "crew" });
       if (member.error !== null) throw member.error;
     }
-    console.log(`  ${person.name.padEnd(18)} ${email.padEnd(34)} ${password}`);
+    if (password !== undefined) {
+      console.log(`  ${person.name.padEnd(18)} ${email.padEnd(34)} ${password}`);
+    } else {
+      const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
+      if (link.error !== null) throw link.error;
+      const signIn = `http://localhost:5173/auth/callback?token_hash=${link.data.properties.hashed_token}&type=magiclink&next=%2Foffice`;
+      console.log(`  ${person.name.padEnd(18)} ${email.padEnd(34)} ${signIn}`);
+    }
   }
   console.log("\nRemove them with: npm run review:clean");
 }

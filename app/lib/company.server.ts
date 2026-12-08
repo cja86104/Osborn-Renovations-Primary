@@ -196,12 +196,13 @@ export async function getCompanySettings(ctx: ServerCtx): Promise<CompanySetting
   return data;
 }
 
-/** Public-site bucket limit (0004: 10 MB, images only). */
+/** Logos are images up to 10 MB. */
 const LOGO_MAX_BYTES = 10 * 1024 * 1024;
 
 /**
- * Stores a new company logo: the original as a staff file, plus a published copy in the public-site bucket
- * that the website, documents and app icons use. `logo_file_id` points at the published copy.
+ * Stores a new company logo: the original stays a private staff file and only its EXIF-free derivatives are
+ * published in the public-site bucket. `logo_file_id` points at the published 1600 px copy that the website,
+ * documents and app icons use.
  */
 export async function saveCompanyLogo(ctx: ServerCtx, bytes: Buffer, originalName: string | null): Promise<string> {
   if (bytes.length === 0) throw new UploadError("empty", "Choose a logo file first.");
@@ -210,12 +211,13 @@ export async function saveCompanyLogo(ctx: ServerCtx, bytes: Buffer, originalNam
   if (type === null || type === "application/pdf") {
     throw new UploadError("unsupported_type", "Upload the logo as a JPEG, PNG or WebP image.");
   }
-  await uploadFile(ctx, { bytes, originalName, jobId: null, audience: "staff" });
-  const published = await uploadFile(ctx, { bytes, originalName, jobId: null, audience: "staff", bucket: "public-site" });
+  const uploaded = await uploadFile(ctx, { bytes, originalName, jobId: null, audience: "staff", publishToSite: true });
+  const published = uploaded.derivatives.find((d) => d.variant === "w1600");
+  if (published === undefined) throw new UploadError("storage_failed", "The logo couldn't be prepared. Please try again.");
   const { error } = await ctx.supabase
     .from("company_settings")
-    .update({ logo_file_id: published.fileId, updated_by: ctx.user.id })
+    .update({ logo_file_id: published.id, updated_by: ctx.user.id })
     .eq("id", true);
   if (error !== null) throw error;
-  return published.fileId;
+  return published.id;
 }

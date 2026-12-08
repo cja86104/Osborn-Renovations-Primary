@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import type { ServerCtx } from "~/lib/auth/session.server";
 import type { Database } from "~/lib/database.types";
-import { makeImageDerivatives } from "./derivatives.server";
+import { makeImageDerivatives, type DerivativeVariant } from "./derivatives.server";
 import { detectAllowedType, MAX_UPLOAD_BYTES } from "./file-type.server";
 
 export type FileAudience = Database["public"]["Enums"]["file_audience"];
@@ -13,9 +13,16 @@ export type UploadInput = {
   originalName: string | null;
   jobId: string | null;
   audience: FileAudience;
-  bucket?: FileBucket;
+  /**
+   * Publish the photo's EXIF-free derivatives in the public-site bucket. The original always stays in
+   * private-files. Only a company image (no job, staff audience, no grants) may be published; job
+   * photos reach the website only through Phase 2B's consented portfolio.
+   */
+  publishToSite?: true;
   grants?: { userId?: string; subCompanyId?: string }[];
 };
+
+export type UploadedDerivative = { id: string; variant: DerivativeVariant; bucket: FileBucket };
 
 export type UploadErrorCode = "empty" | "too_large" | "unsupported_type" | "not_allowed" | "storage_failed";
 
@@ -36,8 +43,8 @@ async function storeOne(
   input: UploadInput,
   file: StoredFile,
   derivativeOf: string | null,
+  bucket: FileBucket,
 ): Promise<void> {
-  const bucket = input.bucket ?? "private-files";
   const path = `${file.id}/${file.variant}`;
   const row = await ctx.supabase.from("files").insert({
     id: file.id,
@@ -74,15 +81,25 @@ async function storeOne(
 
 /**
  * Validates and stores an upload as the signed-in user (table and storage policies decide what is allowed).
- * Photos also get EXIF-free, upright WebP derivatives; homeowners only ever receive those.
+ * Photos also get EXIF-free, upright WebP derivatives; homeowners only ever receive those, and only
+ * derivatives are ever published to the public-site bucket.
  */
-export async function uploadFile(ctx: ServerCtx, input: UploadInput): Promise<{ fileId: string; derivativeIds: string[] }> {
+export async function uploadFile(
+  ctx: ServerCtx,
+  input: UploadInput,
+): Promise<{ fileId: string; derivatives: UploadedDerivative[] }> {
   if (input.bytes.length === 0) throw new UploadError("empty", "That file is empty.");
   if (input.bytes.length > MAX_UPLOAD_BYTES) throw new UploadError("too_large", "Files can be up to 25 MB.");
   const type = await detectAllowedType(input.bytes);
   if (type === null) throw new UploadError("unsupported_type", "Upload a JPEG, PNG, WebP photo or a PDF.");
 
   const isImage = type !== "application/pdf";
+  if (input.publishToSite === true) {
+    const restricted = input.jobId !== null || input.audience !== "staff" || (input.grants?.length ?? 0) > 0;
+    if (!isImage || restricted || !(ctx.user.role === "owner" || ctx.user.role === "office")) {
+      throw new UploadError("not_allowed", "Only owner or office can publish a company image to the website.");
+    }
+  }
   const meta = isImage ? await sharp(input.bytes).metadata() : null;
   const fileId = randomUUID();
   await storeOne(
@@ -90,9 +107,11 @@ export async function uploadFile(ctx: ServerCtx, input: UploadInput): Promise<{ 
     input,
     { id: fileId, mimeType: type, data: input.bytes, variant: "original", width: meta?.width ?? null, height: meta?.height ?? null },
     null,
+    "private-files",
   );
 
-  const derivativeIds: string[] = [];
+  const derivativeBucket: FileBucket = input.publishToSite === true ? "public-site" : "private-files";
+  const derivatives: UploadedDerivative[] = [];
   if (isImage) {
     for (const derivative of await makeImageDerivatives(input.bytes)) {
       const id = randomUUID();
@@ -101,8 +120,9 @@ export async function uploadFile(ctx: ServerCtx, input: UploadInput): Promise<{ 
         input,
         { id, mimeType: derivative.mimeType, data: derivative.data, variant: derivative.variant, width: derivative.width, height: derivative.height },
         fileId,
+        derivativeBucket,
       );
-      derivativeIds.push(id);
+      derivatives.push({ id, variant: derivative.variant, bucket: derivativeBucket });
     }
   }
 
@@ -115,10 +135,13 @@ export async function uploadFile(ctx: ServerCtx, input: UploadInput): Promise<{ 
     }
   }
 
-  return { fileId, derivativeIds };
+  return { fileId, derivatives };
 }
 
-/** A five-minute signed URL for a file the signed-in user may read, or null when they may not. */
+/**
+ * A link to a file the signed-in user may read, or null when they may not. Private files get a five-minute
+ * signed URL; a published public-site copy (EXIF-free by construction) gets its public URL.
+ */
 export async function getFileUrl(ctx: ServerCtx, fileId: string): Promise<string | null> {
   const { data: file, error } = await ctx.supabase
     .from("files")
@@ -127,6 +150,7 @@ export async function getFileUrl(ctx: ServerCtx, fileId: string): Promise<string
     .maybeSingle();
   if (error !== null) throw error;
   if (file === null || file.status !== "ready") return null;
+  if (file.bucket === "public-site") return ctx.supabase.storage.from(file.bucket).getPublicUrl(file.path).data.publicUrl;
   const signed = await ctx.supabase.storage.from(file.bucket).createSignedUrl(file.path, 300);
   return signed.error === null ? signed.data.signedUrl : null;
 }

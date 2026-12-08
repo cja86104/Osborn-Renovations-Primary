@@ -160,8 +160,11 @@ test("focus rings inside cut-corner panels sit inside the panel", async ({ page 
   test.skip(testInfo.project.name !== "desktop-chromium", "keyboard focus on desktop");
   await signInThroughUi(page, owner);
   const link = page.getByRole("link", { name: "View all" });
+  // Sign-in ended with a mouse click; a key press puts the page in keyboard mode, as a keyboard user's would be.
+  await page.keyboard.press("Tab");
   await link.focus();
   await expect(link).toBeFocused();
+  expect(await link.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
   const offset = await link.evaluate((el) => getComputedStyle(el).outlineOffset);
   expect(offset).toBe("-3px");
 });

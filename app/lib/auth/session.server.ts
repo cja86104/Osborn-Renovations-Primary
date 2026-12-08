@@ -1,5 +1,6 @@
 import { data, redirect } from "react-router";
 import type { AppRole } from "~/lib/auth/roles";
+import { amrMethods, signInMethodAllowed } from "~/lib/auth/sign-in-method";
 import { createSupabaseServerClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
 
 export type SessionUser = {
@@ -15,11 +16,23 @@ export type ServerCtx = { supabase: AppSupabaseClient; user: SessionUser };
 
 export type RequiredSession = ServerCtx & { headers: Headers };
 
-function signInPath(request: Request, reason?: "inactive"): string {
+function signInPath(request: Request, reason?: "inactive" | "email-link"): string {
   const url = new URL(request.url);
   const params = new URLSearchParams({ next: `${url.pathname}${url.search}` });
   if (reason !== undefined) params.set("reason", reason);
   return `/auth/sign-in?${params.toString()}`;
+}
+
+/** The verified session's sign-in methods (the JWT `amr` claim). */
+async function sessionMethods(supabase: AppSupabaseClient): Promise<string[]> {
+  const { data, error } = await supabase.auth.getClaims();
+  if (error !== null) return [];
+  return amrMethods(data?.claims.amr);
+}
+
+/** Ends the session on this device only; the person's other devices stay signed in. */
+export async function signOutThisDevice(supabase: AppSupabaseClient): Promise<void> {
+  await supabase.auth.signOut({ scope: "local" });
 }
 
 /**
@@ -39,8 +52,14 @@ export async function requireUser(request: Request): Promise<RequiredSession> {
     .maybeSingle();
   if (error !== null) throw error;
   if (profile === null) {
-    await supabase.auth.signOut();
+    // No active profile (disabled, or never accepted an invitation): end every session of the account.
+    await supabase.auth.signOut({ scope: "global" });
     throw redirect(signInPath(request, "inactive"), { headers });
+  }
+  if (!signInMethodAllowed(profile.role, await sessionMethods(supabase))) {
+    // Homeowners and subs sign in with email links only; a password session for them is refused.
+    await signOutThisDevice(supabase);
+    throw redirect(signInPath(request, "email-link"), { headers });
   }
   return {
     supabase,

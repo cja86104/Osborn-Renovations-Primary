@@ -8,7 +8,6 @@ import type { Route } from "./+types/api.files.upload";
 const fieldsSchema = z.object({
   jobId: z.uuid().nullable(),
   audience: z.enum(["staff", "job_team", "job_shared_homeowner", "named_users"]),
-  bucket: z.enum(["private-files", "public-site"]).default("private-files"),
   grantUserIds: z.array(z.uuid()).max(50),
   grantSubCompanyIds: z.array(z.uuid()).max(50),
 });
@@ -34,7 +33,6 @@ export async function action({ request }: Route.ActionArgs) {
   const fields = fieldsSchema.safeParse({
     jobId: typeof jobIdRaw === "string" && jobIdRaw !== "" ? jobIdRaw : null,
     audience: form.get("audience"),
-    bucket: form.get("bucket") ?? undefined,
     grantUserIds: form.getAll("grantUserId"),
     grantSubCompanyIds: form.getAll("grantSubCompanyId"),
   });
@@ -48,7 +46,6 @@ export async function action({ request }: Route.ActionArgs) {
       originalName: file.name.slice(0, 255),
       jobId: fields.data.jobId,
       audience: fields.data.audience,
-      bucket: fields.data.bucket,
       grants: [
         ...fields.data.grantUserIds.map((userId) => ({ userId })),
         ...fields.data.grantSubCompanyIds.map((subCompanyId) => ({ subCompanyId })),
