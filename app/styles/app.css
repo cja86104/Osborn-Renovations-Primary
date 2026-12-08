@@ -95,6 +95,10 @@
     --color-line-strong: rgb(200 168 120 / 0.55);
     --cc-deep: #0a1830;
     --cc-raised: #13305a;
+    /* Actions and focus rings use the accent (tan) on the dark surface. */
+    --color-brand: var(--brand-secondary, #c8a878);
+    --color-brand-ink: var(--brand-secondary-ink, #0f2340);
+    --color-paper-deep: #13305a;
     background: var(--color-paper);
     color: var(--color-ink);
   }
@@ -127,4 +131,14 @@
 
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* MapLibre's attribution control on the Command Center stage: readable on navy, never hidden. */
+[data-theme="command"] .maplibregl-ctrl-attrib {
+  background: rgb(10 24 48 / 0.85);
+  color: var(--color-ink-muted);
+  font-size: 11px;
+}
+[data-theme="command"] .maplibregl-ctrl-attrib a {
+  color: var(--color-ink);
 }

@@ -17,8 +17,8 @@ export const buttonVariants = cva(
         pill: "rounded-full bg-brand text-brand-ink hover:bg-brand/90",
       },
       size: {
-        sm: "h-9 px-3 text-sm",
-        md: "h-11 px-4 text-[15px]",
+        sm: "h-9 px-3 text-sm in-data-[theme=daylight]:h-12",
+        md: "h-11 px-4 text-[15px] in-data-[theme=daylight]:h-12",
         lg: "h-12 px-6 text-base",
         icon: "size-11",
       },

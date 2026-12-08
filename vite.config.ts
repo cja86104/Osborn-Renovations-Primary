@@ -8,4 +8,9 @@ export default defineConfig({
   resolve: {
     alias: { "~": fileURLToPath(new URL("./app", import.meta.url)) },
   },
+  // The job map's packages are only imported lazily, so the dev server would discover them mid-session and
+  // re-bundle dependencies under a loaded page (two copies of React, "Invalid hook call"). Pre-bundle them.
+  optimizeDeps: {
+    include: ["maplibre-gl", "react-map-gl/maplibre"],
+  },
 });

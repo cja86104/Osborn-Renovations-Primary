@@ -1,6 +1,7 @@
 import { index, type RouteConfig, route } from "@react-router/dev/routes";
 
 export default [
+  index("routes/_index.tsx"),
   route("office", "routes/office.tsx", [
     index("routes/office._index.tsx"),
     route("notifications", "routes/office.notifications.tsx"),

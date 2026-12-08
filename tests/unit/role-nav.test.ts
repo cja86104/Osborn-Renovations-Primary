@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { navItemsFor } from "~/lib/auth/nav";
+import { APP_ROLES } from "~/lib/auth/roles";
 
 const labels = (items: { label: string }[]) => items.map((i) => i.label);
 
@@ -31,5 +32,21 @@ describe("navItemsFor", () => {
   });
   it("has no badge when everything is read", () => {
     expect(navItemsFor("crew", { hasUnread: false }).some((i) => i.badge !== undefined)).toBe(false);
+  });
+  it("gives every item an icon for every role", () => {
+    for (const role of APP_ROLES) {
+      for (const item of navItemsFor(role, { hasUnread: true })) {
+        expect(item.icon).toBeDefined();
+      }
+    }
+  });
+  it("owner icons follow the nav order", () => {
+    expect(navItemsFor("owner", { hasUnread: false }).map((i) => i.icon)).toEqual([
+      "home",
+      "jobs",
+      "people",
+      "settings",
+      "notifications",
+    ]);
   });
 });

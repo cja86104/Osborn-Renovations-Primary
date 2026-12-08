@@ -1,4 +1,5 @@
 import { data, Link } from "react-router";
+import { Panel } from "~/components/command/Panel";
 import { EmptyState, PageHeader } from "~/components/shell/PageHeader";
 import { requireUser } from "~/lib/auth/session.server";
 import { getCompanyPublic } from "~/lib/company.server";
@@ -37,35 +38,39 @@ export default function Notifications({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <PageHeader title="Notifications" />
-      {loaderData.items.length === 0 ? (
-        <EmptyState title="Nothing yet">New activity on your jobs and account will show up here.</EmptyState>
-      ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
-          {loaderData.items.map((n) => {
-            const content = (
-              <div className="flex items-start justify-between gap-4 px-4 py-3.5">
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <p className="font-medium">{n.title}</p>
-                  {n.body !== null && <p className="text-[15px] text-ink-muted">{n.body}</p>}
-                  <p className="text-sm text-ink-muted">{format.format(new Date(n.createdAt))}</p>
+      <Panel title="Notifications" bodyClassName="p-0">
+        {loaderData.items.length === 0 ? (
+          <div className="p-4">
+            <EmptyState title="Nothing yet">New activity on your jobs and account will show up here.</EmptyState>
+          </div>
+        ) : (
+          <ul className="m-0 list-none divide-y divide-line p-0">
+            {loaderData.items.map((n) => {
+              const content = (
+                <div className="flex items-start justify-between gap-4 px-4 py-3.5">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <p className="font-medium">{n.title}</p>
+                    {n.body !== null && <p className="text-[15px] text-ink-muted">{n.body}</p>}
+                    <p className="text-sm text-ink-muted">{format.format(new Date(n.createdAt))}</p>
+                  </div>
+                  {n.isNew && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-accent-ink">New</span>}
                 </div>
-                {n.isNew && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-accent-ink">New</span>}
-              </div>
-            );
-            return (
-              <li key={n.id}>
-                {n.link !== null ? (
-                  <Link to={n.link} className="block hover:bg-paper">
-                    {content}
-                  </Link>
-                ) : (
-                  content
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+              );
+              return (
+                <li key={n.id}>
+                  {n.link !== null ? (
+                    <Link to={n.link} className="block hover:bg-paper">
+                      {content}
+                    </Link>
+                  ) : (
+                    content
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
     </>
   );
 }

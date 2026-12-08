@@ -1,0 +1,114 @@
+import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
+
+/**
+ * Vector tiles and fonts from the OpenFreeMap public instance (free, no key; provided as-is and may change).
+ * Addresses read from https://tiles.openfreemap.org/styles/liberty on 8 Dec 2026. That style's sources carry
+ * no attribution, so the OpenStreetMap credit is declared here and shown by the map's attribution control.
+ */
+const OPENFREEMAP_TILES = "https://tiles.openfreemap.org/planet";
+const OPENFREEMAP_GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
+const ATTRIBUTION =
+  '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> ' +
+  '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> ' +
+  'Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+
+const classIn = (...classes: string[]): ExpressionSpecification => ["in", ["get", "class"], ["literal", classes]];
+
+/** The Command Center map: deep navy land, raised-navy water, faint roads, tan highways, muted place names. */
+export function commandMapStyle(): StyleSpecification {
+  return {
+    version: 8,
+    glyphs: OPENFREEMAP_GLYPHS,
+    sources: {
+      openmaptiles: { type: "vector", url: OPENFREEMAP_TILES, attribution: ATTRIBUTION },
+    },
+    layers: [
+      { id: "background", type: "background", paint: { "background-color": "#081426" } },
+      {
+        id: "landcover",
+        type: "fill",
+        source: "openmaptiles",
+        "source-layer": "landcover",
+        paint: { "fill-color": "#0A1830", "fill-opacity": 0.8 },
+      },
+      {
+        id: "residential",
+        type: "fill",
+        source: "openmaptiles",
+        "source-layer": "landuse",
+        filter: classIn("residential", "suburb", "neighbourhood"),
+        paint: { "fill-color": "#13305A", "fill-opacity": 0.35 },
+      },
+      {
+        id: "water",
+        type: "fill",
+        source: "openmaptiles",
+        "source-layer": "water",
+        paint: { "fill-color": "#13305A" },
+      },
+      {
+        id: "waterway",
+        type: "line",
+        source: "openmaptiles",
+        "source-layer": "waterway",
+        paint: { "line-color": "#13305A", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 14, 3] },
+      },
+      {
+        id: "boundary",
+        type: "line",
+        source: "openmaptiles",
+        "source-layer": "boundary",
+        filter: ["<=", ["get", "admin_level"], 6],
+        paint: { "line-color": "rgba(200, 168, 120, 0.28)", "line-width": 1, "line-dasharray": [3, 2] },
+      },
+      {
+        id: "roads-minor",
+        type: "line",
+        source: "openmaptiles",
+        "source-layer": "transportation",
+        filter: classIn("minor", "service", "tertiary"),
+        paint: {
+          "line-color": "rgba(239, 230, 214, 0.18)",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.4, 16, 3],
+        },
+      },
+      {
+        id: "roads-major",
+        type: "line",
+        source: "openmaptiles",
+        "source-layer": "transportation",
+        filter: classIn("secondary", "primary", "trunk"),
+        paint: {
+          "line-color": "rgba(239, 230, 214, 0.32)",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 16, 5],
+        },
+      },
+      {
+        id: "roads-highway",
+        type: "line",
+        source: "openmaptiles",
+        "source-layer": "transportation",
+        filter: classIn("motorway"),
+        paint: {
+          "line-color": "rgba(200, 168, 120, 0.6)",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 16, 7],
+        },
+      },
+      {
+        id: "places",
+        type: "symbol",
+        source: "openmaptiles",
+        "source-layer": "place",
+        filter: classIn("city", "town", "village"),
+        layout: {
+          "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": ["match", ["get", "class"], "city", 15, "town", 13, 11],
+          "text-transform": "uppercase",
+          "text-letter-spacing": 0.12,
+        },
+        paint: { "text-color": "#A9B6C8", "text-halo-color": "#081426", "text-halo-width": 1.4 },
+      },
+    ],
+  };
+}

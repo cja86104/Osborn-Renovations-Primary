@@ -9,7 +9,7 @@ Contractor OS is Allen Code Co's all-in-one app for a residential general contra
 
 ## Stack
 
-React Router v7 (framework mode) on Vite, deployed to Vercel with `@vercel/react-router`. TypeScript strict, Tailwind CSS, shadcn/ui (restyled), Supabase (Postgres with RLS, Auth, Storage), Zod, Resend, Stripe and QuickBooks Online (later phases), OpenRouter for AI (Phase 13).
+React Router v7 (framework mode) on Vite, deployed to Vercel with `@vercel/react-router`. TypeScript strict, Tailwind CSS, shadcn/ui (restyled), Supabase (Postgres with RLS, Auth, Storage), Zod, Resend, Stripe and QuickBooks Online (later phases), OpenRouter for AI (Phase 13). Office job map: MapLibre GL (react-map-gl) on OpenFreeMap tiles, loaded only in a lazy client chunk; 3D with React Three Fiber + Drei through react-three-map.
 
 ## Commands (npm)
 

@@ -1,4 +1,5 @@
 import {
+  data,
   isRouteErrorResponse,
   Links,
   Meta,
@@ -10,6 +11,8 @@ import {
 
 import type { Route } from "./+types/root";
 import { Toaster } from "./components/ui/toast";
+import { getCompanyPublic } from "./lib/company.server";
+import { createSupabaseServerClient } from "./lib/supabase/server.server";
 import { brandCssVariables } from "./lib/theme/brand";
 import "./styles/app.css";
 
@@ -17,9 +20,13 @@ export type RootBrand = { primary: string; secondary: string };
 
 export type RootLoaderData = { brand: RootBrand | null };
 
-/** Company brand colors are wired in Phase 1 Task 10 (company settings); until then no brand is emitted. */
-export function loader(): RootLoaderData {
-  return { brand: null };
+/** The installation's brand colors from the public company projection; null before the company is set up. */
+export async function loader({ request }: Route.LoaderArgs) {
+  const { supabase, headers } = createSupabaseServerClient(request);
+  const company = await getCompanyPublic(supabase);
+  const brand: RootBrand | null =
+    company === null ? null : { primary: company.brand_primary, secondary: company.brand_secondary };
+  return data<RootLoaderData>({ brand }, { headers });
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {

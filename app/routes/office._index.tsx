@@ -1,10 +1,14 @@
 import { data, Link } from "react-router";
+import { JobMapStage } from "~/components/command/map/JobMapStage";
+import { Panel } from "~/components/command/Panel";
 import { EmptyState, PageHeader } from "~/components/shell/PageHeader";
 import { Badge } from "~/components/ui/badge";
 import { ORG_ROLES } from "~/lib/auth/roles";
 import { requireUser } from "~/lib/auth/session.server";
+import { getMapView } from "~/lib/company.server";
 import { jobStatusLabel } from "~/lib/jobs";
 import { unreadCount } from "~/lib/notifications.server";
+import { shellThemeFor } from "~/lib/theme/shell-theme";
 import type { Route } from "./+types/office._index";
 
 export function meta() {
@@ -19,30 +23,47 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
   if (jobs.error !== null) throw jobs.error;
   const isOrg = (ORG_ROLES as readonly string[]).includes(session.user.role);
+  const stage = shellThemeFor(session.user.role) === "command" ? await loadStage(session) : null;
   return data(
-    { firstName: session.user.displayName.split(" ")[0] ?? session.user.displayName, jobs: jobs.data, unread, isOrg },
+    { firstName: session.user.displayName.split(" ")[0] ?? session.user.displayName, jobs: jobs.data, unread, isOrg, stage },
     { headers: session.headers },
   );
 }
 
+/** Statuses that count as active work on the job map. */
+const ACTIVE_STATUSES = ["scheduled", "in_progress", "punch_list"];
+
+async function loadStage(session: Awaited<ReturnType<typeof requireUser>>) {
+  const [mapView, active] = await Promise.all([
+    getMapView(session.supabase),
+    session.supabase.from("jobs").select("id", { count: "exact", head: true }).in("status", ACTIVE_STATUSES),
+  ]);
+  if (active.error !== null) throw active.error;
+  return { mapView, activeJobCount: active.count ?? 0 };
+}
+
 export default function OfficeHome({ loaderData }: Route.ComponentProps) {
-  const { firstName, jobs, unread, isOrg } = loaderData;
+  const { firstName, jobs, unread, isOrg, stage } = loaderData;
   return (
     <>
       <PageHeader
         title={`Hello, ${firstName}`}
         description={unread > 0 ? `You have ${String(unread)} new notification${unread === 1 ? "" : "s"}.` : undefined}
       />
-      <section aria-labelledby="jobs-heading" className="flex flex-col gap-4">
-        <h2 id="jobs-heading" className="text-2xl">
-          {isOrg ? "Recent jobs" : "Your jobs"}
-        </h2>
+      {stage !== null && (
+        <Panel title="Job map" className="mb-5" bodyClassName="p-0">
+          <JobMapStage mapView={stage.mapView} activeJobCount={stage.activeJobCount} />
+        </Panel>
+      )}
+      <Panel title={isOrg ? "Recent jobs" : "Your jobs"} bodyClassName="p-0">
         {jobs.length === 0 ? (
-          <EmptyState title="No jobs yet">
-            {isOrg ? "Jobs you create will appear here." : "Jobs you're added to will appear here."}
-          </EmptyState>
+          <div className="p-4">
+            <EmptyState title="No jobs yet">
+              {isOrg ? "Jobs you create will appear here." : "Jobs you're added to will appear here."}
+            </EmptyState>
+          </div>
         ) : (
-          <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+          <ul className="m-0 list-none divide-y divide-line p-0">
             {jobs.map((job) => (
               <li key={job.id}>
                 {isOrg ? (
@@ -60,7 +81,7 @@ export default function OfficeHome({ loaderData }: Route.ComponentProps) {
             ))}
           </ul>
         )}
-      </section>
+      </Panel>
     </>
   );
 }
