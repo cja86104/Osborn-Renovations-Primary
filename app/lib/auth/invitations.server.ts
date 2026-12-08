@@ -1,9 +1,9 @@
-import { roleLabel, type AppRole } from "~/lib/auth/roles";
+import type { AppRole } from "~/lib/auth/roles";
 import type { ServerCtx } from "~/lib/auth/session.server";
 import { createInvitationToken, INVITATION_TTL_DAYS } from "~/lib/auth/tokens.server";
-import { companyDisplayName, getCompanyPublic } from "~/lib/company.server";
+import { getCompanyPublic } from "~/lib/company.server";
 import { getServerEnv } from "~/lib/env.server";
-import { deliverDue, invitationEmailPayload } from "~/lib/outbound/queue.server";
+import { deliverDue } from "~/lib/outbound/queue.server";
 import { resendTransportFromEnv } from "~/lib/outbound/resend.server";
 import { createSupabaseAdminClient } from "~/lib/supabase/server.server";
 
@@ -41,35 +41,31 @@ export async function findOpenInvitation(tokenHash: string): Promise<OpenInvitat
 
 /**
  * Creates the invitation and queues its email in one database transaction (the database enforces who may
- * invite whom, and replaces any open invitation for the same person and job). If queuing the email fails,
- * nothing changes. Delivery is then attempted right away; if that fails the cron worker keeps retrying.
+ * invite whom, and replaces any open invitation for the same person and job). The database builds the email
+ * from the company, the inviter's profile and the token (0012); the link is built from this installation's
+ * PUBLIC_ORIGIN when it is sent. If queuing the email fails, nothing changes. Delivery is then attempted right
+ * away; if that fails the cron worker keeps retrying.
  */
 export async function inviteUser(ctx: ServerCtx, input: CreateInvitationInput): Promise<{ invitationId: string }> {
   const company = await getCompanyPublic(ctx.supabase);
   if (company === null) throw new InvitationError("Set up the company before inviting people.", "company_missing");
-  const { token, tokenHash } = createInvitationToken();
+  const { token } = createInvitationToken();
   const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 60 * 60 * 1000);
-  const emailPayload = invitationEmailPayload({
-    companyName: companyDisplayName(company),
-    inviterName: ctx.user.displayName,
-    recipientName: input.displayName,
-    roleLabel: roleLabel(input.role),
-    acceptUrl: `${getServerEnv().PUBLIC_ORIGIN}/invite/${token}`,
-    expiresAt,
-    timezone: company.timezone,
-  });
   const { data: invitationId, error } = await ctx.supabase.rpc("create_invitation_with_email", {
     p_email: input.email,
     p_display_name: input.displayName,
     p_role: input.role,
-    p_token_hash: tokenHash,
+    p_token: token,
     p_expires_at: expiresAt.toISOString(),
-    p_email_payload: emailPayload,
     ...(input.jobId !== null ? { p_job: input.jobId } : {}),
     ...(input.subCompanyId !== null ? { p_sub_company: input.subCompanyId } : {}),
   });
   if (error !== null) throw new InvitationError(error.message, error.code);
   const operationKey = `invitation:${invitationId}`;
-  await deliverDue(createSupabaseAdminClient(), { limit: 1, leaseSeconds: 120, keyPrefix: operationKey }, resendTransportFromEnv());
+  await deliverDue(
+    createSupabaseAdminClient(),
+    { limit: 1, leaseSeconds: 120, keyPrefix: operationKey, publicOrigin: getServerEnv().PUBLIC_ORIGIN },
+    resendTransportFromEnv(),
+  );
   return { invitationId };
 }

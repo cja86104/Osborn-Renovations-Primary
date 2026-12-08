@@ -1,17 +1,30 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { signOutThisDevice } from "~/lib/auth/session.server";
 import { amrMethods, signInMethodAllowed } from "~/lib/auth/sign-in-method";
-import { adminClient, anonClient, type TestClient } from "./support/clients";
+import { anonClient, type TestClient } from "./support/clients";
 import { getTestEnv } from "./support/env";
-import { createIdentity, disposeIdentities, type TestIdentity } from "./support/identities";
+import {
+  addMemberAsFixture,
+  createIdentity,
+  createJob,
+  createSubCompany,
+  disposeIdentities,
+  signInByEmailLink,
+  type TestIdentity,
+} from "./support/identities";
 
 let homeowner: TestIdentity;
+let sub: TestIdentity;
 let crew: TestIdentity;
+let job: string;
 
 beforeAll(async () => {
   getTestEnv();
   homeowner = await createIdentity({ role: "homeowner" });
+  sub = await createIdentity({ role: "sub", subCompanyId: await createSubCompany("Auth Methods Plumbing", "Plumbing") });
   crew = await createIdentity({ role: "crew" });
+  job = await createJob("Auth Methods Job");
+  for (const person of [homeowner, sub, crew]) await addMemberAsFixture(job, person.id);
 });
 
 afterAll(async () => {
@@ -25,6 +38,29 @@ async function passwordClient(identity: TestIdentity): Promise<TestClient> {
   return client;
 }
 
+// One session per person and method for the access checks: Supabase Auth rate-limits sign-ins per IP.
+const sessions = new Map<string, TestClient>();
+async function session(identity: TestIdentity, method: "password" | "link"): Promise<TestClient> {
+  const key = `${identity.id}:${method}`;
+  const cached = sessions.get(key);
+  if (cached !== undefined) return cached;
+  let client: TestClient;
+  if (method === "password") {
+    client = await passwordClient(identity);
+  } else {
+    client = anonClient();
+    await signInByEmailLink(client, identity);
+  }
+  sessions.set(key, client);
+  return client;
+}
+
+async function jobRows(client: TestClient): Promise<number> {
+  const { data, error } = await client.from("jobs").select("id").eq("id", job);
+  if (error !== null) throw new Error(error.message);
+  return data.length;
+}
+
 async function methodsOf(client: TestClient): Promise<string[]> {
   const { data, error } = await client.auth.getClaims();
   if (error !== null) throw error;
@@ -33,24 +69,43 @@ async function methodsOf(client: TestClient): Promise<string[]> {
 
 describe("sign-in methods on real sessions", () => {
   it("refuses a homeowner's password session", async () => {
-    const methods = await methodsOf(await passwordClient(homeowner));
+    const methods = await methodsOf(await session(homeowner, "password"));
     expect(methods).toContain("password");
     expect(signInMethodAllowed("homeowner", methods)).toBe(false);
   });
 
   it("accepts a homeowner's email-link session", async () => {
-    const link = await adminClient().auth.admin.generateLink({ type: "magiclink", email: homeowner.email });
-    if (link.error !== null) throw link.error;
-    const client = anonClient();
-    const verified = await client.auth.verifyOtp({ token_hash: link.data.properties.hashed_token, type: "magiclink" });
-    expect(verified.error).toBeNull();
-    const methods = await methodsOf(client);
+    const methods = await methodsOf(await session(homeowner, "link"));
     expect(methods).not.toContain("password");
     expect(signInMethodAllowed("homeowner", methods)).toBe(true);
   });
 
   it("keeps password sign-in for crew", async () => {
-    expect(signInMethodAllowed("crew", await methodsOf(await passwordClient(crew)))).toBe(true);
+    expect(signInMethodAllowed("crew", await methodsOf(await session(crew, "password")))).toBe(true);
+  });
+});
+
+describe("the database enforces the sign-in method", () => {
+  for (const who of ["homeowner", "sub"] as const) {
+    it(`a ${who} reads their assigned job with an email-link session`, async () => {
+      expect(await jobRows(await session(who === "homeowner" ? homeowner : sub, "link"))).toBe(1);
+    });
+    it(`the same ${who} is denied that job with a password session`, async () => {
+      expect(await jobRows(await session(who === "homeowner" ? homeowner : sub, "password"))).toBe(0);
+    });
+    it(`the same ${who}'s password session sees no profile rows, not even their own`, async () => {
+      const { data, error } = await (await session(who === "homeowner" ? homeowner : sub, "password")).from("profiles").select("id");
+      expect(error).toBeNull();
+      expect(data).toEqual([]);
+    });
+  }
+  it("crew keep password access to their job", async () => {
+    expect(await jobRows(await session(crew, "password"))).toBe(1);
+  });
+  it("a refused session can still read its own account state, so the app can explain", async () => {
+    const { data, error } = await (await session(homeowner, "password")).rpc("my_account");
+    expect(error).toBeNull();
+    expect(data).toEqual([expect.objectContaining({ id: homeowner.id, role: "homeowner", status: "active" })]);
   });
 });
 

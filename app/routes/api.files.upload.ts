@@ -10,6 +10,7 @@ const fieldsSchema = z.object({
   audience: z.enum(["staff", "job_team", "job_shared_homeowner", "named_users"]),
   grantUserIds: z.array(z.uuid()).max(50),
   grantSubCompanyIds: z.array(z.uuid()).max(50),
+  documentKind: z.enum(["contract", "estimate", "change_order", "invoice", "bid"]).nullable(),
 });
 
 const STATUS: Record<UploadError["code"], number> = {
@@ -30,11 +31,13 @@ export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const file = form.get("file");
   const jobIdRaw = form.get("jobId");
+  const kindRaw = form.get("documentKind");
   const fields = fieldsSchema.safeParse({
     jobId: typeof jobIdRaw === "string" && jobIdRaw !== "" ? jobIdRaw : null,
     audience: form.get("audience"),
     grantUserIds: form.getAll("grantUserId"),
     grantSubCompanyIds: form.getAll("grantSubCompanyId"),
+    documentKind: typeof kindRaw === "string" && kindRaw !== "" ? kindRaw : null,
   });
   if (!(file instanceof File) || !fields.success) {
     return data({ error: "Choose a file and where it belongs." }, { status: 400, headers: session.headers });
@@ -50,6 +53,7 @@ export async function action({ request }: Route.ActionArgs) {
         ...fields.data.grantUserIds.map((userId) => ({ userId })),
         ...fields.data.grantSubCompanyIds.map((subCompanyId) => ({ subCompanyId })),
       ],
+      ...(fields.data.documentKind !== null ? { documentKind: fields.data.documentKind } : {}),
     });
     return data(result, { status: 201, headers: session.headers });
   } catch (err) {

@@ -1,17 +1,20 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { deliverDue, enqueueEmail, type EmailTransport, type OutboundEmail } from "~/lib/outbound/queue.server";
+import { createInvitationToken } from "~/lib/auth/tokens.server";
+import { deliverDue, enqueueEmail, type EmailTransport, type InvitationPayload, type OutboundEmail } from "~/lib/outbound/queue.server";
 import { MAX_ATTEMPTS } from "~/lib/outbound/rules";
 import { adminClient } from "./support/clients";
 import { getTestEnv } from "./support/env";
 
 const prefix = `test-${crypto.randomUUID()}:`;
-const data = {
+const ORIGIN = "https://www.example.test";
+const { token } = createInvitationToken();
+const data: InvitationPayload = {
+  token,
+  role: "crew",
   companyName: "Test Company",
   inviterName: "Office",
   recipientName: "Recipient",
-  roleLabel: "Crew",
-  acceptUrl: "https://www.example.com/invite/token",
-  expiresAt: new Date(Date.now() + 86_400_000),
+  expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
   timezone: "America/New_York",
 };
 
@@ -53,7 +56,7 @@ describe("outbound queue", () => {
     const key = `${prefix}ok`;
     await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });
     const transport = recordingTransport();
-    const result = await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key }, transport);
+    const result = await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key, publicOrigin: ORIGIN }, transport);
     expect(result.sent).toBe(1);
     expect(transport.sent[0]?.idempotencyKey).toBe(key);
     expect(transport.sent[0]?.subject).toBe("Test Company invited you");
@@ -63,10 +66,28 @@ describe("outbound queue", () => {
     expect(r.payload).toBeNull();
   });
 
+  it("builds the link from this installation's origin and ignores any link stored in the payload", async () => {
+    const key = `${prefix}link`;
+    const inserted = await adminClient().from("outbound_operations").insert({
+      operation_key: key,
+      channel: "email",
+      recipient: "r@example.test",
+      template: "invitation",
+      payload: { ...data, acceptUrl: "https://evil.example.test/steal" },
+    });
+    if (inserted.error !== null) throw new Error(inserted.error.message);
+    const transport = recordingTransport();
+    await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key, publicOrigin: ORIGIN }, transport);
+    const sent = transport.sent[0];
+    expect(sent?.text).toContain(`${ORIGIN}/invite/${token}`);
+    expect(sent?.text).not.toContain("evil.example.test");
+    expect(sent?.html).not.toContain("evil.example.test");
+  });
+
   it("a failed send schedules a retry with backoff and never stores the message body", async () => {
     const key = `${prefix}retry`;
     await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });
-    const result = await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key }, recordingTransport(true));
+    const result = await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key, publicOrigin: ORIGIN }, recordingTransport(true));
     expect(result.deferred).toBe(1);
     const r = await row(key);
     expect(r.status).toBe("pending");
@@ -75,7 +96,7 @@ describe("outbound queue", () => {
     expect(waitMinutes).toBeGreaterThan(1.5);
     expect(waitMinutes).toBeLessThan(2.5);
     expect(r.last_error).toContain("provider unavailable");
-    expect(r.last_error).not.toContain("invite/token");
+    expect(r.last_error).not.toContain(token);
   });
 
   it(`ends in failed after ${String(MAX_ATTEMPTS)} attempts and erases the payload`, async () => {
@@ -83,7 +104,7 @@ describe("outbound queue", () => {
     await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });
     for (let i = 0; i < MAX_ATTEMPTS; i++) {
       await adminClient().from("outbound_operations").update({ next_attempt_at: new Date(Date.now() - 1000).toISOString() }).eq("operation_key", key);
-      await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key }, recordingTransport(true));
+      await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key, publicOrigin: ORIGIN }, recordingTransport(true));
     }
     const r = await row(key);
     expect(r.status).toBe("failed");
@@ -96,8 +117,8 @@ describe("outbound queue", () => {
     await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });
     const transport = recordingTransport();
     await Promise.all([
-      deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key }, transport),
-      deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key }, transport),
+      deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key, publicOrigin: ORIGIN }, transport),
+      deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key, publicOrigin: ORIGIN }, transport),
     ]);
     expect(transport.sent).toHaveLength(1);
   });

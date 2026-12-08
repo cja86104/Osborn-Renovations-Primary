@@ -6,6 +6,7 @@ import { makeImageDerivatives, type DerivativeVariant } from "./derivatives.serv
 import { detectAllowedType, MAX_UPLOAD_BYTES } from "./file-type.server";
 
 export type FileAudience = Database["public"]["Enums"]["file_audience"];
+export type DocumentKind = Database["public"]["Enums"]["document_kind"];
 export type FileBucket = "private-files" | "public-site";
 
 export type UploadInput = {
@@ -20,6 +21,11 @@ export type UploadInput = {
    */
   publishToSite?: true;
   grants?: { userId?: string; subCompanyId?: string }[];
+  /**
+   * Set for a document that carries a price (contract, estimate, change order, invoice, bid). The database
+   * refuses such a file under any audience except named_users (0012), so it is shared only through grants.
+   */
+  documentKind?: DocumentKind;
 };
 
 export type UploadedDerivative = { id: string; variant: DerivativeVariant; bucket: FileBucket };
@@ -66,6 +72,8 @@ async function storeOne(
     height: file.height,
     original_name: file.variant === "original" ? input.originalName : null,
     uploaded_by: ctx.user.id,
+    // Sent only for priced documents, so ordinary uploads never depend on the column.
+    ...(input.documentKind !== undefined ? { document_kind: input.documentKind } : {}),
   });
   if (row.error !== null) {
     throw new UploadError("not_allowed", "You can't add files here.", row.error);
@@ -102,8 +110,12 @@ export async function uploadFile(
   if (type === null) throw new UploadError("unsupported_type", "Upload a JPEG, PNG, WebP photo or a PDF.");
 
   const isImage = type !== "application/pdf";
+  if (input.documentKind !== undefined && input.audience !== "named_users") {
+    throw new UploadError("not_allowed", "Priced documents can only be shared with specific people.");
+  }
   if (input.publishToSite === true) {
-    const restricted = input.jobId !== null || input.audience !== "staff" || (input.grants?.length ?? 0) > 0;
+    const restricted =
+      input.jobId !== null || input.audience !== "staff" || (input.grants?.length ?? 0) > 0 || input.documentKind !== undefined;
     if (!isImage || restricted || !(ctx.user.role === "owner" || ctx.user.role === "office")) {
       throw new UploadError("not_allowed", "Only owner or office can publish a company image to the website.");
     }

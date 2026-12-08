@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
-const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+/** 32 random bytes, base64url. Migration 0012 checks the same shape before hashing a token. */
+export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 /** Invitations expire after this many days (Phase 1 ruling; reported to Chris). */
 export const INVITATION_TTL_DAYS = 7;

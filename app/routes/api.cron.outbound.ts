@@ -8,9 +8,14 @@ import type { Route } from "./+types/api.cron.outbound";
 
 /** Vercel Cron (every 5 minutes): retries queued email. Requires Authorization: Bearer CRON_SECRET. */
 export async function loader({ request }: Route.LoaderArgs) {
-  if (!isCronAuthorized(request.headers.get("Authorization"), getServerEnv().CRON_SECRET)) {
+  const env = getServerEnv();
+  if (!isCronAuthorized(request.headers.get("Authorization"), env.CRON_SECRET)) {
     return data({ error: "Unauthorized" }, { status: 401 });
   }
-  const summary = await deliverDue(createSupabaseAdminClient(), { limit: 50, leaseSeconds: 120 }, resendTransportFromEnv());
+  const summary = await deliverDue(
+    createSupabaseAdminClient(),
+    { limit: 50, leaseSeconds: 120, publicOrigin: env.PUBLIC_ORIGIN },
+    resendTransportFromEnv(),
+  );
   return data(summary, { headers: { "Cache-Control": "no-store" } });
 }

@@ -74,7 +74,10 @@ export async function action({ request }: Route.ActionArgs) {
       return data<ActionResult>({ form: "password", error: message }, { status: 400, headers });
     }
     // Passwords are for staff. Homeowners and subs who somehow have one still sign in by email link.
-    const { data: profile } = await supabase.from("profiles").select("role").eq("id", signedIn.user.id).maybeSingle();
+    // my_account() answers whatever the sign-in method; the profiles policy would hide a refused session's row.
+    const { data: accounts, error: accountError } = await supabase.rpc("my_account");
+    if (accountError !== null) throw accountError;
+    const profile = accounts.find((a) => a.id === signedIn.user.id) ?? null;
     if (profile !== null && !signInMethodAllowed(profile.role, ["password"])) {
       await signOutThisDevice(supabase);
       return data<ActionResult>({ form: "password", error: REASONS["email-link"] }, { status: 400, headers });

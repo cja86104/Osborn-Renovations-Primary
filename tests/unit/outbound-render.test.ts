@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { createInvitationToken } from "~/lib/auth/tokens.server";
+import { invitationLink, renderQueuedEmail } from "~/lib/outbound/queue.server";
+
+const { token } = createInvitationToken();
+const payload = {
+  token,
+  role: "homeowner",
+  companyName: "Osborn Renovations",
+  inviterName: "Olivia",
+  recipientName: "Hank",
+  expiresAt: "2026-12-15T17:00:00.000Z",
+  timezone: "America/New_York",
+};
+
+describe("queued invitation emails", () => {
+  it("link to this installation's invitation page for the stored token", () => {
+    const email = renderQueuedEmail("invitation", payload, "https://www.example.com");
+    expect(email.text).toContain(`https://www.example.com/invite/${token}`);
+    expect(email.html).toContain(`https://www.example.com/invite/${token}`);
+  });
+  it("ignore any link stored with the payload", () => {
+    const email = renderQueuedEmail("invitation", { ...payload, acceptUrl: "https://evil.example.test/x" }, "https://www.example.com");
+    expect(email.text).not.toContain("evil.example.test");
+    expect(email.html).not.toContain("evil.example.test");
+  });
+  it("use the role's label", () => {
+    expect(renderQueuedEmail("invitation", payload, "https://www.example.com").text.toLowerCase()).toContain("homeowner");
+  });
+  it("refuse a payload whose token isn't one of ours", () => {
+    expect(() => renderQueuedEmail("invitation", { ...payload, token: "../../evil" }, "https://www.example.com")).toThrow();
+    expect(() => renderQueuedEmail("invitation", { ...payload, token: undefined }, "https://www.example.com")).toThrow();
+  });
+  it("refuse an unknown role", () => {
+    expect(() => renderQueuedEmail("invitation", { ...payload, role: "admin" }, "https://www.example.com")).toThrow();
+  });
+});
+
+describe("invitationLink", () => {
+  it("keeps only the origin of the configured address", () => {
+    expect(invitationLink("https://www.example.com/some/path?x=1", token)).toBe(`https://www.example.com/invite/${token}`);
+    expect(invitationLink("http://localhost:5173", token)).toBe(`http://localhost:5173/invite/${token}`);
+  });
+});

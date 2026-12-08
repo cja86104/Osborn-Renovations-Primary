@@ -180,6 +180,7 @@ describe("named grants to a homeowner", () => {
     });
     pricedContract = (await uploadFile(officeCtx, {
       bytes: PDF, originalName: "contract.pdf", jobId: jobA, audience: "named_users", grants: [{ userId: homeownerA.id }],
+      documentKind: "contract",
     })).fileId;
   });
 
@@ -203,6 +204,41 @@ describe("named grants to a homeowner", () => {
   });
   it("keep that contract from the other homeowner", async () => {
     await expectUnreadable(homeownerB, pricedContract);
+  });
+  it("record the contract as a priced document", async () => {
+    const { data, error } = await adminClient().from("files").select("document_kind, audience").eq("id", pricedContract).single();
+    if (error !== null) throw new Error(error.message);
+    expect(data).toEqual({ document_kind: "contract", audience: "named_users" });
+  });
+});
+
+describe("priced documents are shared with named people only", () => {
+  const audiences = ["job_shared_homeowner", "job_team", "staff"] as const;
+  it("the upload refuses a priced document under any other audience", async () => {
+    const officeCtx = await ctxFor(office);
+    for (const kind of ["contract", "estimate", "change_order", "invoice", "bid"] as const) {
+      for (const audience of audiences) {
+        await expect(
+          uploadFile(officeCtx, { bytes: PDF, originalName: `${kind}.pdf`, jobId: jobA, audience, documentKind: kind }),
+        ).rejects.toMatchObject({ code: "not_allowed" });
+      }
+    }
+  });
+  it("the database refuses one even when the app is bypassed", async () => {
+    const officeClient = await signInAs(office);
+    for (const audience of audiences) {
+      const id = crypto.randomUUID();
+      const row = await officeClient.from("files").insert({
+        id, bucket: "private-files", path: `${id}/original`, job_id: jobA, audience, status: "pending",
+        mime_type: "application/pdf", byte_size: PDF.length, sha256: "0".repeat(64), uploaded_by: office.id, document_kind: "estimate",
+      });
+      expect(row.error?.code).toBe("23514");
+    }
+  });
+  it("a priced document can't be published to the website", async () => {
+    await expect(
+      uploadFile(await ctxFor(office), { bytes: photo, originalName: "bid.jpg", jobId: null, audience: "staff", publishToSite: true, documentKind: "bid" }),
+    ).rejects.toMatchObject({ code: "not_allowed" });
   });
 });
 

@@ -45,12 +45,11 @@ export async function requireUser(request: Request): Promise<RequiredSession> {
   if (auth.user === null) {
     throw redirect(signInPath(request), { headers });
   }
-  const { data: profile, error } = await supabase
-    .from("profiles")
-    .select("id, role, display_name, sub_company_id")
-    .eq("id", auth.user.id)
-    .maybeSingle();
+  // Read through my_account(): the profiles policy hides the row from a session the database refuses
+  // (a homeowner's password session), and that must not look like a disabled account.
+  const { data: accounts, error } = await supabase.rpc("my_account");
   if (error !== null) throw error;
+  const profile = accounts.find((a) => a.status === "active") ?? null;
   if (profile === null) {
     // No active profile (disabled, or never accepted an invitation): end every session of the account.
     await supabase.auth.signOut({ scope: "global" });

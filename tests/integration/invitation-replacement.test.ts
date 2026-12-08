@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createInvitationToken } from "~/lib/auth/tokens.server";
-import type { Json } from "~/lib/database.types";
+import { deliverDue, type OutboundEmail } from "~/lib/outbound/queue.server";
 import { adminClient } from "./support/clients";
 import { ensureCompanySettings } from "./support/company";
 import { getTestEnv } from "./support/env";
@@ -12,27 +13,14 @@ let job: string;
 const inOneWeek = () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 const freshEmail = () => `inv-${crypto.randomUUID()}@example.test`;
 
-function payload(acceptUrl = "https://www.example.test/invite/x"): Json {
-  return {
-    companyName: "Test Company",
-    inviterName: "Owner",
-    recipientName: "Invited Person",
-    roleLabel: "Homeowner",
-    acceptUrl,
-    expiresAt: inOneWeek(),
-    timezone: "America/New_York",
-  };
-}
-
-async function inviteWithEmail(email: string, jobId: string | null, emailPayload: Json = payload()) {
+async function inviteWithEmail(email: string, jobId: string | null, token = createInvitationToken().token) {
   const client = await signInAs(owner);
   return client.rpc("create_invitation_with_email", {
     p_email: email,
     p_display_name: "Invited Person",
     p_role: jobId === null ? "office" : "homeowner",
-    p_token_hash: createInvitationToken().tokenHash,
+    p_token: token,
     p_expires_at: inOneWeek(),
-    p_email_payload: emailPayload,
     ...(jobId !== null ? { p_job: jobId } : {}),
   });
 }
@@ -115,13 +103,66 @@ describe("the invitation and its email are one step", () => {
     expect(data).toEqual({ recipient: email, template: "invitation", status: "pending" });
   });
 
-  it("a failed email step leaves the previous invitation valid", async () => {
+  it("a refused step leaves the previous invitation valid", async () => {
     const email = freshEmail();
     const first = await inviteWithEmail(email, job);
     expect(first.error).toBeNull();
-    const broken = await inviteWithEmail(email, job, { companyName: "Test Company" });
+    const broken = await inviteWithEmail(email, job, "not a token");
     expect(broken.error?.code).toBe("22023");
     const open = await openInvitations(email);
     expect(open.map((o) => o.id)).toEqual([first.data]);
+  });
+});
+
+describe("the email's link can't be chosen by the person inviting", () => {
+  const ORIGIN = "https://www.example.test";
+
+  it("the old call that took a caller-built email (with its link) no longer exists, and nothing changes", async () => {
+    const email = freshEmail();
+    const first = await inviteWithEmail(email, job);
+    expect(first.error).toBeNull();
+    const client = await signInAs(owner);
+    const old = await client.rpc("create_invitation_with_email", {
+      p_email: email,
+      p_display_name: "Invited Person",
+      p_role: "homeowner",
+      p_token: createInvitationToken().token,
+      p_expires_at: inOneWeek(),
+      p_job: job,
+      p_email_payload: { acceptUrl: "https://evil.example.test/invite/x" }, // the removed parameter: a caller-built email
+    });
+    expect(old.error).not.toBeNull();
+    expect((await openInvitations(email)).map((o) => o.id)).toEqual([first.data]);
+  });
+
+  it("the queued email holds the token and company details, never a link", async () => {
+    const created = await inviteWithEmail(freshEmail(), job);
+    expect(created.error).toBeNull();
+    const { data, error } = await adminClient()
+      .from("outbound_operations")
+      .select("payload")
+      .eq("operation_key", `invitation:${String(created.data)}`)
+      .single();
+    if (error !== null) throw new Error(error.message);
+    expect(data.payload).not.toHaveProperty("acceptUrl");
+    expect(data.payload).toMatchObject({ role: "homeowner", recipientName: "Invited Person" });
+  });
+
+  it("the sent email links to this installation's invitation page for exactly that invitation", async () => {
+    const { token, tokenHash } = createInvitationToken();
+    const created = await inviteWithEmail(freshEmail(), job, token);
+    expect(created.error).toBeNull();
+    const stored = await adminClient().from("invitations").select("token_hash").eq("id", String(created.data)).single();
+    if (stored.error !== null) throw new Error(stored.error.message);
+    expect(stored.data.token_hash).toBe(tokenHash);
+    expect(createHash("sha256").update(token).digest("hex")).toBe(tokenHash);
+    const sent: OutboundEmail[] = [];
+    await deliverDue(
+      adminClient(),
+      { limit: 1, leaseSeconds: 60, keyPrefix: `invitation:${String(created.data)}`, publicOrigin: ORIGIN },
+      { send: (message) => { sent.push(message); return Promise.resolve({ providerId: "test" }); } },
+    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.text).toContain(`${ORIGIN}/invite/${token}`);
   });
 });

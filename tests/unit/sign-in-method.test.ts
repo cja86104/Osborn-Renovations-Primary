@@ -30,7 +30,22 @@ describe("signInMethodAllowed", () => {
     expect(signInMethodAllowed("homeowner", ["otp"])).toBe(true);
     expect(signInMethodAllowed("sub", ["magiclink"])).toBe(true);
   });
-  it("refuses homeowners and subs when the method is unknown", () => {
+  it("accepts every email-link method, with or without a token refresh", () => {
+    for (const method of ["otp", "magiclink", "invite", "email/signup"]) {
+      expect(signInMethodAllowed("homeowner", [method])).toBe(true);
+      expect(signInMethodAllowed("sub", [method, "token_refresh"])).toBe(true);
+    }
+  });
+  it("refuses homeowners and subs when no method can be read", () => {
     expect(signInMethodAllowed("homeowner", [])).toBe(false);
+  });
+  it("refuses an unrecognized or non-email method, even alongside an email link", () => {
+    expect(signInMethodAllowed("homeowner", ["sso/saml"])).toBe(false);
+    expect(signInMethodAllowed("homeowner", ["recovery"])).toBe(false);
+    expect(signInMethodAllowed("sub", ["oauth"])).toBe(false);
+    expect(signInMethodAllowed("sub", ["otp", "something-new"])).toBe(false);
+  });
+  it("refuses a token refresh on its own", () => {
+    expect(signInMethodAllowed("homeowner", ["token_refresh"])).toBe(false);
   });
 });

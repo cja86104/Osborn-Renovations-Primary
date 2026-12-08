@@ -76,8 +76,16 @@ Playwright error snapshots land in `test-results/<test>/error-context.md`, reada
 - New tests: `tests/integration/settings-review.test.ts`, `tests/unit/logo-limits.test.ts`; unit now 171. Ledger entry "Third-party review — Section 3".
 - PGlite harness rebuilt this session at `$HOME/work/pgrepro` (`harness.mjs`, `m0011b.mjs`); the old `m0010*.mjs` files are gone with the old VM.
 
+**Recheck of sections 1–3 (reviewer, on f6aebd3): fixed in code, migration `0012_recheck_hardening.sql` written and proven offline. NOT yet pushed or run by Chris.**
+- R-F1: homeowners and subs get no data access from a password session — `app_role()` requires an email-link `amr` method (`session_method_permitted`). `my_account()` lets the app explain instead of treating it as disabled. Integration homeowners/subs sign in by email link.
+- R-F2: invitation emails are built in the database from the token, company and inviter; the server builds the link from `PUBLIC_ORIGIN` at send time (`deliverDue` needs `publicOrigin`). Old `create_invitation_with_email(…, p_email_payload …)` dropped.
+- R-F3: owner race moved to `tests/isolated` on a throwaway embedded Postgres (new devDependencies `embedded-postgres`, `@types/pg`: run `npm ci`). `npm test` = unit + isolated.
+- R-F4: `created_by` stamped by the database on labor rates and identifiers; e2e waits for the success message and tracks by `created_by`.
+- Chris's rulings: throwaway Postgres for the race; priced-document kind now (`files.document_kind`, named_users only).
+- Next migration number: **0013**.
+
 ## Working tree: uncommitted
-Sections 1 and 2 and the e2e follow-up were committed by Chris as **2a0b246**. Section 3 is uncommitted on top of it.
+Sections 1 and 2 were committed as **2a0b246**, Section 3 as **f6aebd3**. The recheck fixes are uncommitted on top of it.
 Chris commits; check `git status`. Never commit `Osborn-Renovations-Primary.zip` or anything `.env*`.
 
 ## How the work is done here (tooling)
@@ -100,7 +108,7 @@ Chris commits; check `git status`. Never commit `Osborn-Renovations-Primary.zip`
   5. the four checks
   6. `review:clean` and `review:accounts`
   7. `test:e2e`
-- Next migration number: **0012** (0011 is Section 3). Tasks 11–13 number from there.
+- Next migration number: **0013** (0011 is Section 3, 0012 the recheck). Tasks 11–13 number from there.
 - New RPCs and columns fail typecheck until Chris pushes and runs `db:types`. Expect that and say so.
 
 ## Standing rules (from Chris and CLAUDE.md)

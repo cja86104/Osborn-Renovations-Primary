@@ -83,10 +83,23 @@ export async function signInAs(identity: TestIdentity): Promise<TestClient> {
   const client = createClient<Database>(env.url, env.publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
-  const { error } = await client.auth.signInWithPassword({ email: identity.email, password: identity.password });
-  if (error !== null) fail(`signInAs ${identity.role}`, error);
+  if (identity.role === "homeowner" || identity.role === "sub") {
+    // Homeowners and subs only get data access from an email-link session (0012), as in the real app.
+    await signInByEmailLink(client, identity);
+  } else {
+    const { error } = await client.auth.signInWithPassword({ email: identity.email, password: identity.password });
+    if (error !== null) fail(`signInAs ${identity.role}`, error);
+  }
   sessions.set(identity.id, client);
   return client;
+}
+
+/** Signs `client` in the way an emailed sign-in link does (admin-generated link, verified by its token hash). */
+export async function signInByEmailLink(client: TestClient, identity: TestIdentity): Promise<void> {
+  const link = await adminClient().auth.admin.generateLink({ type: "magiclink", email: identity.email });
+  if (link.error !== null) fail(`email link for ${identity.role}`, link.error);
+  const verified = await client.auth.verifyOtp({ token_hash: link.data.properties.hashed_token, type: "magiclink" });
+  if (verified.error !== null) fail(`verify email link for ${identity.role}`, verified.error);
 }
 
 /** Deletes every user and sub company this process created (profiles cascade from auth users). */

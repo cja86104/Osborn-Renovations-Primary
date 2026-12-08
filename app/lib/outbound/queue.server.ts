@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { renderInvitationEmail, type InvitationEmailData, type RenderedEmail } from "~/lib/email/templates";
+import { APP_ROLES, roleLabel } from "~/lib/auth/roles";
+import { TOKEN_PATTERN } from "~/lib/auth/tokens.server";
+import { renderInvitationEmail, type RenderedEmail } from "~/lib/email/templates";
 import type { AppSupabaseClient } from "~/lib/supabase/server.server";
 import { MAX_ATTEMPTS, retryDelayMinutes } from "./rules";
 
@@ -8,26 +10,33 @@ export type OutboundEmail = RenderedEmail & { to: string; idempotencyKey: string
 /** Anything that can deliver an email: Resend in production, a recorder in tests. */
 export type EmailTransport = { send(message: OutboundEmail): Promise<{ providerId: string }> };
 
+/**
+ * The stored invitation payload, written by create_invitation_with_email (0012) from trusted data. It holds the
+ * token, never a link: the link is built at send time from this installation's PUBLIC_ORIGIN, so nobody who
+ * can invite can point a company email somewhere else. Unknown keys (an old acceptUrl) are dropped.
+ */
+const invitationPayload = z.object({
+  token: z.string().regex(TOKEN_PATTERN),
+  role: z.enum(APP_ROLES),
+  companyName: z.string().min(1),
+  inviterName: z.string().min(1),
+  recipientName: z.string().min(1),
+  expiresAt: z.iso.datetime(),
+  timezone: z.string().min(1),
+});
+export type InvitationPayload = z.infer<typeof invitationPayload>;
+
 export type EnqueueEmailInput = {
   operationKey: string;
   to: string;
   template: "invitation";
-  data: InvitationEmailData;
+  data: InvitationPayload;
 };
 
-const invitationPayload = z.object({
-  companyName: z.string().min(1),
-  inviterName: z.string().min(1),
-  recipientName: z.string().min(1),
-  roleLabel: z.string().min(1),
-  acceptUrl: z.url(),
-  expiresAt: z.iso.datetime(),
-  timezone: z.string().min(1),
-});
-
-/** The stored payload for an invitation email (validated; dates as ISO strings). */
-export function invitationEmailPayload(data: InvitationEmailData): z.infer<typeof invitationPayload> {
-  return invitationPayload.parse({ ...data, expiresAt: data.expiresAt.toISOString() });
+/** The invitation page on this installation for a token. */
+export function invitationLink(publicOrigin: string, token: string): string {
+  const origin = new URL(publicOrigin).origin;
+  return `${origin}/invite/${token}`;
 }
 
 /** Queues an email once per operation key; a repeat with the same key returns the existing row. */
@@ -35,7 +44,7 @@ export async function enqueueEmail(
   admin: AppSupabaseClient,
   input: EnqueueEmailInput,
 ): Promise<{ id: string; created: boolean }> {
-  const payload = { ...input.data, expiresAt: input.data.expiresAt.toISOString() };
+  const payload = invitationPayload.parse(input.data);
   const inserted = await admin
     .from("outbound_operations")
     .upsert(
@@ -51,10 +60,19 @@ export async function enqueueEmail(
   return { id: existing.data.id, created: false };
 }
 
-function render(template: string, payload: unknown): RenderedEmail {
+/** Renders a queued email. Links are built here from the sending server's own origin. */
+export function renderQueuedEmail(template: string, payload: unknown, publicOrigin: string): RenderedEmail {
   if (template !== "invitation") throw new Error(`Unknown template: ${template}`);
   const parsed = invitationPayload.parse(payload);
-  return renderInvitationEmail({ ...parsed, expiresAt: new Date(parsed.expiresAt) });
+  return renderInvitationEmail({
+    companyName: parsed.companyName,
+    inviterName: parsed.inviterName,
+    recipientName: parsed.recipientName,
+    roleLabel: roleLabel(parsed.role),
+    acceptUrl: invitationLink(publicOrigin, parsed.token),
+    expiresAt: new Date(parsed.expiresAt),
+    timezone: parsed.timezone,
+  });
 }
 
 function describeError(err: unknown): string {
@@ -65,13 +83,14 @@ function describeError(err: unknown): string {
 export type DeliverySummary = { sent: number; failed: number; deferred: number };
 
 /**
- * Leases due operations (optionally only those whose key starts with keyPrefix), sends them, and records
+ * Leases due operations (optionally only those whose key starts with keyPrefix), sends them with links on
+ * `publicOrigin` (this installation's PUBLIC_ORIGIN), and records
  * the outcome. Retries back off 2→60 minutes; after MAX_ATTEMPTS the operation is failed. The payload is
  * erased once an operation is finished either way, and errors never include the message body.
  */
 export async function deliverDue(
   admin: AppSupabaseClient,
-  opts: { limit: number; leaseSeconds: number; keyPrefix?: string },
+  opts: { limit: number; leaseSeconds: number; keyPrefix?: string; publicOrigin: string },
   transport: EmailTransport,
 ): Promise<DeliverySummary> {
   const claimed = await admin.rpc("claim_outbound", {
@@ -84,7 +103,7 @@ export async function deliverDue(
   const summary: DeliverySummary = { sent: 0, failed: 0, deferred: 0 };
   for (const op of claimed.data) {
     try {
-      const message = render(op.template, op.payload);
+      const message = renderQueuedEmail(op.template, op.payload, opts.publicOrigin);
       const { providerId } = await transport.send({ ...message, to: op.recipient, idempotencyKey: op.operation_key });
       const done = await admin
         .from("outbound_operations")

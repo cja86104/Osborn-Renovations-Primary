@@ -115,14 +115,14 @@ isOneToOne: false
                   ]
                 },"files": {
                   Row: {
-                    "audience": Database["public"]['Enums']["file_audience"],"bucket": string,"byte_size": number,"created_at": string,"derivative_of": string | null,"height": number | null,"id": string,"job_id": string | null,"mime_type": string,"original_name": string | null,"path": string,"sha256": string,"status": string,"uploaded_by": string | null,"variant": string,"width": number | null
+                    "audience": Database["public"]['Enums']["file_audience"],"bucket": string,"byte_size": number,"created_at": string,"derivative_of": string | null,"document_kind": Database["public"]['Enums']["document_kind"] | null,"height": number | null,"id": string,"job_id": string | null,"mime_type": string,"original_name": string | null,"path": string,"sha256": string,"status": string,"uploaded_by": string | null,"variant": string,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "audience": Database["public"]['Enums']["file_audience"],"bucket": string,"byte_size": number,"created_at"?: string,"derivative_of"?: string | null,"height"?: number | null,"id"?: string,"job_id"?: string | null,"mime_type": string,"original_name"?: string | null,"path": string,"sha256": string,"status"?: string,"uploaded_by"?: string | null,"variant"?: string,"width"?: number | null
+                    "audience": Database["public"]['Enums']["file_audience"],"bucket": string,"byte_size": number,"created_at"?: string,"derivative_of"?: string | null,"document_kind"?: Database["public"]['Enums']["document_kind"] | null,"height"?: number | null,"id"?: string,"job_id"?: string | null,"mime_type": string,"original_name"?: string | null,"path": string,"sha256": string,"status"?: string,"uploaded_by"?: string | null,"variant"?: string,"width"?: number | null
                   }
                   Update: {
-                    "audience"?: Database["public"]['Enums']["file_audience"],"bucket"?: string,"byte_size"?: number,"created_at"?: string,"derivative_of"?: string | null,"height"?: number | null,"id"?: string,"job_id"?: string | null,"mime_type"?: string,"original_name"?: string | null,"path"?: string,"sha256"?: string,"status"?: string,"uploaded_by"?: string | null,"variant"?: string,"width"?: number | null
+                    "audience"?: Database["public"]['Enums']["file_audience"],"bucket"?: string,"byte_size"?: number,"created_at"?: string,"derivative_of"?: string | null,"document_kind"?: Database["public"]['Enums']["document_kind"] | null,"height"?: number | null,"id"?: string,"job_id"?: string | null,"mime_type"?: string,"original_name"?: string | null,"path"?: string,"sha256"?: string,"status"?: string,"uploaded_by"?: string | null,"variant"?: string,"width"?: number | null
                   }
                   Relationships: [
                     {
@@ -414,7 +414,7 @@ isOneToOne: false
 { Args: { "p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token_hash": string }; Returns: string
                            },
 "create_invitation_with_email":
-{ Args: { "p_display_name": string,"p_email": string,"p_email_payload": Json,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token_hash": string }; Returns: string
+{ Args: { "p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token": string }; Returns: string
                            },
 "current_sub_company":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -439,6 +439,11 @@ isOneToOne: false
 "lock_active_owners":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"my_account":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "display_name": string,"id": string,"role": Database["public"]['Enums']["app_role"],"status": Database["public"]['Enums']["user_status"],"sub_company_id": string
+            }[]
+                           },
 "my_notification_prefs":
 { Args: { "p_kinds": (string)[] }; Returns: {
               "email": boolean,"in_app": boolean,"kind": string
@@ -459,6 +464,9 @@ isOneToOne: false
 "revoke_invitation":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"session_method_permitted":
+{ Args: { "p_role": Database["public"]['Enums']["app_role"] }; Returns: boolean
+                           },
 "set_user_role":
 { Args: { "p_role": Database["public"]['Enums']["app_role"],"p_user": string }; Returns: undefined
                            },
@@ -470,7 +478,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "owner"|"office"|"crew_lead"|"crew"|"sub"|"homeowner","file_audience": "staff"|"job_team"|"job_shared_homeowner"|"named_users","job_role": "crew_lead"|"crew"|"sub"|"homeowner","user_status": "active"|"disabled"
+            "app_role": "owner"|"office"|"crew_lead"|"crew"|"sub"|"homeowner","document_kind": "contract"|"estimate"|"change_order"|"invoice"|"bid","file_audience": "staff"|"job_team"|"job_shared_homeowner"|"named_users","job_role": "crew_lead"|"crew"|"sub"|"homeowner","user_status": "active"|"disabled"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -586,7 +594,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["owner", "office", "crew_lead", "crew", "sub", "homeowner"],"file_audience": ["staff", "job_team", "job_shared_homeowner", "named_users"],"job_role": ["crew_lead", "crew", "sub", "homeowner"],"user_status": ["active", "disabled"]
+            "app_role": ["owner", "office", "crew_lead", "crew", "sub", "homeowner"],"document_kind": ["contract", "estimate", "change_order", "invoice", "bid"],"file_audience": ["staff", "job_team", "job_shared_homeowner", "named_users"],"job_role": ["crew_lead", "crew", "sub", "homeowner"],"user_status": ["active", "disabled"]
           }
         }
 } as const

@@ -177,10 +177,13 @@ describe("the company logo", () => {
     expect(meta.iptc).toBeUndefined();
   });
   it("the adopted logo cannot be discarded through the discard rule", async () => {
-    const settings = must("read logo", await adminClient().from("company_settings").select("logo_file_id").single());
+    // Its own logo, so this check never depends on an earlier test having passed.
+    const logoId = await saveCompanyLogo(await ctxFor(owner), await taggedJpeg(), "logo.jpg");
     const client = await signInAs(owner);
-    const deleted = must("owner delete", await client.from("files").delete().eq("id", settings.logo_file_id ?? "").select("id"));
+    const deleted = must("owner delete", await client.from("files").delete().eq("id", logoId).select("id"));
     expect(deleted).toHaveLength(0);
+    const still = must("read logo row", await adminClient().from("files").select("id").eq("id", logoId));
+    expect(still).toHaveLength(1);
   });
   it("a replacement that cannot be saved leaves no files behind, public or private", async () => {
     // Office may publish a company image but may not change company settings, so the save step fails.

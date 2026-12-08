@@ -15,10 +15,21 @@ export function amrMethods(amr: unknown): string[] {
 }
 
 /**
- * Staff may sign in any way. Homeowners and subs sign in only with email links (approved design §6.1),
- * so a session they obtained with a password — or one whose method can't be read — is refused.
+ * Supabase amr methods that prove the person opened an email link (Supabase JWT claims reference). Migration
+ * 0012's session_method_permitted() uses the same lists; keep them identical.
+ */
+export const EMAIL_LINK_METHODS = ["otp", "magiclink", "invite", "email/signup"] as const;
+/** May accompany an email-link method in the same session, never stand alone. */
+const COMPANION_METHODS = ["token_refresh"] as const;
+
+/**
+ * Staff may sign in any way. Homeowners and subs sign in only with email links (approved design §6.1): their
+ * session must include an email-link method and nothing but email-link methods (and token refresh). A password,
+ * an unrecognized method, or no readable method is refused.
  */
 export function signInMethodAllowed(role: AppRole, methods: readonly string[]): boolean {
   if ((STAFF_ROLES as readonly AppRole[]).includes(role)) return true;
-  return methods.length > 0 && !methods.includes("password");
+  const emailLink: readonly string[] = EMAIL_LINK_METHODS;
+  const permitted: readonly string[] = [...EMAIL_LINK_METHODS, ...COMPANION_METHODS];
+  return methods.some((m) => emailLink.includes(m)) && methods.every((m) => permitted.includes(m));
 }

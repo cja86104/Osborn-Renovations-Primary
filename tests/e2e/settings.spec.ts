@@ -116,13 +116,14 @@ test.afterAll(async () => {
 });
 
 /**
- * Records the crew rate this run just added. (role, effective_from) is unique, and the add would have failed
- * had the row existed already, so this is exactly the row the run created.
+ * Records the crew rate this run's owner just added. The database stamps created_by (0012), so a row someone
+ * else made with the same role, date and amount can never be mistaken for this run's.
  */
 async function trackCrewRate(effectiveFrom: string, cents: number): Promise<void> {
   const rows = await adminClient()
     .from("labor_rates")
     .select("id")
+    .eq("created_by", owner.id)
     .eq("role", "crew")
     .eq("effective_from", effectiveFrom)
     .eq("rate_cents_per_hour", cents);
@@ -217,9 +218,10 @@ test("the owner adds and removes a company identifier", async ({ page }) => {
   await page.getByLabel("Number or value").fill("E2E-12345");
   await page.getByLabel("Show on documents").check();
   await page.getByRole("button", { name: "Add identifier" }).click();
+  await expect(page.getByText("Identifier added.")).toBeVisible();
   const row = page.getByRole("listitem").filter({ hasText: label });
   await expect(row).toContainText("E2E-12345");
-  const added = await adminClient().from("company_identifiers").select("id").eq("label", label);
+  const added = await adminClient().from("company_identifiers").select("id").eq("label", label).eq("created_by", owner.id);
   check("read this run's identifier", added);
   createdIdentifiers.push(...(added.data ?? []).map((r) => r.id));
   expect(createdIdentifiers).toHaveLength(1);
@@ -237,6 +239,7 @@ test("the owner adds a labor rate and backdating needs confirmation", async ({ p
   await expect(page.getByText("That date is in the past.", { exact: false })).toBeVisible();
   await page.getByLabel("Confirm backdating").check();
   await page.getByRole("button", { name: "Add rate" }).click();
+  await expect(page.getByText("Rate added.")).toBeVisible();
   const started = page.getByRole("row").filter({ hasText: "$98.76" });
   await expect(started).toBeVisible();
   await trackCrewRate("2020-01-01", 9876);
@@ -262,6 +265,7 @@ test("the owner removes a labor rate that has not started", async ({ page }) => 
   await page.getByLabel("Hourly rate ($)").fill("87.65");
   await page.getByLabel("Starts on").fill("2199-01-01");
   await page.getByRole("button", { name: "Add rate" }).click();
+  await expect(page.getByText("Rate added.")).toBeVisible();
   const upcoming = page.getByRole("row").filter({ hasText: "$87.65" });
   await expect(upcoming).toBeVisible();
   await trackCrewRate("2199-01-01", 8765);

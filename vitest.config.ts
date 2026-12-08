@@ -12,6 +12,18 @@ export default defineConfig({
       },
       {
         extends: true,
+        // Tests on a throwaway local Postgres (embedded-postgres): no shared state, no network.
+        test: {
+          name: "isolated",
+          include: ["tests/isolated/**/*.test.ts"],
+          environment: "node",
+          fileParallelism: false,
+          testTimeout: 60_000,
+          hookTimeout: 180_000,
+        },
+      },
+      {
+        extends: true,
         test: {
           name: "integration",
           include: ["tests/integration/**/*.test.ts"],
