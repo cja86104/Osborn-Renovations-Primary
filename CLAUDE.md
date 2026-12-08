@@ -47,9 +47,9 @@ Before handing back any work: `npm run typecheck && npm run lint && npm test && 
 - Exact package versions come from the registry at install time and are pinned by `package-lock.json`.
 - Migrations are numbered files in `supabase/migrations/`; never edit one that has been applied.
 
-## Design system (direction B)
+## Design system (Command Center, approved 8 Dec 2026)
 
-Photography leads. Instrument Serif for display, Hanken Grotesk for interface text, both self-hosted. Brand colors come from company settings as CSS variables. Tabular figures on amounts. Field screens: 48 px minimum targets, highest contrast. Light theme only. Never: Inter or system-font headings, the default shadcn theme, purple/blue gradients, large soft shadows, glow, emoji icons, decorative card accent bars.
+Spec: `docs/superpowers/specs/2026-12-07-osborn-platform-and-foundation-design.md` §5.3. Office app: dark navy HUD with tan glow accents, title bar with live clock, isometric icon rail, central 3D job map (always with a 2D fallback) framed by cut-corner panels. Field screens: daylight high-contrast variant of the same family, 48 px minimum targets, no 3D. Public website and homeowner portal stay on direction B (photo-led) until Chris approves a mockup. Instrument Serif for display, Hanken Grotesk for interface text, Chakra Petch for HUD labels and figures, all self-hosted. Brand colors come from company settings as CSS variables. Tabular figures on amounts. Never: Inter or system-font headings, the default shadcn theme, purple gradients, blue sci-fi glow (glow is tan, HUD accents only), large soft shadows, emoji icons, decorative card accent bars, icons or artwork copied from other products.
 
 ## Commissioning (first owner)
 

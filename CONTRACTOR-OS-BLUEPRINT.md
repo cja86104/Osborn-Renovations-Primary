@@ -63,7 +63,7 @@ These are settled and are not reopened during the build.
 | Platform | Phone-first PWA. Must work in Safari on iPhone. |
 | Framework | React Router v7 in framework mode on Vite, deployed to Vercel with the official React Router preset. Replaces Next.js (amended 7 Dec 2026). |
 | Public website | Built into the same app as Phase 2B: server-rendered public pages fed by company settings, the intake form and the portfolio (added 7 Dec 2026). |
-| Visual system | Direction B, "custom-builder brochure": photography leads, Instrument Serif display with Hanken Grotesk text, brand colors from company settings applied as CSS variables, light theme. No default component-library look (added 7 Dec 2026). |
+| Visual system | "Command Center" for the office app and field screens: dark navy HUD with tan glow accents, title bar with live clock, isometric icon rail, a central 3D job map framed by cut-corner data panels; field screens use a daylight high-contrast variant of the same family. Palette navy, tan, light tan, paper from company settings as CSS variables; Instrument Serif, Hanken Grotesk and Chakra Petch. Public website and homeowner portal stay on direction B (photo-led brochure) until Chris approves a mockup for them. No default component-library look (direction B added 7 Dec 2026; Command Center approved 8 Dec 2026). |
 | Email | Resend, used as Supabase Auth's custom SMTP and for app notifications (decided 7 Dec 2026). |
 | Reuse | Fresh repo, built from scratch. Renovation OS and Auntie's Tykes are reference only: no code is copied, and nothing in either repo is changed. Vision Home AI is not used. |
 | Budget and timeline | Owned by Chris, not part of this spec. |
@@ -764,6 +764,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 7 Dec 2026 | First installation's TTS voice set to Erinome | Chris | AI model configuration, Open questions |
 | 7 Dec 2026 | Repository license changed from MIT to proprietary, all rights reserved | Chris | License file (this document's License and privacy paragraph already matched) |
 | 7 Dec 2026 | Phase 1 design approved: `docs/superpowers/specs/2026-12-07-osborn-platform-and-foundation-design.md` | Chris | Read with Phase 1 |
+| 8 Dec 2026 | Office and field visual system changed from direction B's sidebar layout to "Command Center" (dark navy HUD, 3D job map, icon rail, daylight field variant); dark theme allowed; glow allowed as tan accent | Chris | Locked decisions; design spec §4.3, §5.3, §6.5 |
 
 ## Optional client work after the core
 

@@ -13,7 +13,7 @@ This design records what was settled in conversation on 7 December 2026. It also
 
 **Goals**
 - Ship Phase 1 exactly as the blueprint defines it (auth, roles, job membership, company settings, audit log, notifications, file storage), on the newly chosen stack.
-- Set the visual system (direction B) in Phase 1 so every later phase inherits it.
+- Set the visual system (§5.3: Command Center for office and field, direction B for website and portal) in Phase 1 so every later phase inherits it.
 - Add a public website to the build as a new phase.
 
 **Non-goals (this design)**
@@ -62,10 +62,12 @@ Chris prefers Vite/React over Next.js for "way more options." A keeps that while
 
 Reference mockup: the private "Osborn Design Directions" artifact, board B.
 
+**Amended 8 Dec 2026 (Chris):** the office shell built in direction B (Task 9) was rejected as a standard sidebar layout. Chris chose a "Command Center" layout, inspired by FanRuan's Smart Park Monitoring dashboard, for the office app and field screens. See §5.3. Direction B's palette and serif carry over; only the layout and theme changed.
+
 ## 5. Decisions (as decided)
 
 ### 5.1 Stack amendment (replaces "Next.js App Router" everywhere in the blueprint)
-- **App:** React Router v7 in framework mode, Vite, TypeScript strict, Tailwind CSS, shadcn/ui components fully restyled to direction B.
+- **App:** React Router v7 in framework mode, Vite, TypeScript strict, Tailwind CSS, shadcn/ui components fully restyled to the visual system in §5.3.
 - **Hosting:** Vercel with the official `@vercel/react-router` preset. www. remains the canonical host and stays in every webhook URL.
 - **Server code:** route `loader`/`action` functions and resource routes (for example `app/routes/api.stripe.webhook.ts`). Modules that touch secrets are named `*.server.ts` so the bundler refuses to ship them to the browser.
 - **Auth session:** Supabase Auth with cookie-based sessions through `@supabase/ssr`, read in loaders and actions. Long-lived refresh so crews stay signed in on their phones.
@@ -91,14 +93,17 @@ Inserted after Phase 2 (Leads and CRM), because the site's main job is feeding t
 
 **Acceptance:** each page renders server-side on iPhone Safari and desktop; the estimate form creates a lead with its owner and next action; a showcase project appears only after consent is recorded; company detail changes appear on the site without a deploy.
 
-### 5.3 Visual system: direction B
-- **Colors** (Osborn installation, stored in company settings, applied as CSS variables at request time):
-  navy `#0F2340`, tan `#C8A878`, light tan `#EFE6D6`, paper `#F7F2EA`. Neutrals lean warm. One semantic set for success, warning and danger, tuned to sit with navy and tan (not Tailwind's default emerald and red).
-- **Type:** Instrument Serif for display headings; Hanken Grotesk for interface and body text. Tabular figures on every amount. Fonts are self-hosted from the app's own assets, not loaded from Google at runtime.
-- **Surfaces:** website and portal are photo-led on paper/light tan, with navy panels for the main message and pill buttons. The office app uses the same palette in a denser layout: navy sidebar, paper workspace, serif only for page titles and job names. Field screens use the same colors at the highest contrast, 48 px minimum targets, and one main action per screen.
-- **Banned in code review:** default shadcn neutral theme, Inter or system-font headings, purple or blue gradients, large soft shadows, glow, emoji icons, decorative card accent bars, stock illustrations.
-- **Re-theming:** brand colors are installation settings, so a second contractor gets their own colors. Type and layout are the product's design system and stay shared.
-- **Light theme only** in the core build (Claude's call; the blueprint does not require dark mode).
+### 5.3 Visual system: Command Center (approved by Chris 8 Dec 2026; replaces direction B for the office app and field screens)
+Reference mockup: private Design artifact "Osborn Command Center — Mockup" (https://claude.ai/artifact/8uoDcc6tXCwVNWaHGguv56), boards "Owner command center (desktop)" and "Field screen (iPhone, daylight)". Its figures are sample data for the mockup only.
+- **Colors** (Osborn installation, stored in company settings, applied as CSS variables at request time): navy `#0F2340`, tan `#C8A878`, light tan `#EFE6D6`, paper `#F7F2EA`. Product-level shades used by the dark theme: deep navy `#0A1830` and `#081426`, raised navy `#13305A`, secondary text `#A9B6C8`. Status colors (paired with a text label, never color alone): in progress tan, scheduled paper, punch list `#E58A3A`, estimate out `#6F8FB8`, overdue text `#F2A66A`.
+- **Type:** Instrument Serif for the wordmark, job names and display headings; Hanken Grotesk for interface and body text; Chakra Petch (uppercase, letter-spaced) for HUD labels, panel headers, the clock and large figures. Tabular figures on every amount. All fonts self-hosted from the app's own assets.
+- **Office app layout (owner and office, desktop first):** title bar with the company wordmark, a "Command center" label and a live clock in the company timezone; a left rail of isometric icon tiles (job map, schedule, money, crew, leads; each appears only when its phase delivers it); a central stage, whose home view is a 3D job map of the service area where each job is a column (height = contract value, color = status) that opens a detail card when selected; data panels with cut corners and tan header bars framing the stage. Panels stack on narrow screens. The 3D map uses WebGL (library chosen in the implementation plan) and always has a 2D map fallback for devices without WebGL or in low-power mode.
+- **Field screens (crew, crew lead; phone first):** the daylight variant of the same family: paper background, navy title bar with tan rule, cut-corner panels, Chakra Petch labels, 2 px navy outlines, highest contrast, 48 px minimum targets (56 px for primary actions), one main action per screen, no 3D.
+- **Glow:** allowed only as a tan accent on HUD elements (header rules, map columns, active icon tiles). Never on body text or form fields.
+- **Public website and homeowner portal:** stay on direction B (photo-led on paper/light tan, navy panels, pill buttons) until Chris approves a Command Center mockup for them.
+- **Banned in code review:** default shadcn neutral theme, Inter or system-font headings, purple gradients, electric-blue sci-fi palettes (the glow is tan, not blue), large soft shadows, emoji icons, decorative card accent bars, stock illustrations, icons or artwork copied from other products.
+- **Re-theming:** brand colors are installation settings, so a second contractor gets their own colors. Type, layout and the dark/daylight surfaces are the product's design system and stay shared.
+- **Themes:** dark (office) and daylight (field) are both part of the core build; this replaces the earlier light-theme-only call.
 
 ### 5.4 Repository map (replaces the blueprint's Next.js paths)
 | Path | Responsibility |
@@ -110,7 +115,7 @@ Inserted after Phase 2 (Leads and CRM), because the site's main job is feeding t
 | `app/lib/auth/`, `app/lib/domain/`, `app/lib/integrations/` | Authorization, business transactions, provider boundaries (`*.server.ts` where secret) |
 | `app/lib/ai/config.server.ts`, `app/lib/ai/openrouter.server.ts` | Validated AI route config and the sole AI transport |
 | `app/lib/offline/`, `public/` | Device queue, manifest, icons, service worker |
-| `app/styles/` | Design tokens and fonts for direction B |
+| `app/styles/` | Design tokens and fonts for the visual system (§5.3) |
 | `supabase/migrations/` | Numbered, reviewed SQL |
 | `tests/unit/`, `tests/integration/`, `tests/e2e/` | As in the blueprint |
 | `scripts/` | Private operational scripts (for example owner bootstrap) that read secrets from the environment only |
@@ -176,7 +181,7 @@ A generic trigger writes to `audit_log` on insert, update and delete for every b
 An in-app notification center with an unread badge in navigation. Every new item in the app raises a notification (blueprint standing rule). Email is delivered through Resend via `outbound_operations` (section 8). SMS has no approved provider wiring in Phase 1, so its preference toggle is shown as unavailable, not as working, until the phase that adds Twilio.
 
 ### 6.5 Office shell
-Phase 1 delivers the signed-in shell in direction B: navigation for each role, company settings screens (owner), user and invitation management, the notification center, and the honest "Not set yet" states. No screen for a later phase appears until that phase delivers it.
+Phase 1 delivers the signed-in shell in the Command Center design (§5.3): navigation for each role, company settings screens (owner), user and invitation management, the notification center, and the honest "Not set yet" states. No screen for a later phase appears until that phase delivers it.
 
 ### 6.6 PWA
 Web app manifest and install icons generated from the company logo; until a logo is uploaded, icons use a monogram derived from the company name. The service worker that queues field captures is Phase 8.
