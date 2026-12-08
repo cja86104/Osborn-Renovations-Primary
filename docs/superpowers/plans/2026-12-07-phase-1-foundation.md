@@ -279,6 +279,7 @@ vercel.json  .env.example  CLAUDE.md  eslint.config.js  vitest.config.ts  playwr
 **Files:**
 - Create: `app/lib/company.server.ts`; routes `office.settings._index.tsx` (company profile, brand), `office.settings.identifiers.tsx`, `office.settings.financial.tsx` (markup, overhead, tax), `office.settings.labor-rates.tsx`, `office.settings.terms.tsx` (contract boilerplate, warranty, payment terms, deposit rules), `office.settings.notifications.tsx` (company defaults), logo upload via Task 6 `uploadFile` with audience `staff` plus a published copy in `public-site`
 - Modify: `app/root.tsx` (root loader supplies `company_public` brand to `brandCssVariables`)
+- Map location (added 8 Dec 2026, Command Center plan Task 2): the company profile screen gets a map location field — the owner pans and zooms the office map and presses "Use this view", which saves `map_center_lat`, `map_center_lng` and `map_zoom` together (migration 0007); until set it reads "Not set yet". Screens use the Command Center design (spec §5.3).
 - Test: `tests/unit/company-schemas.test.ts`, `tests/e2e/settings.spec.ts`
 
 **Interfaces:**

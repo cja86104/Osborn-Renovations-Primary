@@ -1,3 +1,4 @@
+import type { MapView } from "~/lib/map/map-view";
 import { adminClient } from "./clients";
 
 /** Ensures the single company_settings and company_financial_settings rows exist in the test project. */
@@ -20,4 +21,17 @@ export async function ensureCompanySettings(): Promise<void> {
     const { error } = await admin.from("company_financial_settings").insert({ default_markup_bps: 2000 });
     if (error !== null) throw new Error(`ensureCompanySettings financial insert: ${error.message}`);
   }
+}
+
+/** Sets (or clears, with null) the single company row's map view in the test project. */
+export async function setTestMapView(view: MapView | null): Promise<void> {
+  const { error } = await adminClient()
+    .from("company_settings")
+    .update(
+      view === null
+        ? { map_center_lat: null, map_center_lng: null, map_zoom: null }
+        : { map_center_lat: view.lat, map_center_lng: view.lng, map_zoom: view.zoom },
+    )
+    .eq("id", true);
+  if (error !== null) throw new Error(`setTestMapView: ${error.message}`);
 }

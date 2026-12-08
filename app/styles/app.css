@@ -2,13 +2,14 @@
 @import "./fonts.css";
 
 /*
- * Direction B design tokens. Brand colors (--brand-*) come from company settings at request time
+ * Design tokens (spec §5.3): base tokens below, overridden per shell by [data-theme="command"|"daylight"]. Brand colors (--brand-*) come from company settings at request time
  * (see app/lib/theme/brand.ts); everything else here is the product's design system.
  * Until a brand is set, brand tokens fall back to ink so nothing renders colorless.
  */
 @theme {
   --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --font-sans: "Hanken Grotesk Variable", "Helvetica Neue", Arial, sans-serif;
+  --font-hud: "Chakra Petch", "Hanken Grotesk Variable", sans-serif;
 
   --color-paper: #f7f2ea;
   --color-paper-deep: #efe6d6;
@@ -80,6 +81,48 @@
       transition: none !important;
     }
   }
+}
+
+@layer base {
+  /* Command Center (owner, office): dark navy HUD. */
+  [data-theme="command"] {
+    color-scheme: dark;
+    --color-paper: #081426;
+    --color-surface: #0f2340;
+    --color-ink: #efe6d6;
+    --color-ink-muted: #a9b6c8;
+    --color-line: rgb(200 168 120 / 0.32);
+    --color-line-strong: rgb(200 168 120 / 0.55);
+    --cc-deep: #0a1830;
+    --cc-raised: #13305a;
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  /* Daylight field variant (crew lead, crew, sub, homeowner): highest contrast. */
+  [data-theme="daylight"] {
+    color-scheme: light;
+    --color-paper: #f7f2ea;
+    --color-surface: #ffffff;
+    --color-ink: #0f2340;
+    --color-ink-muted: #3b4a60;
+    --color-line: #0f2340;
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+}
+
+@utility hud {
+  font-family: var(--font-hud);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+@utility panel-cut {
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+}
+
+@utility glow-tan {
+  box-shadow: 0 0 14px rgb(200 168 120 / 0.45);
 }
 
 @utility tabular {

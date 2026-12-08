@@ -46,6 +46,7 @@ Before handing back any work: `npm run typecheck && npm run lint && npm test && 
 - Every new item in the app raises an in-app notification.
 - Exact package versions come from the registry at install time and are pinned by `package-lock.json`.
 - Migrations are numbered files in `supabase/migrations/`; never edit one that has been applied.
+- Several tables grant UPDATE column by column (0001: `sub_companies`, `profiles`, `profile_contacts`, `company_settings`, `company_financial_settings`). A migration that adds a column users must write also grants UPDATE on that column; RLS policies alone are not enough.
 
 ## Design system (Command Center, approved 8 Dec 2026)
 

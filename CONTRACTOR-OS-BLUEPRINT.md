@@ -76,9 +76,9 @@ There are six roles. Access is scoped per job: a crew member, sub or homeowner s
 | --- | --- | --- | --- |
 | Owner | Company owner | Everything | Everything, including settings, pricing, user management, payouts and QuickBooks connection |
 | Office | Office or admin staff | All jobs, leads, money | Leads, estimates, contracts, scheduling, invoicing, change orders; no company settings or user deletion |
-| Crew lead | Foreman on site | Assigned jobs, full scope and schedule, no margins | Daily logs, photos, time for their crew, punch list, request change orders, receive materials |
-| Crew | Field workers | Assigned jobs, today's tasks | Clock in and out, photos, task check-off, voice notes |
-| Sub | Subcontractor company user | Their scope on assigned jobs only, no other trades' pricing | Their schedule, upload COI and W-9, submit bids and invoices, sign lien waivers, photos of their work |
+| Crew lead | Foreman on site | Assigned jobs, full scope and schedule, no margins | Daily logs, photos, time for their crew, punch list, request change orders, receive materials, message the office |
+| Crew | Field workers | Assigned jobs, today's tasks | Clock in and out, photos, task check-off, voice notes, message the office |
+| Sub | Subcontractor company user | Their scope on assigned jobs only, no other trades' pricing | Their schedule, upload COI and W-9, submit bids and invoices, sign lien waivers, photos of their work, message the office |
 | Homeowner | The customer | Their own job only | View estimates and schedule, sign, approve change orders and selections, pay, message, warranty requests |
 
 Rules:
@@ -159,7 +159,7 @@ Fourteen named sections (Phases 1–13 plus 2B), built in this order with a stop
 3. Estimating and proposals: cost library, assemblies, good/better/best options.
 4. Contracts and e-sign: company-owned terms, immutable versions, signing and delivery.
 5. Payments and QuickBooks Online: deposits, milestones, invoices, two-way sync.
-6. Homeowner portal: status, documents, approvals, payments, messages.
+6. Homeowner portal: status, documents, approvals, payments, and in-app messaging for every role.
 7. Jobs, scheduling, crews and subs: calendar, assignments, dispatch.
 8. Field app: daily logs, photos, time clock, tasks, voice notes.
 9. Change orders, selections and allowances.
@@ -369,12 +369,29 @@ The homeowner opens one link and always knows three things: what's happening, wh
 - Photos: progress photos the crew marks as shareable. Internal photos stay internal.
 - Approvals: proposal options, change orders and selections, each signed with the same e-sign record as the contract.
 - Payments: pay any open invoice by card or ACH and see full payment history.
-- Messages: one thread per job with the office, with email and SMS alerts. Messages are kept on the job record.
+- Messages: one thread per job with the office, with email and SMS alerts. Messages are kept on the job record. Built on the shared messaging system below.
 - Weekly update: a summary of the week's progress with photos, drafted by AI from the daily logs and approved by office before sending (Phase 13).
 - Warranty requests after closeout (Phase 12).
 - Works fully on an iPhone in Safari, can be added to the home screen, and needs no password (magic link with a long-lived session).
 
-**Phase acceptance.** a homeowner can follow the emailed link, review the sent proposal, sign the contract, pay an eligible deposit, read the receipt and message office on an iPhone. Add selection and change-order acceptance in Phase 9 and warranty intake in Phase 12.
+### Messaging (every role)
+
+A simple in-app chat so anyone on a job can reach the office or the owner without texts or personal phone numbers. Modelled on the messaging in Auntie's Tykes, which works well in daily use (reference only; no code is copied).
+
+- **Office inbox.** Messages "to the office" land in one shared inbox that owner and office both see; any of them can answer, and each reply shows who sent it. The owner can also be messaged directly.
+- **Threads, by audience:**
+  - Job team thread: office, crew lead and crew on that job.
+  - Sub thread: one per sub company per job, between that sub and the office, so trades never read each other's messages or pricing.
+  - Homeowner thread: one per job, homeowner and office (the portal thread above).
+  - Direct thread: any user and the office, not tied to a job (time off, pay questions, general).
+  - Private channels: created by the owner, visible only to the members the owner invites, whatever their role or job (for example an owner-only channel for notes, plans and drafts, or a small leadership channel). Membership in the wider team or a job never grants access.
+  Homeowners never see team or sub threads. Membership follows job membership: removing someone from a job removes them from its threads.
+- **Messages:** text plus photos and PDFs through the file storage, readable only by that thread's audience. A sender can edit or unsend a message for 1 minute after sending; after that it is part of the record and cannot be changed or deleted. Edits and unsends are audited.
+- **Live and unread:** new messages appear without refreshing; "new" markers are per account, so reading on a phone clears them on the laptop. Every new message raises an in-app notification; if it is still unread after 10 minutes, an email or text alert goes out according to each person's notification preferences.
+- **Phone first:** works in Safari on iPhone for every role; the field app (Phase 8) adds sending while offline and voice notes into a thread.
+- Detail to settle at the Phase 6 design: the owner's direct line versus the shared inbox.
+
+**Phase acceptance.** a homeowner can follow the emailed link, review the sent proposal, sign the contract, pay an eligible deposit, read the receipt and message office on an iPhone. A crew member, a crew lead and a sub can each message the office from an iPhone, the office answers from the shared inbox, and none of them can read a thread outside their audience. Add selection and change-order acceptance in Phase 9 and warranty intake in Phase 12.
 
 ## Phase 7 · Jobs, scheduling, crews and subs
 
@@ -631,7 +648,7 @@ This is a fresh repo with its own new schema. Before any SQL is written, the sch
 | Costing | budgets, budget_lines, vendors, purchase_orders, po_lines, sub_agreements, bills, bill_lines, receipts |
 | Compliance | jurisdictions, permits, inspections, lien_waivers, sub_compliance_docs, insurance_claims, claim_supplements |
 | Closeout | closeout_checklists, warranty_requests, review_requests, referrals, portfolio_items |
-| Messaging | threads, messages |
+| Messaging | threads, thread_participants, messages, message_reads |
 | AI | ai_audit_log, ai_drafts, ai_previews, ai_usage |
 
 ### Additional relationships required by the workflows
@@ -765,6 +782,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 7 Dec 2026 | Repository license changed from MIT to proprietary, all rights reserved | Chris | License file (this document's License and privacy paragraph already matched) |
 | 7 Dec 2026 | Phase 1 design approved: `docs/superpowers/specs/2026-12-07-osborn-platform-and-foundation-design.md` | Chris | Read with Phase 1 |
 | 8 Dec 2026 | Office and field visual system changed from direction B's sidebar layout to "Command Center" (dark navy HUD, 3D job map, icon rail, daylight field variant); dark theme allowed; glow allowed as tan accent | Chris | Locked decisions; design spec §4.3, §5.3, §6.5 |
+| 8 Dec 2026 | In-app messaging extended from homeowner-only to every role: shared office inbox, job team, sub, homeowner, direct threads and owner-created private channels; 1-minute edit/unsend; email/SMS alert after 10 minutes unread | Chris | Build order, Users and roles, Phase 6, Data model |
 
 ## Optional client work after the core
 
