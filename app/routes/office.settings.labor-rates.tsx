@@ -84,8 +84,15 @@ export async function action({ request }: Route.ActionArgs) {
     const id = z.uuid().safeParse(form.get("id"));
     if (!id.success) return reply({ error: "That rate no longer exists." }, 400);
     // Only rates that have not started can be removed; started rates are history.
-    const { error } = await session.supabase.from("labor_rates").delete().eq("id", id.data).gt("effective_from", today);
+    // Postgres refuses to delete a rate that has started (0011); report success only when a row went.
+    const { data: removed, error } = await session.supabase
+      .from("labor_rates")
+      .delete()
+      .eq("id", id.data)
+      .gt("effective_from", today)
+      .select("id");
     if (error !== null) throw error;
+    if (removed.length === 0) return reply({ error: "That rate has started or was already removed, so it stays." }, 409);
     return reply({ ok: "Rate removed." });
   }
 

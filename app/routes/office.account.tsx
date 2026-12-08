@@ -19,14 +19,14 @@ export function meta() {
 
 export async function loader({ request }: Route.LoaderArgs) {
   const session = await requireUser(request);
-  const { data: prefs, error } = await session.supabase
-    .from("notification_prefs")
-    .select("kind, in_app, email")
-    .eq("user_id", session.user.id);
+  // The database resolves each choice the same way delivery does: personal, then company default, then on.
+  const available = notificationKindsFor(session.user.role);
+  const { data: prefs, error } = await session.supabase.rpc("my_notification_prefs", { p_kinds: available.map((k) => k.kind) });
   if (error !== null) throw error;
-  const kinds = notificationKindsFor(session.user.role).map((k) => {
-    const saved = prefs.find((p) => p.kind === k.kind);
-    return { kind: k.kind, label: k.label, inApp: saved?.in_app ?? true, email: saved?.email ?? true };
+  const kinds = available.map((k) => {
+    const resolved = prefs.find((p) => p.kind === k.kind);
+    if (resolved === undefined) throw new Error(`No notification preference resolved for ${k.kind}`);
+    return { kind: k.kind, label: k.label, inApp: resolved.in_app, email: resolved.email };
   });
   return data(
     {

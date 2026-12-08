@@ -16,7 +16,8 @@
     "bootstrap:owner": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/bootstrap-owner.ts",
     "review:accounts": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/review-accounts.ts",
     "review:clean": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/review-accounts.ts --clean",
-    "files:unpublish-originals": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/unpublish-originals.ts"
+    "files:unpublish-originals": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/unpublish-originals.ts",
+    "test:clean-leftovers": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/clean-test-leftovers.ts"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "^5.3.1",

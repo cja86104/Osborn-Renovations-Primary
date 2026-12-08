@@ -368,6 +368,12 @@ isOneToOne: false
 "can_create_file":
 { Args: { "p_audience": Database["public"]['Enums']["file_audience"],"p_bucket": string,"p_job": string }; Returns: boolean
                            },
+"can_discard_file":
+{ Args: { "p_file": string }; Returns: boolean
+                           },
+"can_discard_object":
+{ Args: { "p_bucket": string,"p_name": string }; Returns: boolean
+                           },
 "can_read_file":
 { Args: { "p_file": string }; Returns: boolean
                            },
@@ -401,6 +407,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"company_today":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "create_invitation":
 { Args: { "p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token_hash": string }; Returns: string
                            },
@@ -429,6 +438,14 @@ isOneToOne: false
                            },
 "lock_active_owners":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"my_notification_prefs":
+{ Args: { "p_kinds": (string)[] }; Returns: {
+              "email": boolean,"in_app": boolean,"kind": string
+            }[]
+                           },
+"notification_channel_enabled":
+{ Args: { "p_channel": string,"p_kind": string,"p_user": string }; Returns: boolean
                            },
 "notify":
 { Args: { "p_body": string,"p_entity_id": string,"p_entity_type": string,"p_kind": string,"p_link": string,"p_recipient": string,"p_title": string }; Returns: string

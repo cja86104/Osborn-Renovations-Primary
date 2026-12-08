@@ -5,7 +5,8 @@ import { parseHexColor } from "~/lib/theme/brand";
 import { z } from "zod";
 import type { ServerCtx } from "~/lib/auth/session.server";
 import { detectAllowedType } from "~/lib/files/file-type.server";
-import { UploadError, uploadFile } from "~/lib/files/upload.server";
+import { LOGO_MAX_BYTES, LOGO_MAX_LABEL } from "~/lib/files/limits";
+import { discardAfterFailure, UploadError, uploadFile } from "~/lib/files/upload.server";
 import type { AppSupabaseClient } from "~/lib/supabase/server.server";
 
 export type CompanyPublic = Database["public"]["Views"]["company_public"]["Row"];
@@ -101,6 +102,8 @@ export const companyProfileSchema = z.object({
         .map((t) => t.trim())
         .filter((t) => t !== ""),
     ),
+  insurerName: optionalText(200),
+  insurerPolicyNumber: optionalText(80),
 });
 
 /** Percent text with up to two decimals, 0–100, as integer basis points; empty stays unset. */
@@ -168,11 +171,15 @@ export const termsSchema = z.object({
   depositRules: optionalText(20000),
 });
 
-/** The office map view chosen in the picker. */
+/** A required number from a form field: a missing or blank field is an error, never 0. */
+const requiredNumber = (min: number, max: number) =>
+  z.string().trim().min(1).transform(Number).pipe(z.number().min(min).max(max));
+
+/** The office map view chosen in the picker. A literal "0" is a real coordinate and is kept. */
 export const mapLocationSchema = z.object({
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
-  zoom: z.coerce.number().min(3).max(18),
+  lat: requiredNumber(-90, 90),
+  lng: requiredNumber(-180, 180),
+  zoom: requiredNumber(3, 18),
 });
 
 /** Company-wide notification defaults, one in-app/email pair per notification kind. */
@@ -196,28 +203,39 @@ export async function getCompanySettings(ctx: ServerCtx): Promise<CompanySetting
   return data;
 }
 
-/** Logos are images up to 10 MB. */
-const LOGO_MAX_BYTES = 10 * 1024 * 1024;
-
 /**
  * Stores a new company logo: the original stays a private staff file and only its EXIF-free derivatives are
  * published in the public-site bucket. `logo_file_id` points at the published 1600 px copy that the website,
- * documents and app icons use.
+ * documents and app icons use. If the company row can't take the new logo, the upload is removed again.
  */
 export async function saveCompanyLogo(ctx: ServerCtx, bytes: Buffer, originalName: string | null): Promise<string> {
   if (bytes.length === 0) throw new UploadError("empty", "Choose a logo file first.");
-  if (bytes.length > LOGO_MAX_BYTES) throw new UploadError("too_large", "Logos can be up to 10 MB.");
+  if (bytes.length > LOGO_MAX_BYTES) throw new UploadError("too_large", `Logos can be up to ${LOGO_MAX_LABEL}.`);
   const type = await detectAllowedType(bytes);
   if (type === null || type === "application/pdf") {
     throw new UploadError("unsupported_type", "Upload the logo as a JPEG, PNG or WebP image.");
   }
   const uploaded = await uploadFile(ctx, { bytes, originalName, jobId: null, audience: "staff", publishToSite: true });
   const published = uploaded.derivatives.find((d) => d.variant === "w1600");
-  if (published === undefined) throw new UploadError("storage_failed", "The logo couldn't be prepared. Please try again.");
-  const { error } = await ctx.supabase
+  if (published === undefined) {
+    const failure = new UploadError("storage_failed", "The logo couldn't be prepared. Please try again.");
+    await discardAfterFailure(ctx, uploaded.files, failure);
+    throw failure;
+  }
+  const saved = await ctx.supabase
     .from("company_settings")
     .update({ logo_file_id: published.id, updated_by: ctx.user.id })
-    .eq("id", true);
-  if (error !== null) throw error;
+    .eq("id", true)
+    .select("id");
+  const failure =
+    saved.error !== null
+      ? saved.error
+      : saved.data.length !== 1
+        ? new UploadError("not_allowed", "Only the owner can change the company logo.")
+        : null;
+  if (failure !== null) {
+    await discardAfterFailure(ctx, uploaded.files, failure);
+    throw failure;
+  }
   return published.id;
 }

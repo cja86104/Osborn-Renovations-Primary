@@ -1,0 +1,67 @@
+// Removes what a test run left behind in Osborn Testing when its cleanup didn't finish: the throwaway users
+// tests create (t-<uuid>@example.test), the files they uploaded, and jobs whose only members were those users.
+// Run it only while no test suite is running, or it removes that run's users mid-test.
+//   npm run test:clean-leftovers -- --dry-run   list what would be removed
+//   npm run test:clean-leftovers                remove it
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "../app/lib/database.types.ts";
+import { assertNotProduction } from "./lib/production-guard.ts";
+
+const url = process.env.TEST_SUPABASE_URL ?? "";
+const secret = process.env.TEST_SUPABASE_SECRET_KEY ?? "";
+assertNotProduction(url, "TEST_SUPABASE_URL");
+if (secret === "") throw new Error("TEST_SUPABASE_SECRET_KEY is missing from .env.local.");
+const admin = createClient<Database>(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+const dryRun = process.argv.includes("--dry-run");
+const TEST_EMAIL = /^t-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@example\.test$/;
+
+function must<T>(context: string, result: { data: T; error: { message: string } | null }): T {
+  if (result.error !== null) throw new Error(`${context}: ${result.error.message}`);
+  return result.data;
+}
+
+const users: string[] = [];
+for (let page = 1; ; page++) {
+  const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+  if (error !== null) throw error;
+  for (const user of data.users) if (TEST_EMAIL.test(user.email ?? "")) users.push(user.id);
+  if (data.users.length < 200) break;
+}
+if (users.length === 0) {
+  console.log("No leftover test users. Nothing to do.");
+  process.exit(0);
+}
+
+const files = must("read files", await admin.from("files").select("id, bucket, path").in("uploaded_by", users)) ?? [];
+const memberships = must("read memberships", await admin.from("job_members").select("job_id, user_id")) ?? [];
+const leftover = new Set(users);
+const jobsTouched = new Set(memberships.filter((m) => leftover.has(m.user_id)).map((m) => m.job_id));
+const jobs = [...jobsTouched].filter((job) => memberships.filter((m) => m.job_id === job).every((m) => leftover.has(m.user_id)));
+const logo = must("read logo", await admin.from("company_settings").select("logo_file_id").maybeSingle());
+const logoAffected = logo !== null && logo.logo_file_id !== null && files.some((f) => f.id === logo.logo_file_id);
+
+console.log(`${String(users.length)} test user(s), ${String(files.length)} file(s), ${String(jobs.length)} job(s).`);
+if (logoAffected) console.log("One of these files is the current company logo; removing it clears the logo.");
+if (dryRun) process.exit(0);
+
+const byBucket = new Map<string, string[]>();
+for (const f of files) byBucket.set(f.bucket, [...(byBucket.get(f.bucket) ?? []), f.path]);
+for (const [bucket, paths] of byBucket) {
+  const removed = await admin.storage.from(bucket).remove(paths);
+  if (removed.error !== null) throw removed.error;
+  // An object can be missing if its upload never finished; the record goes either way.
+  console.log(`${bucket}: removed ${String(removed.data.length)} of ${String(paths.length)} object(s).`);
+}
+if (files.length > 0) {
+  const deleted = must("delete files", await admin.from("files").delete().in("id", files.map((f) => f.id)).select("id")) ?? [];
+  console.log(`Removed ${String(deleted.length)} file record(s).`);
+}
+if (jobs.length > 0) {
+  const deleted = must("delete jobs", await admin.from("jobs").delete().in("id", jobs).select("id")) ?? [];
+  console.log(`Removed ${String(deleted.length)} job(s).`);
+}
+for (const id of users) {
+  const removed = await admin.auth.admin.deleteUser(id);
+  if (removed.error !== null) throw new Error(`delete user ${id}: ${removed.error.message}`);
+}
+console.log(`Removed ${String(users.length)} test user(s).`);

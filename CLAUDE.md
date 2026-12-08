@@ -27,6 +27,7 @@ React Router v7 (framework mode) on Vite, deployed to Vercel with `@vercel/react
 | `npm run bootstrap:owner` | One-time first owner + company record for a new installation (see Commissioning) |
 | `npm run db:types` | Regenerate `app/lib/database.types.ts` from Osborn Testing (reads `TEST_DATABASE_URL`) |
 | `npm run files:unpublish-originals` | One-off for Osborn Testing before migration 0010: removes originals stored in `public-site` by the old logo upload (`-- --dry-run` to count) |
+| `npm run test:clean-leftovers` | Removes what an interrupted test run left in Osborn Testing: `t-<uuid>@example.test` users, their files, and jobs only they belonged to (`-- --dry-run` to count). Never while tests are running |
 
 Scripts in `scripts/` are TypeScript run directly by Node 22 (type stripping); they refuse any value that points at the production project.
 
@@ -40,8 +41,12 @@ Before handing back any work: `npm run typecheck && npm run lint && npm test && 
 - No mock data, placeholders, sample pricing, demo mode or simulated provider responses in product code. Missing company data reads "Not set yet" in settings and is hidden elsewhere.
 - Zod validates every action input, loader param and resource-route body.
 - Authorization is enforced in Postgres (RLS and security-definer functions) and storage policies, not only in the UI.
-- Files: originals never enter the `public-site` bucket; only EXIF-free derivatives are published (`uploadFile` with `publishToSite`). Anything carrying a price (contracts, estimates, change orders, invoices, bids) is shared with a homeowner or sub through `named_users` grants only, never `job_shared_homeowner` or `job_team`, which every job member can read.
+- Files: originals never enter the `public-site` bucket; only EXIF-free derivatives are published (`uploadFile` with `publishToSite`). A company image that fails part-way, or that the company row refuses, is removed again (`discardUpload`; Postgres `can_discard_file` limits this to the uploader's own company image under 15 minutes old that is not the logo). Anything carrying a price (contracts, estimates, change orders, invoices, bids) is shared with a homeowner or sub through `named_users` grants only, never `job_shared_homeowner` or `job_team`, which every job member can read.
 - Access that changes after it was granted is reconciled in the same transaction: a staff role change updates or closes that person's active job memberships, a named grant on a job file needs current job access, and changes that could lower the number of active owners take the shared `lock_active_owners()` lock first.
+- Request bodies: anything posted through a route action must fit Vercel's default 4.5 MB limit. Logos are capped at 4 MB (`app/lib/files/limits.ts`), checked in the browser and on the server. The 25 MB general upload route (`api.files.upload`) needs direct-to-storage uploads before any screen sends field photos through it.
+- Notification choices resolve in Postgres, the same way for display and delivery: the person's own choice, then the company default, then on (`notification_channel_enabled`, `my_notification_prefs`). Screens never apply their own fallback.
+- A screen reports success only when the database changed what it meant to change: read the affected rows back (`.select()`) and check the count. Rules such as "started labor rates are history" are enforced in Postgres too, not only in the action.
+- Tests share the Osborn Testing installation: they delete only the rows they created (by id or a run-unique key), restore every setting they change in full, and check every cleanup result. Teardown runs every step even when one fails and reports all failures at the end, so one bad check never strands users or files.
 - Sign-in methods: staff may use a password; homeowners and subs sign in by email link only, enforced at sign-in and on every protected request (`requireUser`). Sign-out ends this device only (`signOutThisDevice`).
 - Modules that touch secrets are named `*.server.ts`.
 - Supabase projects: production `cggyplbjclillyggwuts` (never touched by tests or tooling here); Osborn Testing `xyxmvyqemvuffzfceodn` for previews, local work and all tests.

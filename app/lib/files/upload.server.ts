@@ -24,6 +24,9 @@ export type UploadInput = {
 
 export type UploadedDerivative = { id: string; variant: DerivativeVariant; bucket: FileBucket };
 
+/** A file record this upload created, and whether its object reached storage. */
+export type CreatedFile = { id: string; bucket: FileBucket; path: string; stored: boolean };
+
 export type UploadErrorCode = "empty" | "too_large" | "unsupported_type" | "not_allowed" | "storage_failed";
 
 export class UploadError extends Error {
@@ -44,6 +47,7 @@ async function storeOne(
   file: StoredFile,
   derivativeOf: string | null,
   bucket: FileBucket,
+  created: CreatedFile[],
 ): Promise<void> {
   const path = `${file.id}/${file.variant}`;
   const row = await ctx.supabase.from("files").insert({
@@ -66,6 +70,8 @@ async function storeOne(
   if (row.error !== null) {
     throw new UploadError("not_allowed", "You can't add files here.", row.error);
   }
+  const record: CreatedFile = { id: file.id, bucket, path, stored: false };
+  created.push(record);
   const stored = await ctx.supabase.storage.from(bucket).upload(path, file.data, {
     contentType: file.mimeType,
     upsert: false,
@@ -73,6 +79,7 @@ async function storeOne(
   if (stored.error !== null) {
     throw new UploadError("storage_failed", "The file couldn't be stored. Please try again.", stored.error);
   }
+  record.stored = true;
   const ready = await ctx.supabase.from("files").update({ status: "ready" }).eq("id", file.id);
   if (ready.error !== null) {
     throw new UploadError("storage_failed", "The file couldn't be stored. Please try again.", ready.error);
@@ -82,12 +89,13 @@ async function storeOne(
 /**
  * Validates and stores an upload as the signed-in user (table and storage policies decide what is allowed).
  * Photos also get EXIF-free, upright WebP derivatives; homeowners only ever receive those, and only
- * derivatives are ever published to the public-site bucket.
+ * derivatives are ever published to the public-site bucket. If a company image headed for the website fails
+ * part-way, everything it created is removed again before the error is raised.
  */
 export async function uploadFile(
   ctx: ServerCtx,
   input: UploadInput,
-): Promise<{ fileId: string; derivatives: UploadedDerivative[] }> {
+): Promise<{ fileId: string; derivatives: UploadedDerivative[]; files: CreatedFile[] }> {
   if (input.bytes.length === 0) throw new UploadError("empty", "That file is empty.");
   if (input.bytes.length > MAX_UPLOAD_BYTES) throw new UploadError("too_large", "Files can be up to 25 MB.");
   const type = await detectAllowedType(input.bytes);
@@ -100,42 +108,89 @@ export async function uploadFile(
       throw new UploadError("not_allowed", "Only owner or office can publish a company image to the website.");
     }
   }
-  const meta = isImage ? await sharp(input.bytes).metadata() : null;
-  const fileId = randomUUID();
-  await storeOne(
-    ctx,
-    input,
-    { id: fileId, mimeType: type, data: input.bytes, variant: "original", width: meta?.width ?? null, height: meta?.height ?? null },
-    null,
-    "private-files",
-  );
-
-  const derivativeBucket: FileBucket = input.publishToSite === true ? "public-site" : "private-files";
-  const derivatives: UploadedDerivative[] = [];
-  if (isImage) {
-    for (const derivative of await makeImageDerivatives(input.bytes)) {
-      const id = randomUUID();
-      await storeOne(
-        ctx,
-        input,
-        { id, mimeType: derivative.mimeType, data: derivative.data, variant: derivative.variant, width: derivative.width, height: derivative.height },
-        fileId,
-        derivativeBucket,
-      );
-      derivatives.push({ id, variant: derivative.variant, bucket: derivativeBucket });
-    }
-  }
-
-  if (input.audience === "named_users" && input.grants !== undefined && input.grants.length > 0) {
-    const { error } = await ctx.supabase.from("file_grants").insert(
-      input.grants.map((g) => ({ file_id: fileId, user_id: g.userId ?? null, sub_company_id: g.subCompanyId ?? null })),
+  const created: CreatedFile[] = [];
+  try {
+    const meta = isImage ? await sharp(input.bytes).metadata() : null;
+    const fileId = randomUUID();
+    await storeOne(
+      ctx,
+      input,
+      { id: fileId, mimeType: type, data: input.bytes, variant: "original", width: meta?.width ?? null, height: meta?.height ?? null },
+      null,
+      "private-files",
+      created,
     );
-    if (error !== null) {
-      throw new UploadError("not_allowed", "Only owner or office can share files with specific people.", error);
+
+    const derivativeBucket: FileBucket = input.publishToSite === true ? "public-site" : "private-files";
+    const derivatives: UploadedDerivative[] = [];
+    if (isImage) {
+      for (const derivative of await makeImageDerivatives(input.bytes)) {
+        const id = randomUUID();
+        await storeOne(
+          ctx,
+          input,
+          { id, mimeType: derivative.mimeType, data: derivative.data, variant: derivative.variant, width: derivative.width, height: derivative.height },
+          fileId,
+          derivativeBucket,
+          created,
+        );
+        derivatives.push({ id, variant: derivative.variant, bucket: derivativeBucket });
+      }
+    }
+
+    if (input.audience === "named_users" && input.grants !== undefined && input.grants.length > 0) {
+      const { error } = await ctx.supabase.from("file_grants").insert(
+        input.grants.map((g) => ({ file_id: fileId, user_id: g.userId ?? null, sub_company_id: g.subCompanyId ?? null })),
+      );
+      if (error !== null) {
+        throw new UploadError("not_allowed", "Only owner or office can share files with specific people.", error);
+      }
+    }
+
+    return { fileId, derivatives, files: created };
+  } catch (error) {
+    // A company image headed for the website never leaves part of itself behind.
+    if (input.publishToSite === true) await discardAfterFailure(ctx, created, error);
+    throw error;
+  }
+}
+
+/**
+ * Removes what a failed company-image upload created: stored objects first, then the file records. Postgres
+ * allows this only for the uploader's own recent company image that is not the logo (0011 can_discard_file).
+ * Every step must remove exactly what was asked, or it throws.
+ */
+export async function discardUpload(ctx: ServerCtx, files: readonly CreatedFile[]): Promise<void> {
+  const byBucket = new Map<FileBucket, string[]>();
+  for (const f of files) {
+    if (f.stored) byBucket.set(f.bucket, [...(byBucket.get(f.bucket) ?? []), f.path]);
+  }
+  for (const [bucket, paths] of byBucket) {
+    const removed = await ctx.supabase.storage.from(bucket).remove(paths);
+    if (removed.error !== null) throw new Error(`Couldn't remove the upload's ${bucket} objects.`, { cause: removed.error });
+    if (removed.data.length !== paths.length) {
+      throw new Error(`Removed ${String(removed.data.length)} of ${String(paths.length)} ${bucket} objects.`);
     }
   }
+  if (files.length === 0) return;
+  const deleted = await ctx.supabase
+    .from("files")
+    .delete()
+    .in("id", files.map((f) => f.id))
+    .select("id");
+  if (deleted.error !== null) throw new Error("Couldn't remove the upload's file records.", { cause: deleted.error });
+  if (deleted.data.length !== files.length) {
+    throw new Error(`Removed ${String(deleted.data.length)} of ${String(files.length)} file records.`);
+  }
+}
 
-  return { fileId, derivatives };
+/** Discards a failed upload. If that fails too, both errors are raised together so neither is lost. */
+export async function discardAfterFailure(ctx: ServerCtx, files: readonly CreatedFile[], failure: unknown): Promise<void> {
+  try {
+    await discardUpload(ctx, files);
+  } catch (cleanup) {
+    throw new AggregateError([failure, cleanup], "The upload failed and its files couldn't be removed.", { cause: cleanup });
+  }
 }
 
 /**

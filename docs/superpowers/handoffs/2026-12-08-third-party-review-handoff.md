@@ -1,4 +1,4 @@
-# Handoff · Osborn Renovations · Third-party code review, after Section 2
+# Handoff · Osborn Renovations · Third-party code review, after Section 3
 
 **Date:** 8 December 2026, afternoon · **Repo:** `cja86104/Osborn-Renovations-Primary` (local: `C:\Users\cjall\Desktop\Osborn-Renovations-Primary`)
 **Read first, in this order:** `CLAUDE.md` → this file → `docs/superpowers/handoffs/2026-12-08-phase-1-handoff.md` (Phase 1 status,
@@ -64,10 +64,21 @@ npm run test:e2e       # expect fully green
 If he reports failures, debug from the trace and output first (superpowers systematic-debugging) before changing code.
 Playwright error snapshots land in `test-results/<test>/error-context.md`, readable through the device shell.
 
+**Section 3 — Company settings: fixed in code, migration `0011_settings_review.sql` written and proven offline. NOT yet pushed or run on Chris's machine.**
+- F1: notification choices resolve personal → company default → on in Postgres (`notification_channel_enabled`); `notify()` and the account screen (`my_notification_prefs`) both use it.
+- F2: a failed company-image upload, or a logo the company row refuses, is removed again (`discardUpload`, 0011 `can_discard_file`: own company image, under 15 minutes old, never the logo). Published logo bytes are checked in integration and e2e.
+- F3: settings e2e teardown removes only this run's rows (ids / unique keys), restores the map and every setting it changes, checks every result.
+- F4: started labor rates can't be deleted in Postgres (company timezone, `company_today()`); the action returns 409 when no row went.
+- F5: insurer and policy number on the owner profile form, read-only for office, not public.
+- F6: blank or missing map coordinates are rejected; literal "0" is kept.
+- Deployment: logos capped at 4 MB (`app/lib/files/limits.ts`). **Open:** the 25 MB `api.files.upload` route needs direct-to-storage uploads before field photo screens.
+- Chris's rulings: 4 MB logo cap now; a replaced logo's files are kept.
+- New tests: `tests/integration/settings-review.test.ts`, `tests/unit/logo-limits.test.ts`; unit now 171. Ledger entry "Third-party review — Section 3".
+- PGlite harness rebuilt this session at `$HOME/work/pgrepro` (`harness.mjs`, `m0011b.mjs`); the old `m0010*.mjs` files are gone with the old VM.
+
 ## Working tree: uncommitted
-Sections 1 and 2 and the follow-up are **all uncommitted on top of 21e84c1**. Chris commits. He may commit before or after Section 3;
-don't assume either way, so check `git status`. A suggested commit split, if he asks: Section 1 (auth), Section 2 (access) and the
-e2e follow-up. Never commit `Osborn-Renovations-Primary.zip` or anything `.env*`.
+Sections 1 and 2 and the e2e follow-up were committed by Chris as **2a0b246**. Section 3 is uncommitted on top of it.
+Chris commits; check `git status`. Never commit `Osborn-Renovations-Primary.zip` or anything `.env*`.
 
 ## How the work is done here (tooling)
 - Edit and test in the **mirror** `$HOME/work/osborn` on the device shell (`mcp__remote-devices__device_bash`; the repo mounts at
@@ -89,7 +100,7 @@ e2e follow-up. Never commit `Osborn-Renovations-Primary.zip` or anything `.env*`
   5. the four checks
   6. `review:clean` and `review:accounts`
   7. `test:e2e`
-- Next migration number: **0011**. Tasks 11–13 number from there.
+- Next migration number: **0012** (0011 is Section 3). Tasks 11–13 number from there.
 - New RPCs and columns fail typecheck until Chris pushes and runs `db:types`. Expect that and say so.
 
 ## Standing rules (from Chris and CLAUDE.md)

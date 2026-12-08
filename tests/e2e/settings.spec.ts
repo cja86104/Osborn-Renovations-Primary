@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
 import type { Json } from "~/lib/database.types";
 import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings, setTestMapView } from "../integration/support/company";
+import { LOGO_MAX_BYTES, LOGO_MAX_LABEL } from "~/lib/files/limits";
 import { removeFilesUploadedBy } from "../integration/support/files";
 import { createIdentity, disposeIdentities, type TestIdentity } from "../integration/support/identities";
 import { signInThroughUi } from "./support/auth";
@@ -10,9 +12,27 @@ import { signInThroughUi } from "./support/auth";
 let owner: TestIdentity;
 let office: TestIdentity;
 let crew: TestIdentity;
-type Saved = { brand_primary: string; dba: string | null; contract_boilerplate: string | null; warranty_terms: string | null; payment_terms: string | null; deposit_rules: string | null; logo_file_id: string | null; notification_defaults: Json };
+type Saved = {
+  brand_primary: string;
+  dba: string | null;
+  contract_boilerplate: string | null;
+  warranty_terms: string | null;
+  payment_terms: string | null;
+  deposit_rules: string | null;
+  logo_file_id: string | null;
+  notification_defaults: Json;
+  insurer_name: string | null;
+  insurer_policy_number: string | null;
+  map_center_lat: number | null;
+  map_center_lng: number | null;
+  map_zoom: number | null;
+};
 let saved: Saved;
 let savedOverhead: number | null;
+/** This run's own rows: teardown removes exactly these and nothing anyone else made. */
+const RUN = randomUUID().slice(0, 8);
+const createdIdentifiers: string[] = [];
+const createdRates: string[] = [];
 
 const SETTINGS_PAGES = [
   "/office/settings",
@@ -23,12 +43,19 @@ const SETTINGS_PAGES = [
   "/office/settings/notifications",
 ];
 
+/** Fails the run, naming the step, when a fixture or cleanup call reports an error. */
+function check(step: string, result: { error: { message: string } | null }): void {
+  if (result.error !== null) throw new Error(`${step}: ${result.error.message}`);
+}
+
 test.beforeAll(async () => {
   await ensureCompanySettings();
   const admin = adminClient();
   const settings = await admin
     .from("company_settings")
-    .select("brand_primary, dba, contract_boilerplate, warranty_terms, payment_terms, deposit_rules, logo_file_id, notification_defaults")
+    .select(
+      "brand_primary, dba, contract_boilerplate, warranty_terms, payment_terms, deposit_rules, logo_file_id, notification_defaults, insurer_name, insurer_policy_number, map_center_lat, map_center_lng, map_zoom",
+    )
     .single();
   if (settings.error !== null) throw settings.error;
   saved = settings.data;
@@ -41,27 +68,68 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  // Every step runs even if an earlier one fails, so one failure never strands users, files or settings.
   const admin = adminClient();
-  await admin
-    .from("company_settings")
-    .update({
-      brand_primary: saved.brand_primary,
-      dba: saved.dba,
-      contract_boilerplate: saved.contract_boilerplate,
-      warranty_terms: saved.warranty_terms,
-      payment_terms: saved.payment_terms,
-      deposit_rules: saved.deposit_rules,
-      logo_file_id: saved.logo_file_id,
-      notification_defaults: saved.notification_defaults ?? {},
-    })
-    .eq("id", true);
-  await admin.from("company_financial_settings").update({ overhead_bps: savedOverhead }).eq("id", true);
-  await admin.from("company_identifiers").delete().like("label", "E2E %");
-  await admin.from("labor_rates").delete().eq("rate_cents_per_hour", 9876);
-  await setTestMapView(null);
-  await removeFilesUploadedBy([owner.id]);
-  await disposeIdentities();
+  const failures: string[] = [];
+  const step = async (name: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+  await step("restore company settings", async () => {
+    check(
+      "restore company settings",
+      await admin
+        .from("company_settings")
+        .update({
+          brand_primary: saved.brand_primary,
+          dba: saved.dba,
+          contract_boilerplate: saved.contract_boilerplate,
+          warranty_terms: saved.warranty_terms,
+          payment_terms: saved.payment_terms,
+          deposit_rules: saved.deposit_rules,
+          logo_file_id: saved.logo_file_id,
+          notification_defaults: saved.notification_defaults ?? {},
+          insurer_name: saved.insurer_name,
+          insurer_policy_number: saved.insurer_policy_number,
+          map_center_lat: saved.map_center_lat,
+          map_center_lng: saved.map_center_lng,
+          map_zoom: saved.map_zoom,
+        })
+        .eq("id", true),
+    );
+  });
+  await step("restore financial settings", async () => {
+    check("restore financial settings", await admin.from("company_financial_settings").update({ overhead_bps: savedOverhead }).eq("id", true));
+  });
+  await step("remove this run's identifiers", async () => {
+    if (createdIdentifiers.length > 0) check("remove identifiers", await admin.from("company_identifiers").delete().in("id", createdIdentifiers));
+  });
+  await step("remove this run's labor rates", async () => {
+    if (createdRates.length > 0) check("remove labor rates", await admin.from("labor_rates").delete().in("id", createdRates));
+  });
+  await step("remove files", () => removeFilesUploadedBy([owner.id]));
+  await step("remove identities", () => disposeIdentities());
+  if (failures.length > 0) throw new Error(`Cleanup failed:\n${failures.join("\n")}`);
 });
+
+/**
+ * Records the crew rate this run just added. (role, effective_from) is unique, and the add would have failed
+ * had the row existed already, so this is exactly the row the run created.
+ */
+async function trackCrewRate(effectiveFrom: string, cents: number): Promise<void> {
+  const rows = await adminClient()
+    .from("labor_rates")
+    .select("id")
+    .eq("role", "crew")
+    .eq("effective_from", effectiveFrom)
+    .eq("rate_cents_per_hour", cents);
+  check("read this run's labor rate", rows);
+  expect(rows.data).toHaveLength(1);
+  for (const row of rows.data ?? []) createdRates.push(row.id);
+}
 
 async function expectNoBrokenText(page: Page) {
   const text = await page.locator("main").innerText();
@@ -71,7 +139,15 @@ async function expectNoBrokenText(page: Page) {
 test("unset settings read Not set yet and no page shows null, undefined or NaN", async ({ page }) => {
   await adminClient()
     .from("company_settings")
-    .update({ dba: null, contract_boilerplate: null, warranty_terms: null, payment_terms: null, deposit_rules: null })
+    .update({
+      dba: null,
+      contract_boilerplate: null,
+      warranty_terms: null,
+      payment_terms: null,
+      deposit_rules: null,
+      insurer_name: null,
+      insurer_policy_number: null,
+    })
     .eq("id", true);
   await adminClient().from("company_financial_settings").update({ overhead_bps: null }).eq("id", true);
   await setTestMapView(null);
@@ -82,6 +158,8 @@ test("unset settings read Not set yet and no page shows null, undefined or NaN",
   }
   await page.goto("/office/settings");
   await expect(page.getByTestId("field-dba")).toContainText("Not set yet");
+  await expect(page.getByTestId("field-insurer-name")).toContainText("Not set yet");
+  await expect(page.getByTestId("field-insurer-policy-number")).toContainText("Not set yet");
   await expect(page.getByTestId("field-map-location")).toContainText("Not set yet");
   await page.goto("/office/settings/financial");
   await expect(page.getByTestId("field-overhead")).toContainText("Not set yet");
@@ -134,14 +212,19 @@ test("the owner saves financial settings as percents", async ({ page }) => {
 test("the owner adds and removes a company identifier", async ({ page }) => {
   await signInThroughUi(page, owner);
   await page.goto("/office/settings/identifiers");
-  await page.getByLabel("Label").fill("E2E License");
+  const label = `E2E License ${RUN}`;
+  await page.getByLabel("Label").fill(label);
   await page.getByLabel("Number or value").fill("E2E-12345");
   await page.getByLabel("Show on documents").check();
   await page.getByRole("button", { name: "Add identifier" }).click();
-  const row = page.getByRole("listitem").filter({ hasText: "E2E License" });
+  const row = page.getByRole("listitem").filter({ hasText: label });
   await expect(row).toContainText("E2E-12345");
+  const added = await adminClient().from("company_identifiers").select("id").eq("label", label);
+  check("read this run's identifier", added);
+  createdIdentifiers.push(...(added.data ?? []).map((r) => r.id));
+  expect(createdIdentifiers).toHaveLength(1);
   await row.getByRole("button", { name: "Remove" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: "E2E License" })).toHaveCount(0);
+  await expect(page.getByRole("listitem").filter({ hasText: label })).toHaveCount(0);
 });
 
 test("the owner adds a labor rate and backdating needs confirmation", async ({ page }) => {
@@ -154,7 +237,37 @@ test("the owner adds a labor rate and backdating needs confirmation", async ({ p
   await expect(page.getByText("That date is in the past.", { exact: false })).toBeVisible();
   await page.getByLabel("Confirm backdating").check();
   await page.getByRole("button", { name: "Add rate" }).click();
-  await expect(page.getByRole("row").filter({ hasText: "$98.76" })).toBeVisible();
+  const started = page.getByRole("row").filter({ hasText: "$98.76" });
+  await expect(started).toBeVisible();
+  await trackCrewRate("2020-01-01", 9876);
+  await expect(started.getByRole("button", { name: "Remove" })).toHaveCount(0);
+});
+
+test("a started labor rate cannot be removed, even by a direct request", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto("/office/settings/labor-rates");
+  const id = createdRates[0];
+  expect(id).toBeDefined();
+  const response = await page.request.post("/office/settings/labor-rates", { form: { intent: "remove", id: id ?? "" } });
+  expect(response.status()).toBe(409);
+  const still = await adminClient().from("labor_rates").select("id").eq("id", id ?? "");
+  check("read the started rate", still);
+  expect(still.data).toHaveLength(1);
+});
+
+test("the owner removes a labor rate that has not started", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto("/office/settings/labor-rates");
+  await page.getByLabel("Role").selectOption("crew");
+  await page.getByLabel("Hourly rate ($)").fill("87.65");
+  await page.getByLabel("Starts on").fill("2199-01-01");
+  await page.getByRole("button", { name: "Add rate" }).click();
+  const upcoming = page.getByRole("row").filter({ hasText: "$87.65" });
+  await expect(upcoming).toBeVisible();
+  await trackCrewRate("2199-01-01", 8765);
+  await upcoming.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Rate removed.")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "$87.65" })).toHaveCount(0);
 });
 
 test("the owner saves contract terms", async ({ page }) => {
@@ -168,11 +281,35 @@ test("the owner saves contract terms", async ({ page }) => {
 });
 
 test("the owner saves company notification defaults", async ({ page }) => {
+  check("clear defaults", await adminClient().from("company_settings").update({ notification_defaults: {} }).eq("id", true));
   await signInThroughUi(page, owner);
   await page.goto("/office/settings/notifications");
   await page.getByRole("switch", { name: /when i'm added to a job: email/i }).click();
   await page.getByRole("button", { name: "Save defaults" }).click();
   await expect(page.getByText("Notification defaults saved.")).toBeVisible();
+  const stored = await adminClient().from("company_settings").select("notification_defaults").single();
+  check("read defaults", stored);
+  expect(stored.data?.notification_defaults).toMatchObject({ job_assigned: { inApp: true, email: false } });
+});
+
+test("the owner records the insurer and policy number, and office sees them read-only", async ({ page, browser }) => {
+  await signInThroughUi(page, owner);
+  await page.goto("/office/settings");
+  await page.getByLabel("Insurer", { exact: true }).fill(`E2E Mutual ${RUN}`);
+  await page.getByLabel("Policy number", { exact: true }).fill(`E2E-POL-${RUN}`);
+  await page.getByRole("button", { name: "Save company profile" }).click();
+  await expect(page.getByText("Company profile saved.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Insurer", { exact: true })).toHaveValue(`E2E Mutual ${RUN}`);
+  await expect(page.getByLabel("Policy number", { exact: true })).toHaveValue(`E2E-POL-${RUN}`);
+
+  const officeContext = await browser.newContext();
+  const officePage = await officeContext.newPage();
+  await signInThroughUi(officePage, office);
+  await officePage.goto("/office/settings");
+  await expect(officePage.getByTestId("field-insurer-name")).toContainText(`E2E Mutual ${RUN}`);
+  await expect(officePage.getByTestId("field-insurer-policy-number")).toContainText(`E2E-POL-${RUN}`);
+  await officeContext.close();
 });
 
 test("the owner uploads a company logo", async ({ page }) => {
@@ -194,6 +331,27 @@ test("the owner uploads a company logo", async ({ page }) => {
   expect(original.data.bucket).toBe("private-files");
   await expect(page.getByRole("img", { name: "Company logo" })).toBeVisible();
   expect(await page.getByRole("img", { name: "Company logo" }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const src = await page.getByRole("img", { name: "Company logo" }).getAttribute("src");
+  const served = await page.request.get(src ?? "");
+  expect(served.ok()).toBe(true);
+  const meta = await sharp(await served.body()).metadata();
+  expect(meta.exif).toBeUndefined();
+  expect(meta.xmp).toBeUndefined();
+});
+
+test("a logo over the size limit is refused with a message and nothing changes", async ({ page }) => {
+  const before = await adminClient().from("company_settings").select("logo_file_id").single();
+  check("read logo", before);
+  await signInThroughUi(page, owner);
+  await page.goto("/office/settings");
+  await page
+    .getByLabel("Company logo")
+    .setInputFiles({ name: "huge.png", mimeType: "image/png", buffer: Buffer.alloc(LOGO_MAX_BYTES + 1, 1) });
+  await page.getByRole("button", { name: "Upload logo" }).click();
+  await expect(page.getByText(`Logos can be up to ${LOGO_MAX_LABEL}.`)).toBeVisible();
+  const after = await adminClient().from("company_settings").select("logo_file_id").single();
+  check("read logo", after);
+  expect(after.data?.logo_file_id).toBe(before.data?.logo_file_id);
 });
 
 test("the owner sets the map location from the picker and the home map opens there", async ({ page }) => {

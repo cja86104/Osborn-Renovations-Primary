@@ -790,6 +790,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 8 Dec 2026 | In-app messaging extended from homeowner-only to every role: shared office inbox, job team, sub, homeowner, direct threads and owner-created private channels; 1-minute edit/unsend; email/SMS alert after 10 minutes unread | Chris | Build order, Users and roles, Phase 6, Data model |
 | 8 Dec 2026 | Phase 1 role looks: owner and office get the Command Center; crew lead, crew, subs and homeowners get the daylight field screens; the homeowner portal's look is revisited in Phase 6 | Chris | Locked decisions (Visual system); design spec §5.3 |
 | 8 Dec 2026 | Point-in-time recovery dropped for cost; Supabase daily backups plus an encrypted off-site `pg_dump` and private-storage copy every 6 hours (GitHub Actions cron to R2 or S3) | Chris | Security, testing, observability and deployment |
+| 8 Dec 2026 | Company logo uploads capped at 4 MB to fit Vercel's default request limit; a replaced logo's files are kept; larger uploads move to direct-to-storage before field photo screens | Chris | Design spec §6.2 (buckets); third-party review section 3 |
 
 ## Optional client work after the core
 

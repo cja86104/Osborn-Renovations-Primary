@@ -23,6 +23,8 @@ const profile = {
   brandPrimary: "#0f2340",
   brandSecondary: "#C8A878",
   trades: "",
+  insurerName: "",
+  insurerPolicyNumber: "",
 };
 
 describe("companyProfileSchema", () => {
@@ -44,6 +46,18 @@ describe("companyProfileSchema", () => {
   });
   it("rejects a bad hex color", () => {
     expect(companyProfileSchema.safeParse({ ...profile, brandPrimary: "navy" }).success).toBe(false);
+  });
+  it("keeps the insurer and policy number, trimmed, and treats empty as not set", () => {
+    const set = companyProfileSchema.parse({ ...profile, insurerName: " Erie Insurance ", insurerPolicyNumber: " Q12-3456789 " });
+    expect(set.insurerName).toBe("Erie Insurance");
+    expect(set.insurerPolicyNumber).toBe("Q12-3456789");
+    const unset = companyProfileSchema.parse(profile);
+    expect(unset.insurerName).toBeNull();
+    expect(unset.insurerPolicyNumber).toBeNull();
+  });
+  it("rejects an over-long insurer or policy number", () => {
+    expect(companyProfileSchema.safeParse({ ...profile, insurerName: "x".repeat(201) }).success).toBe(false);
+    expect(companyProfileSchema.safeParse({ ...profile, insurerPolicyNumber: "x".repeat(81) }).success).toBe(false);
   });
   it("rejects a malformed email and an empty legal name", () => {
     expect(companyProfileSchema.safeParse({ ...profile, email: "nope" }).success).toBe(false);
@@ -121,6 +135,21 @@ describe("mapLocationSchema", () => {
   });
   it("rejects coordinates out of range", () => {
     expect(mapLocationSchema.safeParse({ lat: "95", lng: "0", zoom: "10" }).success).toBe(false);
+  });
+  it("rejects a missing latitude or longitude instead of reading it as 0", () => {
+    expect(mapLocationSchema.safeParse({ lat: null, lng: "-77.1889", zoom: "11" }).success).toBe(false);
+    expect(mapLocationSchema.safeParse({ lat: "40.2015", lng: null, zoom: "11" }).success).toBe(false);
+  });
+  it("rejects a blank latitude or longitude instead of reading it as 0", () => {
+    expect(mapLocationSchema.safeParse({ lat: "", lng: "-77.1889", zoom: "11" }).success).toBe(false);
+    expect(mapLocationSchema.safeParse({ lat: "40.2015", lng: "  ", zoom: "11" }).success).toBe(false);
+    expect(mapLocationSchema.safeParse({ lat: "40.2015", lng: "-77.1889", zoom: "" }).success).toBe(false);
+  });
+  it("rejects text that is not a number", () => {
+    expect(mapLocationSchema.safeParse({ lat: "north", lng: "-77.1889", zoom: "11" }).success).toBe(false);
+  });
+  it("accepts a literal 0 for latitude and longitude", () => {
+    expect(mapLocationSchema.parse({ lat: "0", lng: "0", zoom: "4" })).toEqual({ lat: 0, lng: 0, zoom: 4 });
   });
 });
 
