@@ -1,0 +1,75 @@
+# Osborn Renovations · Contractor OS
+
+Contractor OS is Allen Code Co's all-in-one app for a residential general contractor: leads, estimates, contracts, payments, scheduling, field work, closeout and a public website. This repository is the Osborn Renovations installation. The source is proprietary (see `LICENSE`).
+
+## Read first
+
+- `CONTRACTOR-OS-BLUEPRINT.md` is the canonical specification. Its decision history records every approved change.
+- `docs/superpowers/specs/` holds approved designs; `docs/superpowers/plans/` holds implementation plans. Work one phase at a time and stop for Chris's sign-off after each.
+
+## Stack
+
+React Router v7 (framework mode) on Vite, deployed to Vercel with `@vercel/react-router`. TypeScript strict, Tailwind CSS, shadcn/ui (restyled), Supabase (Postgres with RLS, Auth, Storage), Zod, Resend, Stripe and QuickBooks Online (later phases), OpenRouter for AI (Phase 13). Office job map: MapLibre GL (react-map-gl) on OpenFreeMap tiles, loaded only in a lazy client chunk; 3D with React Three Fiber + Drei through react-three-map. Devices without WebGL2 get a flat map of the same data (Leaflet + protomaps-leaflet).
+
+## Commands (npm)
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Local app on http://localhost:5173 against Osborn Testing |
+| `npm run review:accounts` / `review:clean` | Throwaway sign-ins for every role in Osborn Testing |
+| `npm run build` | Production build |
+| `npm run typecheck` | Route typegen + `tsc --noEmit` |
+| `npm run lint` | ESLint (typescript-eslint strict) |
+| `npm test` | Unit tests (`tests/unit`) |
+| `npm run db:test` | Integration tests against Osborn Testing (`tests/integration`) |
+| `npm run test:e2e` | Playwright: iPhone WebKit + desktop Chromium (`tests/e2e`) |
+| `npm run db:push:test` | Apply `supabase/migrations` to Osborn Testing; asks to confirm (`-- --dry-run` to preview). Reads `TEST_DATABASE_URL` from `.env` or `.env.local` |
+| `npm run bootstrap:owner` | One-time first owner + company record for a new installation (see Commissioning) |
+| `npm run db:types` | Regenerate `app/lib/database.types.ts` from Osborn Testing (reads `TEST_DATABASE_URL`) |
+
+Scripts in `scripts/` are TypeScript run directly by Node 22 (type stripping); they refuse any value that points at the production project.
+
+Before handing back any work: `npm run typecheck && npm run lint && npm test && npm run build` must all exit 0.
+
+## Standing rules
+
+- Chris commits and pushes. Never create a branch, never commit, never push.
+- Never guess. Read the actual files; report only what they show. Ask when something is unclear.
+- TypeScript strict. Never `@ts-ignore`, `as any`, `eslint-disable` or `ignoreBuildErrors`; fix at the root cause.
+- No mock data, placeholders, sample pricing, demo mode or simulated provider responses in product code. Missing company data reads "Not set yet" in settings and is hidden elsewhere.
+- Zod validates every action input, loader param and resource-route body.
+- Authorization is enforced in Postgres (RLS and security-definer functions) and storage policies, not only in the UI.
+- Modules that touch secrets are named `*.server.ts`.
+- Supabase projects: production `cggyplbjclillyggwuts` (never touched by tests or tooling here); Osborn Testing `xyxmvyqemvuffzfceodn` for previews, local work and all tests.
+- Secrets live only in `.env` (gitignored) and Vercel. Never put keys or client personal data in tracked files.
+- Money in integer cents; rates in basis points; instants in UTC; the company timezone comes from company settings.
+- Every new item in the app raises an in-app notification.
+- Exact package versions come from the registry at install time and are pinned by `package-lock.json`.
+- Migrations are numbered files in `supabase/migrations/`; never edit one that has been applied.
+- Several tables grant UPDATE column by column (0001: `sub_companies`, `profiles`, `profile_contacts`, `company_settings`, `company_financial_settings`). A migration that adds a column users must write also grants UPDATE on that column; RLS policies alone are not enough.
+
+## Design system (Command Center, approved 8 Dec 2026)
+
+Spec: `docs/superpowers/specs/2026-12-07-osborn-platform-and-foundation-design.md` §5.3. Office app: dark navy HUD with tan glow accents, title bar with live clock, isometric icon rail, central 3D job map (always with a 2D fallback) framed by cut-corner panels. Field screens: daylight high-contrast variant of the same family, 48 px minimum targets, no 3D. Public website and homeowner portal stay on direction B (photo-led) until Chris approves a mockup. Instrument Serif for display, Hanken Grotesk for interface text, Chakra Petch for HUD labels and figures, all self-hosted. Brand colors come from company settings as CSS variables. Tabular figures on amounts. Never: Inter or system-font headings, the default shadcn theme, purple gradients, blue sci-fi glow (glow is tan, HUD accents only), large soft shadows, emoji icons, decorative card accent bars, icons or artwork copied from other products.
+
+## Commissioning (first owner)
+
+Run once per installation, after its migrations are applied, from the repo folder:
+
+```
+npm run bootstrap:owner -- --target production --confirm <production project ref> \
+  --email <owner email> --name "<owner name>" --company "<legal name>" \
+  --timezone <IANA zone, e.g. America/New_York> --primary "<#RRGGBB>" --secondary "<#RRGGBB>"
+```
+
+It refuses if an owner already exists, requires the explicit target and production confirmation, reads the
+secret key from `.env`/`.env.local`, and deletes the new login again if any later step fails. The owner then
+signs in with an email link and sets a password in their account.
+
+## Local review
+
+`npm run dev` always runs against Osborn Testing (it maps the `TEST_` values and refuses production).
+`npm run review:accounts` creates throwaway sign-ins for every role plus a sample job and prints their passwords;
+`npm run review:clean` removes them. Browser tests need `npx playwright install webkit chromium` once.
+
+Dev server notes (Command Center map, 8 Dec 2026): packages that are only imported lazily (the map, 3D and flat-map libraries) must be listed in `optimizeDeps.include` in `vite.config.ts`, or the dev server re-bundles them under a loaded page and React breaks ("Invalid hook call"). MapLibre's worker address is set explicitly in `JobMap.client.tsx` (`setWorkerUrl` with a `?url` import); without it map tiles never load, in dev or in production. After adding packages run `npm ci`, stop the dev server and delete `node_modules\.vite`. Zod stays server-side: importing it into a client-only module pulls it into the browser bundle and the build prints two Rollup "annotation" warnings from zod's own files; validate external data in browser code by hand.

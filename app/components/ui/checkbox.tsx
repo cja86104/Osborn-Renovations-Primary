@@ -7,7 +7,7 @@ export function Checkbox({ className, ...props }: ComponentProps<typeof Checkbox
   return (
     <CheckboxPrimitive.Root
       className={cn(
-        "peer inline-flex size-5 shrink-0 items-center justify-center rounded-sm border border-line-strong bg-surface data-[state=checked]:border-brand data-[state=checked]:bg-brand data-[state=checked]:text-brand-ink disabled:opacity-50",
+        "peer relative inline-flex size-5 shrink-0 items-center justify-center rounded-sm after:absolute after:-inset-3 after:content-[''] border border-line-strong bg-surface data-[state=checked]:border-brand data-[state=checked]:bg-brand data-[state=checked]:text-brand-ink disabled:opacity-50",
         className,
       )}
       {...props}

@@ -99,6 +99,8 @@
     --color-brand: var(--brand-secondary, #c8a878);
     --color-brand-ink: var(--brand-secondary-ink, #0f2340);
     --color-paper-deep: #13305a;
+    /* Errors use the spec's dark-theme alert color (overdue text); the light-theme red is unreadable on navy. */
+    --color-danger: #f2a66a;
     background: var(--color-paper);
     color: var(--color-ink);
   }

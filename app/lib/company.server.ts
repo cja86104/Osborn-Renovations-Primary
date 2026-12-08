@@ -1,5 +1,11 @@
 import type { Database } from "~/lib/database.types";
 import { type MapView, parseMapView } from "~/lib/map/map-view";
+import { NOTIFICATION_KINDS } from "~/lib/notification-kinds";
+import { parseHexColor } from "~/lib/theme/brand";
+import { z } from "zod";
+import type { ServerCtx } from "~/lib/auth/session.server";
+import { detectAllowedType } from "~/lib/files/file-type.server";
+import { UploadError, uploadFile } from "~/lib/files/upload.server";
 import type { AppSupabaseClient } from "~/lib/supabase/server.server";
 
 export type CompanyPublic = Database["public"]["Views"]["company_public"]["Row"];
@@ -31,4 +37,185 @@ export async function getMapView(supabase: AppSupabaseClient): Promise<MapView |
     .maybeSingle();
   if (error !== null) throw error;
   return data === null ? null : parseMapView(data);
+}
+
+// ───────────────────────── Settings form schemas (Phase 1 Task 10) ─────────────────────────
+
+/** Optional text: trimmed, and empty becomes null (shown as "Not set yet"). */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === "" ? null : v));
+
+/** An HTML checkbox: "on" when ticked, absent (null) or empty otherwise. */
+const checkbox = z
+  .union([z.literal("on"), z.literal(""), z.null()])
+  .transform((v) => v === "on");
+
+function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const hexColor = z
+  .string()
+  .trim()
+  .transform((v, ctx) => {
+    const parsed = parseHexColor(v);
+    if (parsed === null) {
+      ctx.addIssue({ code: "custom", message: "Use a color like #0F2340." });
+      return z.NEVER;
+    }
+    return parsed;
+  });
+
+export const companyProfileSchema = z.object({
+  legalName: z.string().trim().min(1, "Enter the company's legal name.").max(200),
+  dba: optionalText(200),
+  phone: optionalText(40),
+  email: z
+    .string()
+    .trim()
+    .transform((v) => (v === "" ? null : v))
+    .pipe(z.email("Enter a valid email address.").nullable()),
+  addressLine1: optionalText(200),
+  addressLine2: optionalText(200),
+  city: optionalText(120),
+  region: optionalText(120),
+  postalCode: optionalText(20),
+  timezone: z.string().trim().refine(isTimeZone, "Choose a valid time zone, like America/New_York."),
+  brandPrimary: hexColor,
+  brandSecondary: hexColor,
+  trades: z
+    .string()
+    .max(1000)
+    .transform((v) =>
+      v
+        .split(",")
+        .map((t) => t.trim())
+        .filter((t) => t !== ""),
+    ),
+});
+
+/** Percent text with up to two decimals, 0–100, as integer basis points; empty stays unset. */
+const percentBps = z
+  .string()
+  .trim()
+  .transform((v, ctx) => {
+    if (v === "") return null;
+    const match = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(v);
+    if (match === null) {
+      ctx.addIssue({ code: "custom", message: "Use a percent between 0 and 100, with up to two decimals." });
+      return z.NEVER;
+    }
+    const bps = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+    if (bps > 10000) {
+      ctx.addIssue({ code: "custom", message: "Use a percent between 0 and 100." });
+      return z.NEVER;
+    }
+    return bps;
+  });
+
+export const financialSchema = z
+  .object({ markup: percentBps, overhead: percentBps, salesTax: percentBps })
+  .transform((v) => ({ markupBps: v.markup, overheadBps: v.overhead, salesTaxBps: v.salesTax }));
+
+/** Dollars text with up to two decimals as integer cents. */
+const dollarsToCents = z
+  .string()
+  .trim()
+  .transform((v, ctx) => {
+    const match = /^(\d{1,6})(?:\.(\d{1,2}))?$/.exec(v);
+    if (match === null) {
+      ctx.addIssue({ code: "custom", message: "Enter dollars and cents, like 42.50." });
+      return z.NEVER;
+    }
+    return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  });
+
+/** A labor rate; `today` is the company's date (YYYY-MM-DD) for the backdating rule. */
+export const laborRateSchema = (today: string) =>
+  z
+    .object({
+      role: z.enum(["owner", "office", "crew_lead", "crew"], { error: "Choose a staff role." }),
+      rate: dollarsToCents,
+      effectiveFrom: z.iso.date("Choose the date the rate starts."),
+      confirmBackdate: checkbox,
+    })
+    .refine((v) => v.effectiveFrom >= today || v.confirmBackdate, {
+      error: "That date is in the past. Tick the box to confirm backdating this rate.",
+      path: ["effectiveFrom"],
+    })
+    .transform((v) => ({ role: v.role, rateCents: v.rate, effectiveFrom: v.effectiveFrom }));
+
+export const identifierSchema = z.object({
+  label: z.string().trim().min(1, "Enter a label, like PA HIC number.").max(80),
+  value: z.string().trim().min(1, "Enter the number or value.").max(120),
+  showOnDocuments: checkbox,
+  showOnWebsite: checkbox,
+});
+
+export const termsSchema = z.object({
+  contractBoilerplate: optionalText(50000),
+  warrantyTerms: optionalText(20000),
+  paymentTerms: optionalText(20000),
+  depositRules: optionalText(20000),
+});
+
+/** The office map view chosen in the picker. */
+export const mapLocationSchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  zoom: z.coerce.number().min(3).max(18),
+});
+
+/** Company-wide notification defaults, one in-app/email pair per notification kind. */
+export const notificationDefaultsSchema = z
+  .record(z.string(), z.union([z.literal("on"), z.literal(""), z.null()]))
+  .transform((form) =>
+    Object.fromEntries(
+      NOTIFICATION_KINDS.map((k) => [
+        k.kind,
+        { inApp: form[`${k.kind}.inApp`] === "on", email: form[`${k.kind}.email`] === "on" },
+      ]),
+    ),
+  );
+
+export type CompanySettings = Database["public"]["Tables"]["company_settings"]["Row"];
+
+/** The full company settings row (owner and office; RLS returns nothing for other roles). */
+export async function getCompanySettings(ctx: ServerCtx): Promise<CompanySettings> {
+  const { data, error } = await ctx.supabase.from("company_settings").select("*").single();
+  if (error !== null) throw error;
+  return data;
+}
+
+/** Public-site bucket limit (0004: 10 MB, images only). */
+const LOGO_MAX_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Stores a new company logo: the original as a staff file, plus a published copy in the public-site bucket
+ * that the website, documents and app icons use. `logo_file_id` points at the published copy.
+ */
+export async function saveCompanyLogo(ctx: ServerCtx, bytes: Buffer, originalName: string | null): Promise<string> {
+  if (bytes.length === 0) throw new UploadError("empty", "Choose a logo file first.");
+  if (bytes.length > LOGO_MAX_BYTES) throw new UploadError("too_large", "Logos can be up to 10 MB.");
+  const type = await detectAllowedType(bytes);
+  if (type === null || type === "application/pdf") {
+    throw new UploadError("unsupported_type", "Upload the logo as a JPEG, PNG or WebP image.");
+  }
+  await uploadFile(ctx, { bytes, originalName, jobId: null, audience: "staff" });
+  const published = await uploadFile(ctx, { bytes, originalName, jobId: null, audience: "staff", bucket: "public-site" });
+  const { error } = await ctx.supabase
+    .from("company_settings")
+    .update({ logo_file_id: published.fileId, updated_by: ctx.user.id })
+    .eq("id", true);
+  if (error !== null) throw error;
+  return published.fileId;
 }
