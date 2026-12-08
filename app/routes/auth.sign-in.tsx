@@ -96,6 +96,11 @@ export async function action({ request }: Route.ActionArgs) {
       { status: 429, headers },
     );
   }
+  if (error !== null) {
+    // The visitor still gets the same answer (so the form can't reveal who has an account), but a real failure
+    // — such as email delivery being down — is recorded for us. No address or message body is logged.
+    console.error("sign-in link request failed", { status: error.status, code: error.code });
+  }
   // Same answer whether or not the address has an account, so the form can't be used to discover accounts.
   return data<ActionResult>({ form: "link", sent: true }, { headers });
 }

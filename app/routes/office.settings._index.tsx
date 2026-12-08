@@ -66,7 +66,7 @@ export async function action({ request }: Route.ActionArgs) {
     const parsed = companyProfileSchema.safeParse(Object.fromEntries(form));
     if (!parsed.success) return reply({ form: "profile", error: parsed.error.issues[0]?.message ?? "Check the form." }, 400);
     const v = parsed.data;
-    const { error } = await session.supabase
+    const { data: saved, error } = await session.supabase
       .from("company_settings")
       .update({
         legal_name: v.legalName,
@@ -86,8 +86,11 @@ export async function action({ request }: Route.ActionArgs) {
         insurer_policy_number: v.insurerPolicyNumber,
         updated_by: session.user.id,
       })
-      .eq("id", true);
+      .eq("id", true)
+      .select("id");
     if (error !== null) throw error;
+    // Success only when the company row actually changed.
+    if (saved.length !== 1) return reply({ form: "profile", error: "Nothing was saved. Reload the page and try again." }, 409);
     return reply({ form: "profile", ok: "Company profile saved." });
   }
 
@@ -113,7 +116,7 @@ export async function action({ request }: Route.ActionArgs) {
       if (!parsed.success) return reply({ form: "map", error: "Move the map to choose a location first." }, 400);
       view = parsed.data;
     }
-    const { error } = await session.supabase
+    const { data: saved, error } = await session.supabase
       .from("company_settings")
       .update({
         map_center_lat: view?.lat ?? null,
@@ -121,8 +124,11 @@ export async function action({ request }: Route.ActionArgs) {
         map_zoom: view?.zoom ?? null,
         updated_by: session.user.id,
       })
-      .eq("id", true);
+      .eq("id", true)
+      .select("id");
     if (error !== null) throw error;
+    // Success only when the company row actually changed.
+    if (saved.length !== 1) return reply({ form: "map", error: "Nothing was saved. Reload the page and try again." }, 409);
     return reply({ form: "map", ok: view === null ? "Map location cleared." : "Map location saved." });
   }
 

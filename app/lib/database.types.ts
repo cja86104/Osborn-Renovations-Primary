@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "audit_field_policy": {
                   Row: {
-                    "columns": (string)[],"table_name": string
+                    "columns": (string)[],"key_columns": (string)[],"table_name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "columns": (string)[],"table_name": string
+                    "columns": (string)[],"key_columns"?: (string)[],"table_name": string
                   }
                   Update: {
-                    "columns"?: (string)[],"table_name"?: string
+                    "columns"?: (string)[],"key_columns"?: (string)[],"table_name"?: string
                   }
                   Relationships: [
                     
@@ -441,7 +441,7 @@ isOneToOne: false
                            },
 "my_account":
 { Args: Record<PropertyKey, never>; Returns: {
-              "display_name": string,"id": string,"role": Database["public"]['Enums']["app_role"],"status": Database["public"]['Enums']["user_status"],"sub_company_id": string
+              "display_name": string,"id": string,"role": Database["public"]['Enums']["app_role"],"status": Database["public"]['Enums']["user_status"],"sub_company_id": string,"sub_company_removed": boolean
             }[]
                            },
 "my_notification_prefs":

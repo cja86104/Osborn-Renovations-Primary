@@ -44,7 +44,7 @@ export async function action({ request }: Route.ActionArgs) {
     salesTax: form.get("salesTax"),
   });
   if (!parsed.success) return reply({ error: parsed.error.issues[0]?.message ?? "Check the form." }, 400);
-  const { error } = await session.supabase
+  const { data: saved, error } = await session.supabase
     .from("company_financial_settings")
     .update({
       default_markup_bps: parsed.data.markupBps,
@@ -52,8 +52,11 @@ export async function action({ request }: Route.ActionArgs) {
       sales_tax_bps: parsed.data.salesTaxBps,
       updated_by: session.user.id,
     })
-    .eq("id", true);
+    .eq("id", true)
+    .select("id");
   if (error !== null) throw error;
+  // Success only when the financial settings row actually changed.
+  if (saved.length !== 1) return reply({ error: "Nothing was saved. Reload the page and try again." }, 409);
   return reply({ ok: "Financial settings saved." });
 }
 

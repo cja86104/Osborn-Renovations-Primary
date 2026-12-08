@@ -229,6 +229,15 @@ test("the owner adds and removes a company identifier", async ({ page }) => {
   await expect(page.getByRole("listitem").filter({ hasText: label })).toHaveCount(0);
 });
 
+test("removing an identifier that is already gone says so instead of reporting success", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto("/office/settings/identifiers");
+  const response = await page.request.post("/office/settings/identifiers", {
+    form: { intent: "remove", id: randomUUID() },
+  });
+  expect(response.status()).toBe(409);
+});
+
 test("the owner adds a labor rate and backdating needs confirmation", async ({ page }) => {
   await signInThroughUi(page, owner);
   await page.goto("/office/settings/labor-rates");

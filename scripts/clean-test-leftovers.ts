@@ -21,10 +21,16 @@ function must<T>(context: string, result: { data: T; error: { message: string } 
 }
 
 const users: string[] = [];
+const emails: string[] = [];
 for (let page = 1; ; page++) {
   const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
   if (error !== null) throw error;
-  for (const user of data.users) if (TEST_EMAIL.test(user.email ?? "")) users.push(user.id);
+  for (const user of data.users) {
+    if (TEST_EMAIL.test(user.email ?? "")) {
+      users.push(user.id);
+      emails.push(user.email ?? "");
+    }
+  }
   if (data.users.length < 200) break;
 }
 if (users.length === 0) {
@@ -40,7 +46,10 @@ const jobs = [...jobsTouched].filter((job) => memberships.filter((m) => m.job_id
 const logo = must("read logo", await admin.from("company_settings").select("logo_file_id").maybeSingle());
 const logoAffected = logo !== null && logo.logo_file_id !== null && files.some((f) => f.id === logo.logo_file_id);
 
-console.log(`${String(users.length)} test user(s), ${String(files.length)} file(s), ${String(jobs.length)} job(s).`);
+const queued = must("read queued emails", await admin.from("outbound_operations").select("id").in("recipient", emails)) ?? [];
+console.log(
+  `${String(users.length)} test user(s), ${String(files.length)} file(s), ${String(jobs.length)} job(s), ${String(queued.length)} queued email(s).`,
+);
 if (logoAffected) console.log("One of these files is the current company logo; removing it clears the logo.");
 if (dryRun) process.exit(0);
 
@@ -59,6 +68,10 @@ if (files.length > 0) {
 if (jobs.length > 0) {
   const deleted = must("delete jobs", await admin.from("jobs").delete().in("id", jobs).select("id")) ?? [];
   console.log(`Removed ${String(deleted.length)} job(s).`);
+}
+if (queued.length > 0) {
+  const deleted = must("delete queued emails", await admin.from("outbound_operations").delete().in("recipient", emails).select("id")) ?? [];
+  console.log(`Removed ${String(deleted.length)} queued email(s).`);
 }
 for (const id of users) {
   const removed = await admin.auth.admin.deleteUser(id);

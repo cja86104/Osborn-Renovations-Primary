@@ -51,8 +51,9 @@ export async function action({ request }: Route.ActionArgs) {
   if (form.get("intent") === "remove") {
     const id = z.uuid().safeParse(form.get("id"));
     if (!id.success) return reply({ error: "That identifier no longer exists." }, 400);
-    const { error } = await session.supabase.from("company_identifiers").delete().eq("id", id.data);
+    const { data: removed, error } = await session.supabase.from("company_identifiers").delete().eq("id", id.data).select("id");
     if (error !== null) throw error;
+    if (removed.length === 0) return reply({ error: "That identifier was already removed." }, 409);
     return reply({ ok: "Identifier removed." });
   }
 

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { APP_ROLES, roleLabel } from "~/lib/auth/roles";
 import { TOKEN_PATTERN } from "~/lib/auth/tokens.server";
-import { renderInvitationEmail, type RenderedEmail } from "~/lib/email/templates";
+import { safeRedirectPath } from "~/lib/auth/redirects";
+import { renderInvitationEmail, renderNotificationEmail, type RenderedEmail } from "~/lib/email/templates";
 import type { AppSupabaseClient } from "~/lib/supabase/server.server";
 import { MAX_ATTEMPTS, retryDelayMinutes } from "./rules";
 
@@ -33,6 +34,25 @@ export type EnqueueEmailInput = {
   data: InvitationPayload;
 };
 
+/**
+ * The stored notification email payload, written by notify() (0015). Like invitations it holds a path, never a
+ * URL; the link is built at send time from this installation's origin, and an unsafe path falls back to home.
+ */
+const notificationPayload = z.object({
+  title: z.string().min(1),
+  body: z.string().nullable(),
+  linkPath: z.string().nullable(),
+  companyName: z.string().min(1),
+  recipientName: z.string().min(1),
+});
+
+const NOTIFICATION_HOME = "/office";
+
+/** The full link for a notification path on this installation (unsafe or missing paths go home). */
+export function notificationLink(publicOrigin: string, linkPath: string | null): string {
+  return `${new URL(publicOrigin).origin}${safeRedirectPath(linkPath, NOTIFICATION_HOME)}`;
+}
+
 /** The invitation page on this installation for a token. */
 export function invitationLink(publicOrigin: string, token: string): string {
   const origin = new URL(publicOrigin).origin;
@@ -62,6 +82,16 @@ export async function enqueueEmail(
 
 /** Renders a queued email. Links are built here from the sending server's own origin. */
 export function renderQueuedEmail(template: string, payload: unknown, publicOrigin: string): RenderedEmail {
+  if (template === "notification") {
+    const n = notificationPayload.parse(payload);
+    return renderNotificationEmail({
+      companyName: n.companyName,
+      recipientName: n.recipientName,
+      title: n.title,
+      body: n.body,
+      url: notificationLink(publicOrigin, n.linkPath),
+    });
+  }
   if (template !== "invitation") throw new Error(`Unknown template: ${template}`);
   const parsed = invitationPayload.parse(payload);
   return renderInvitationEmail({

@@ -37,7 +37,7 @@ export async function action({ request }: Route.ActionArgs) {
     depositRules: form.get("depositRules"),
   });
   if (!parsed.success) return reply({ error: parsed.error.issues[0]?.message ?? "Check the form." }, 400);
-  const { error } = await session.supabase
+  const { data: saved, error } = await session.supabase
     .from("company_settings")
     .update({
       contract_boilerplate: parsed.data.contractBoilerplate,
@@ -46,8 +46,11 @@ export async function action({ request }: Route.ActionArgs) {
       deposit_rules: parsed.data.depositRules,
       updated_by: session.user.id,
     })
-    .eq("id", true);
+    .eq("id", true)
+    .select("id");
   if (error !== null) throw error;
+  // Success only when the company row actually changed.
+  if (saved.length !== 1) return reply({ error: "Nothing was saved. Reload the page and try again." }, 409);
   return reply({ ok: "Terms saved." });
 }
 

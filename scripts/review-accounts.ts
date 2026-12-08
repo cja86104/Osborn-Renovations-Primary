@@ -40,6 +40,9 @@ async function clean(): Promise<void> {
   if (jobs.error !== null) throw jobs.error;
   const subs = await admin.from("sub_companies").delete().eq("name", SUB_COMPANY);
   if (subs.error !== null) throw subs.error;
+  // Notification emails queued for the review accounts (0015) are never sent from Testing; remove them.
+  const queued = await admin.from("outbound_operations").delete().like("recipient", `%@${DOMAIN}`);
+  if (queued.error !== null) throw queued.error;
 }
 
 async function create(): Promise<void> {

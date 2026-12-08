@@ -1,6 +1,7 @@
 import { data, Link } from "react-router";
 import { Panel } from "~/components/command/Panel";
 import { EmptyState } from "~/components/shell/PageHeader";
+import { safeRedirectPath } from "~/lib/auth/redirects";
 import { requireUser } from "~/lib/auth/session.server";
 import { getCompanyPublic } from "~/lib/company.server";
 import { listNotifications, markRead } from "~/lib/notifications.server";
@@ -21,7 +22,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   return data(
     {
       timezone: company?.timezone ?? "UTC",
-      items: items.map((n) => ({ id: n.id, title: n.title, body: n.body, link: n.link_path, createdAt: n.created_at, isNew: n.read_at === null })),
+      items: items.map((n) => ({
+        id: n.id,
+        title: n.title,
+        body: n.body,
+        // The database only accepts site paths; checked again here so a bad link is shown as plain text.
+        link: n.link_path === null ? null : safeRedirectPath(n.link_path, "") || null,
+        createdAt: n.created_at,
+        isNew: n.read_at === null,
+      })),
     },
     { headers: session.headers },
   );

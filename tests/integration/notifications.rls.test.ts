@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createInvitationToken } from "~/lib/auth/tokens.server";
+import { deliverDue, type OutboundEmail } from "~/lib/outbound/queue.server";
+import { adminClient } from "./support/clients";
 import { ensureCompanySettings } from "./support/company";
 import { getTestEnv } from "./support/env";
 import {
@@ -83,5 +85,53 @@ describe("notifications", () => {
     expect((await inviteeClient.rpc("redeem_invitation", { p_token_hash: tokenHash })).error).toBeNull();
     const { data } = await officeClient.from("notifications").select("entity_id").eq("kind", "invitation_accepted");
     expect((data ?? []).some((n) => n.entity_id === created.data)).toBe(true);
+  });
+});
+
+describe("notification email", () => {
+  const ORIGIN = "https://www.example.test";
+
+  /** A crew member whose own preference for job notifications is set before they are added to a job. */
+  async function addedWith(prefs: { in_app: boolean; email: boolean }) {
+    const person = await createIdentity({ role: "crew" });
+    const pref = await adminClient().from("notification_prefs").insert({ user_id: person.id, kind: "job_assigned", ...prefs });
+    if (pref.error !== null) throw new Error(pref.error.message);
+    const newJob = await createJob("Notification Email Job");
+    await addMemberAsFixture(newJob, person.id);
+    const queued = await adminClient().from("outbound_operations").select("operation_key, template, recipient, payload").eq("recipient", person.email);
+    if (queued.error !== null) throw new Error(queued.error.message);
+    const inApp = await adminClient().from("notifications").select("id").eq("recipient_id", person.id).eq("entity_id", newJob);
+    if (inApp.error !== null) throw new Error(inApp.error.message);
+    return { person, queued: queued.data, inApp: inApp.data };
+  }
+
+  it("is queued with the in-app item when the person's email is on, and links to this site", async () => {
+    const { person, queued, inApp } = await addedWith({ in_app: true, email: true });
+    expect(inApp).toHaveLength(1);
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ template: "notification", operation_key: `notification:${inApp[0]?.id ?? ""}` });
+    expect(queued[0]?.payload).not.toHaveProperty("url");
+    const sent: OutboundEmail[] = [];
+    await deliverDue(
+      adminClient(),
+      { limit: 1, leaseSeconds: 60, keyPrefix: queued[0]?.operation_key ?? "", publicOrigin: ORIGIN },
+      { send: (message) => { sent.push(message); return Promise.resolve({ providerId: "test" }); } },
+    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.to).toBe(person.email);
+    expect(sent[0]?.subject).toContain("Notification Email Job");
+    expect(sent[0]?.text).toContain(`${ORIGIN}/office`);
+  });
+
+  it("is not sent when the person turned email off", async () => {
+    const { queued, inApp } = await addedWith({ in_app: true, email: false });
+    expect(inApp).toHaveLength(1);
+    expect(queued).toEqual([]);
+  });
+
+  it("is still sent when only the in-app item is turned off", async () => {
+    const { queued, inApp } = await addedWith({ in_app: false, email: true });
+    expect(inApp).toEqual([]);
+    expect(queued).toHaveLength(1);
   });
 });

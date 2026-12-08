@@ -42,3 +42,38 @@ describe("invitationLink", () => {
     expect(invitationLink("http://localhost:5173", token)).toBe(`http://localhost:5173/invite/${token}`);
   });
 });
+
+describe("queued notification emails", () => {
+  const notification = {
+    title: "You were added to Kitchen <remodel>",
+    body: null,
+    linkPath: "/office",
+    companyName: "Osborn Renovations",
+    recipientName: "Cara",
+  };
+  it("link to the notification's page on this installation", () => {
+    const email = renderQueuedEmail("notification", { ...notification, linkPath: "/office/notifications" }, "https://www.example.com");
+    expect(email.text).toContain("https://www.example.com/office/notifications");
+    expect(email.html).toContain('href="https://www.example.com/office/notifications"');
+  });
+  it("send an unsafe or missing path home instead of off the site", () => {
+    for (const linkPath of ["//evil.example", "/\\evil.example", "https://evil.example", null]) {
+      const email = renderQueuedEmail("notification", { ...notification, linkPath }, "https://www.example.com");
+      expect(email.text).toContain("https://www.example.com/office");
+      expect(email.html).not.toContain("evil.example");
+    }
+  });
+  it("escape the title in the HTML and name the company in the subject", () => {
+    const email = renderQueuedEmail("notification", notification, "https://www.example.com");
+    expect(email.subject).toBe("Osborn Renovations: You were added to Kitchen <remodel>");
+    expect(email.html).toContain("Kitchen &lt;remodel&gt;");
+    expect(email.html).not.toContain("<remodel>");
+  });
+  it("include the body when there is one", () => {
+    expect(renderQueuedEmail("notification", { ...notification, body: "Starts Monday." }, "https://www.example.com").text).toContain("Starts Monday.");
+  });
+  it("refuse a payload missing what the email needs", () => {
+    expect(() => renderQueuedEmail("notification", { ...notification, title: "" }, "https://www.example.com")).toThrow();
+    expect(() => renderQueuedEmail("notification", { ...notification, companyName: undefined }, "https://www.example.com")).toThrow();
+  });
+});

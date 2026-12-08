@@ -49,9 +49,10 @@ export async function requireUser(request: Request): Promise<RequiredSession> {
   // (a homeowner's password session), and that must not look like a disabled account.
   const { data: accounts, error } = await supabase.rpc("my_account");
   if (error !== null) throw error;
-  const profile = accounts.find((a) => a.status === "active") ?? null;
+  // A person whose trade partner company was removed (0013) is treated like a disabled account.
+  const profile = accounts.find((a) => a.status === "active" && !a.sub_company_removed) ?? null;
   if (profile === null) {
-    // No active profile (disabled, or never accepted an invitation): end every session of the account.
+    // No active profile (disabled, company removed, or never accepted an invitation): end every session.
     await supabase.auth.signOut({ scope: "global" });
     throw redirect(signInPath(request, "inactive"), { headers });
   }

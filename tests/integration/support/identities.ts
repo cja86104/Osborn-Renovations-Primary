@@ -8,6 +8,7 @@ import { getTestEnv } from "./env";
 export type TestIdentity = { id: string; email: string; password: string; role: AppRole };
 
 const createdUsers: string[] = [];
+const createdEmails: string[] = [];
 const createdSubCompanies: string[] = [];
 const createdJobs: string[] = [];
 // One sign-in per identity per test file: Supabase Auth rate-limits sign-ins per IP.
@@ -63,6 +64,7 @@ export async function createIdentity(input: {
   if (error !== null) fail("createIdentity auth user", error);
   const id = data.user.id;
   createdUsers.push(id);
+  createdEmails.push(email);
 
   const profile = await admin.from("profiles").insert({
     id,
@@ -106,6 +108,12 @@ export async function signInByEmailLink(client: TestClient, identity: TestIdenti
 export async function disposeIdentities(): Promise<void> {
   sessions.clear();
   const admin = adminClient();
+  // Notification emails queued for these people (0015) live outside their accounts; remove them too.
+  const emails = createdEmails.splice(0);
+  if (emails.length > 0) {
+    const { error } = await admin.from("outbound_operations").delete().in("recipient", emails);
+    if (error !== null) fail("disposeIdentities queued emails", error);
+  }
   if (createdJobs.length > 0) {
     const { error } = await admin.from("jobs").delete().in("id", createdJobs.splice(0));
     if (error !== null) fail("disposeIdentities jobs", error);

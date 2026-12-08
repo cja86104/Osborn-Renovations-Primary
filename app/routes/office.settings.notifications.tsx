@@ -47,11 +47,14 @@ export async function action({ request }: Route.ActionArgs) {
   }
   const parsed = notificationDefaultsSchema.safeParse(fields);
   if (!parsed.success) return reply({ error: "Check the switches and try again." }, 400);
-  const { error } = await session.supabase
+  const { data: saved, error } = await session.supabase
     .from("company_settings")
     .update({ notification_defaults: parsed.data, updated_by: session.user.id })
-    .eq("id", true);
+    .eq("id", true)
+    .select("id");
   if (error !== null) throw error;
+  // Success only when the company row actually changed.
+  if (saved.length !== 1) return reply({ error: "Nothing was saved. Reload the page and try again." }, 409);
   return reply({ ok: "Notification defaults saved." });
 }
 

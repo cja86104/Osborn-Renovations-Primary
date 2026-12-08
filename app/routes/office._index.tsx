@@ -47,23 +47,24 @@ function tally<K extends string>(values: K[], label: (value: K) => string): Tall
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
 
-/** Exact number of jobs in one status (a count query, so no row limit applies). */
-async function countJobs(session: Awaited<ReturnType<typeof requireUser>>, statuses: readonly string[]): Promise<number> {
-  const { count, error } = await session.supabase.from("jobs").select("id", { count: "exact", head: true }).in("status", statuses);
+/** Exact job counts per status the user can see, in one request (0015 job_status_counts; no row limit applies). */
+async function jobStatusCounts(session: Awaited<ReturnType<typeof requireUser>>): Promise<Map<string, number>> {
+  const { data, error } = await session.supabase.rpc("job_status_counts");
   if (error !== null) throw error;
-  return count ?? 0;
+  return new Map(data.map((row) => [row.status, row.count]));
 }
 
 /** Everything the Command Center home shows besides the recent jobs list: map stage and side panels. */
 async function loadStage(session: Awaited<ReturnType<typeof requireUser>>) {
-  const [mapView, activeJobCount, perStatus, team, latest] = await Promise.all([
+  const [mapView, counts, team, latest] = await Promise.all([
     getMapView(session.supabase),
-    countJobs(session, ACTIVE_STATUSES),
-    Promise.all(JOB_STATUSES.map(async (status) => ({ status, count: await countJobs(session, [status]) }))),
+    jobStatusCounts(session),
     session.supabase.from("profiles").select("role").eq("status", "active").in("role", STAFF_ROLES),
     listNotifications(session, { limit: 3 }),
   ]);
   if (team.error !== null) throw team.error;
+  const perStatus = JOB_STATUSES.map((status) => ({ status, count: counts.get(status) ?? 0 }));
+  const activeJobCount = ACTIVE_STATUSES.reduce((sum, status) => sum + (counts.get(status) ?? 0), 0);
   const now = new Date();
   return {
     mapView,
@@ -109,17 +110,11 @@ export default function OfficeHome({ loaderData }: Route.ComponentProps) {
         <ul className="m-0 list-none divide-y divide-line p-0">
           {jobs.map((job) => (
             <li key={job.id}>
-              {isOrg ? (
-                <Link to={`/office/jobs/${job.id}`} className="flex min-h-14 items-center justify-between gap-3 px-4 hover:bg-paper">
-                  <span className="font-medium">{job.name}</span>
-                  <Badge>{jobStatusLabel(job.status)}</Badge>
-                </Link>
-              ) : (
-                <div className="flex min-h-14 items-center justify-between gap-3 px-4">
-                  <span className="font-medium">{job.name}</span>
-                  <Badge>{jobStatusLabel(job.status)}</Badge>
-                </div>
-              )}
+              {/* Plain rows until Phase 7 builds the job page; a link now would lead nowhere. */}
+              <div className="flex min-h-14 items-center justify-between gap-3 px-4">
+                <span className="font-medium">{job.name}</span>
+                <Badge>{jobStatusLabel(job.status)}</Badge>
+              </div>
             </li>
           ))}
         </ul>

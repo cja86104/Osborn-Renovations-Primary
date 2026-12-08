@@ -88,9 +88,13 @@ async function storeOne(
     throw new UploadError("storage_failed", "The file couldn't be stored. Please try again.", stored.error);
   }
   record.stored = true;
-  const ready = await ctx.supabase.from("files").update({ status: "ready" }).eq("id", file.id);
+  const ready = await ctx.supabase.from("files").update({ status: "ready" }).eq("id", file.id).select("id");
   if (ready.error !== null) {
     throw new UploadError("storage_failed", "The file couldn't be stored. Please try again.", ready.error);
+  }
+  // A ready flag that changed nothing would leave the file unreadable while the upload reported success.
+  if (ready.data.length !== 1) {
+    throw new UploadError("storage_failed", "The file couldn't be stored. Please try again.");
   }
 }
 

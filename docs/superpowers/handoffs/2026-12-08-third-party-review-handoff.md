@@ -82,10 +82,30 @@ Playwright error snapshots land in `test-results/<test>/error-context.md`, reada
 - R-F3: owner race moved to `tests/isolated` on a throwaway embedded Postgres (new devDependencies `embedded-postgres`, `@types/pg`: run `npm ci`). `npm test` = unit + isolated.
 - R-F4: `created_by` stamped by the database on labor rates and identifiers; e2e waits for the success message and tracks by `created_by`.
 - Chris's rulings: throwaway Postgres for the race; priced-document kind now (`files.document_kind`, named_users only).
-- Next migration number: **0013**.
+
+**Fresh review of sections 1–3 (Claude, at 6216012): fixed in code, migration `0013_sub_company_access.sql` proven offline, NOT yet pushed.**
+- Sub's password session could still read its company row (`current_sub_company()`); fixed.
+- Trade partner companies can be **removed and added back** by owner/office (`sub_companies.status = 'removed'`); inactive changes nothing. **Task 11 must add the remove / add-back controls** to the people screens.
+- Every settings save, the identifier remove, the account name and the upload ready step now check the write took effect.
+- Refresh keeps an email-link session's access (new test). Real sign-in link failures are logged.
+- **Open, for the direct-to-storage upload design (with the 25 MB route):** only the server should create photo copies, check the stored bytes (type, size, EXIF-free), and mark a file ready only once its object exists. Today the database trusts what the uploader declares.
+
+**Section 4 — Audit log (reviewer + fresh review): fixed in code, migration `0014_audit_hardening.sql` proven offline, NOT yet pushed.**
+- Server key can no longer insert audit entries; triggers still record its changes.
+- Password and login-email changes are recorded from `auth.users` (account and time, no values); the contact email follows the login email.
+- Notification preferences are audited (`key_columns` give composite row ids).
+- `tests/isolated/audit-coverage.test.ts` fails on any table or column without an audit decision.
+- `ai` entries must name model and tool; recording integration/AI actors is a spec requirement for those phases.
+
+**Fresh review of sections 5–7 (Claude): fixed in code, migration `0015_notification_email_and_counts.sql` proven offline, NOT yet pushed.**
+- Notification emails are now sent when a person's email channel is on (queued by `notify()`, links built from `PUBLIC_ORIGIN`).
+- Notification links must stay on the site (no backslash).
+- Owner/office nav no longer shows Jobs and People (no screens yet); home job rows are plain until Phase 7. **Task 11 adds People back to `nav.ts`.** A unit test now fails on any nav item without a route.
+- Home job counts come from one request (`job_status_counts()`).
+- Next migration number: **0016**.
 
 ## Working tree: uncommitted
-Sections 1 and 2 were committed as **2a0b246**, Section 3 as **f6aebd3**. The recheck fixes are uncommitted on top of it.
+Sections 1 and 2 were committed as **2a0b246**, Section 3 as **f6aebd3**, the recheck as **6216012**. The fresh-review fixes are uncommitted on top of it.
 Chris commits; check `git status`. Never commit `Osborn-Renovations-Primary.zip` or anything `.env*`.
 
 ## How the work is done here (tooling)
@@ -108,7 +128,7 @@ Chris commits; check `git status`. Never commit `Osborn-Renovations-Primary.zip`
   5. the four checks
   6. `review:clean` and `review:accounts`
   7. `test:e2e`
-- Next migration number: **0013** (0011 is Section 3, 0012 the recheck). Tasks 11–13 number from there.
+- Next migration number: **0016** (0011 Section 3, 0012 recheck, 0013 fresh review, 0014 Section 4, 0015 sections 5–7). Tasks 11–13 number from there.
 - New RPCs and columns fail typecheck until Chris pushes and runs `db:types`. Expect that and say so.
 
 ## Standing rules (from Chris and CLAUDE.md)

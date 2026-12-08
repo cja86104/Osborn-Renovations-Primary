@@ -99,6 +99,26 @@ describe("the database enforces the sign-in method", () => {
       expect(data).toEqual([]);
     });
   }
+  it("a sub reads their own company with an email-link session", async () => {
+    const { data, error } = await (await session(sub, "link")).from("sub_companies").select("id");
+    expect(error).toBeNull();
+    expect(data).toHaveLength(1);
+  });
+  it("the same sub's password session cannot read their company", async () => {
+    const { data, error } = await (await session(sub, "password")).from("sub_companies").select("id");
+    expect(error).toBeNull();
+    expect(data).toEqual([]);
+  });
+  it("an email-link session keeps its access after the session is refreshed", async () => {
+    const client = anonClient();
+    await signInByEmailLink(client, homeowner);
+    const before = await methodsOf(client);
+    const refreshed = await client.auth.refreshSession();
+    expect(refreshed.error).toBeNull();
+    expect(await methodsOf(client)).toEqual(before);
+    expect(signInMethodAllowed("homeowner", await methodsOf(client))).toBe(true);
+    expect(await jobRows(client)).toBe(1);
+  });
   it("crew keep password access to their job", async () => {
     expect(await jobRows(await session(crew, "password"))).toBe(1);
   });

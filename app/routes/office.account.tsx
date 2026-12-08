@@ -72,11 +72,14 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "name") {
     const parsed = nameSchema.safeParse({ displayName: form.get("displayName") });
     if (!parsed.success) return reply({ form: "name", error: parsed.error.issues[0]?.message ?? "Check your name." }, 400);
-    const { error } = await session.supabase
+    const { data: saved, error } = await session.supabase
       .from("profiles")
       .update({ display_name: parsed.data.displayName })
-      .eq("id", session.user.id);
+      .eq("id", session.user.id)
+      .select("id");
     if (error !== null) throw error;
+    // Success only when the profile actually changed.
+    if (saved.length !== 1) return reply({ form: "name", error: "Nothing was saved. Reload the page and try again." }, 409);
     return reply({ form: "name", ok: true });
   }
 
