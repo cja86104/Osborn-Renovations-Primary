@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings } from "../integration/support/company";
-import { createIdentity, disposeIdentities, type TestIdentity } from "../integration/support/identities";
+import { createIdentity, createJob, disposeIdentities, type TestIdentity } from "../integration/support/identities";
 import { signInThroughUi } from "./support/auth";
 
 let owner: TestIdentity;
@@ -33,7 +33,7 @@ test("the title bar clock shows the time without a hydration error", async ({ pa
   });
   await signInThroughUi(page, owner);
   await expect(page.getByRole("banner").locator("time").first()).toHaveText(/^\d{2}:\d{2}:\d{2}$/, { timeout: 3_000 });
-  expect(consoleErrors.filter((t) => /Hydration|did not match/i.test(t))).toEqual([]);
+  expect(consoleErrors.filter((t) => /hydrat|didn't match|did not match|#418|#419|#425/i.test(t))).toEqual([]);
 });
 
 test("a long company name never makes the phone title bar scroll sideways", async ({ page }, testInfo) => {
@@ -47,6 +47,11 @@ test("a long company name never makes the phone title bar scroll sideways", asyn
   await expect(banner).toBeVisible();
   const overflow = await banner.evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+  const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(pageOverflow).toBeLessThanOrEqual(0);
+  const wordmark = banner.getByText("Osborn Renovations and Restoration Contractors of Cumberland County Pennsylvania");
+  const cut = await wordmark.evaluate((el) => el.scrollWidth > el.clientWidth);
+  expect(cut).toBe(true);
   await adminClient().from("company_settings").update({ dba: originalDba }).eq("id", true);
 });
 
@@ -90,7 +95,8 @@ test("the crew sign-out button is at least 48px tall on a phone", async ({ page 
 test("the owner's notifications sit in a Command Center panel", async ({ page }) => {
   await signInThroughUi(page, owner);
   await page.goto("/office/notifications");
-  await expect(page.locator("section.panel-cut h2").first()).toHaveText(/notifications/i);
+  await expect(page.locator("section.panel-cut h1")).toHaveText(/notifications/i);
+  await expect(page.getByRole("heading", { name: /^notifications$/i })).toHaveCount(1);
 });
 
 test("the owner can sign out from the title bar", async ({ page }) => {
@@ -106,4 +112,76 @@ test("crew can sign out from the title bar", async ({ page }) => {
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   await button.click();
   await expect(page).toHaveURL(/\/auth\/sign-in/);
+});
+
+test("the owner home shows the Command Center panels with real data", async ({ page }) => {
+  await createJob("Panel Test Job");
+  await signInThroughUi(page, owner);
+  for (const title of ["Today", "Notifications", "Jobs", "Team"]) {
+    await expect(page.locator("section.panel-cut h2", { hasText: new RegExp(`^${title}$`, "i") })).toBeVisible();
+  }
+  const team = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: /^team$/i }) });
+  await expect(team.getByRole("listitem").filter({ hasText: /^Owner\s*[1-9]\d*$/ })).toHaveCount(1);
+  await expect(team).not.toContainText("Homeowner");
+  await expect(team).not.toContainText("Trade partner");
+  const jobs = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: /^jobs$/i }) });
+  await expect(jobs.getByRole("listitem").filter({ hasText: /^Pre-construction\s*[1-9]\d*$/ })).toHaveCount(1);
+  const text = await page.locator("main").innerText();
+  expect(text).not.toMatch(/\bnull\b|\bundefined\b|\bNaN\b/);
+});
+
+test("the owner can reach their account from the phone title bar", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "iphone-webkit", "phone layout only");
+  await signInThroughUi(page, owner);
+  await page.getByRole("banner").getByRole("link", { name: /your account/i }).click();
+  await expect(page).toHaveURL(/\/office\/account$/);
+});
+
+test("the desktop rail stays below the title bar when the page scrolls", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "desktop layout only");
+  await signInThroughUi(page, owner);
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  });
+  const banner = await page.getByRole("banner").boundingBox();
+  const home = await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).boundingBox();
+  expect(home?.y ?? 0).toBeGreaterThanOrEqual((banner?.y ?? 0) + (banner?.height ?? 0) - 1);
+});
+
+
+test("the Notifications panel's View all link is a full-size tap target", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "iphone-webkit", "phone layout only");
+  await signInThroughUi(page, owner);
+  const box = await page.getByRole("link", { name: "View all" }).boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+});
+
+test("focus rings inside cut-corner panels sit inside the panel", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "keyboard focus on desktop");
+  await signInThroughUi(page, owner);
+  const link = page.getByRole("link", { name: "View all" });
+  await link.focus();
+  await expect(link).toBeFocused();
+  const offset = await link.evaluate((el) => getComputedStyle(el).outlineOffset);
+  expect(offset).toBe("-3px");
+});
+
+test("daylight text fields have 2px navy outlines", async ({ page }) => {
+  await signInThroughUi(page, crew);
+  await page.goto("/office/account");
+  const field = page.getByLabel("Your name");
+  const style = await field.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { width: s.borderTopWidth, color: s.borderTopColor };
+  });
+  expect(style).toEqual({ width: "2px", color: "rgb(15, 35, 64)" });
+});
+
+test("the page behind the dark shell is dark too (iOS overscroll)", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  const colors = await page.evaluate(() => ({
+    html: getComputedStyle(document.documentElement).backgroundColor,
+    body: getComputedStyle(document.body).backgroundColor,
+  }));
+  expect(colors).toEqual({ html: "rgb(8, 20, 38)", body: "rgb(8, 20, 38)" });
 });

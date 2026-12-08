@@ -6,19 +6,26 @@
 `docs/superpowers/plans/2026-12-07-phase-1-foundation.md` (13-task plan) → this file.
 The execution ledger with every ruling is `.superpowers/sdd/2026-12-07-phase-1-foundation/progress.md` (gitignored, on Chris's disk).
 
-## ⚠ Design is ON HOLD
-Chris rejected the current office shell (Task 9 screenshot): "the standard sidebar everyone has… boring, no appeal."
-He chose a React (Vite) stack specifically so the product can stand out, and he is researching a new design direction.
-**Do not build or restyle any UI until Chris brings that direction.** Logic, data, tests and server work may continue.
-Context for the redesign:
-- Direction B (approved 7 Dec) is the *palette and type* (navy #0F2340, tan #C8A878, light tan #EFE6D6, paper #F7F2EA,
-  Instrument Serif + Hanken Grotesk). The *layout* of the shell is what failed; expect a new layout/interaction idea.
-- The sidebar in the screenshot is dark gray, not navy, because brand colors are not wired yet: the root loader returns
-  `brand: null` until Task 10 reads `company_public` (Osborn Testing's settings row also holds neutral test colors
-  #222222/#DDDDDD written by the test helper).
-- Shell code to replace: `app/components/shell/AppShell.tsx`, `PageHeader.tsx`, `app/routes/office*.tsx` (markup only;
-  their loaders/actions and `app/lib/auth/nav.ts` are tested and can stay).
-- Mockup reference from the design phase: claude.ai artifact "Osborn Design Directions" (boards A/B/C).
+## Design: Command Center approved (update, 8 Dec 2026 afternoon)
+The rejected sidebar shell is replaced. Chris approved the "Command Center" direction (mockup: private Design artifact
+"Osborn Command Center — Mockup", https://claude.ai/artifact/8uoDcc6tXCwVNWaHGguv56); spec §5.3, blueprint Visual system row,
+decision history and `CLAUDE.md` are updated. It was built by `docs/superpowers/plans/2026-12-08-command-center-shell.md`
+(ledger `.superpowers/sdd/2026-12-08-command-center-shell/progress.md`):
+- Owner/office: dark navy HUD — title bar (wordmark, live clock in company time zone, user, sign-out), isometric icon rail,
+  MapLibre job map on OpenFreeMap tiles with a 3D company beacon (react-three-map + R3F + Drei), panels Today /
+  Notifications / Jobs / Team from real data. Crew lead, crew, sub, homeowner: daylight field shell (48 px targets).
+- Migrations 0007 (company map view) and 0008 (its column UPDATE grant) are applied to Osborn Testing.
+- The root loader now emits company brand colors (pulled forward from Task 10). `/` redirects to `/office` until Phase 2B.
+- Dev server gotchas: map/3D packages are in `vite.config.ts` `optimizeDeps.include`; MapLibre's worker URL is set
+  explicitly (`setWorkerUrl` + `?url` import) or tiles never load in dev or production. After adding packages: `npm ci`
+  and delete `node_modules\.vite`.
+- Build prints one chunk-size warning for the lazy map chunk (~565 kB gzip); Chris chose to keep it visible.
+- Osborn Testing for review: brand set to #0F2340/#C8A878 and a map location near Carlisle (Chris ran the SQL).
+
+Other decisions recorded in the blueprint today: in-app messaging for every role (Phase 6: office inbox, job/sub/homeowner/
+direct threads, owner private channels, 1-minute edit/unsend, email/SMS after 10 minutes unread); PITR dropped for cost in
+favour of Supabase daily backups plus an encrypted 6-hourly off-site `pg_dump` + private-storage copy (GitHub Actions cron to
+R2/S3), set up before production holds real data. Chris plans to make the repository private (GitHub Pro).
 
 ## Where Phase 1 stands
 | Task | Status | Commit |
@@ -31,9 +38,9 @@ Context for the redesign:
 | 6 Migrations 0004–0005, files/storage | done | 191cfd5, 838f2c1 |
 | 7 Migration 0006 audit/notifications/outbound + Resend | done | 61d738d |
 | 8 First-owner bootstrap | done | 5ea728a |
-| 9 Signed-in shell, nav, notifications, account | **logic done, e2e 10/10 passed (Chris); UI rejected — uncommitted at handoff** | — |
-| 10 Company settings screens (wires brand colors) | not started (UI on hold) | |
-| 11 People / invitations / jobs screens (+ live email check) | not started (UI on hold) | |
+| 9 Signed-in shell, nav, notifications, account | done; UI rebuilt as Command Center (see above) | d23dfe3, 7c20145 + later |
+| 10 Company settings screens (brand colors already wired; add map location field) | next | |
+| 11 People / invitations / jobs screens (+ live email check) | not started | |
 | 12 PWA manifest + icons | not started | |
 | 13 Permission proof + iPhone check + Phase 1 report | not started | |
 
@@ -80,13 +87,13 @@ All six migrations are applied to **Osborn Testing only**. Production has nothin
   Redirect URLs.
 
 ## Open items
-- Design direction (Chris researching) — blocks Tasks 9 UI, 10, 11.
+- Design direction — resolved 8 Dec 2026 (Command Center).
+- Off-site backup job (blueprint Deployment section) — build at production commissioning.
 - `EMAIL_FROM` value and Resend domain verification (Task 11 live check).
 - Sentry DSN; John's logo; blueprint client questions per phase.
 - Phase 2B launch gate: minimum number of real showcase projects.
 - LICENSE is proprietary (drafted) — Chris to have a lawyer review.
 
-## Next step when design arrives
-Brainstorm the new shell/layout direction with Chris (visual companion → published artifact, since localhost servers
-aren't reachable), amend the design doc's §5.3 and the blueprint's Visual system row + decision history, then redo
-Task 9's markup and continue Tasks 10–13.
+## Next step
+Phase 1 Task 10 (company settings screens in the Command Center design, including the map location field — the owner pans
+the map and saves its center and zoom), then Tasks 11–13. The plan's later migration numbers start at 0009.

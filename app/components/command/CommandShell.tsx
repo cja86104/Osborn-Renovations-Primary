@@ -15,7 +15,7 @@ export function CommandShell({ company, user, nav, children }: CommandShellProps
   return (
     <div
       data-theme="command"
-      className="min-h-dvh bg-[radial-gradient(ellipse_at_50%_20%,#13305a_0%,#0a1830_55%,#081426_100%)] bg-fixed"
+      className="min-h-dvh [--titlebar-h:4.5rem] bg-[radial-gradient(ellipse_at_50%_20%,#13305a_0%,#0a1830_55%,#081426_100%)] bg-fixed"
     >
       <TitleBar companyName={company?.name ?? null} timeZone={company?.timeZone} label="Command center" user={user} />
       <div className="lg:flex">

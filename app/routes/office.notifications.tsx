@@ -1,6 +1,6 @@
 import { data, Link } from "react-router";
 import { Panel } from "~/components/command/Panel";
-import { EmptyState, PageHeader } from "~/components/shell/PageHeader";
+import { EmptyState } from "~/components/shell/PageHeader";
 import { requireUser } from "~/lib/auth/session.server";
 import { getCompanyPublic } from "~/lib/company.server";
 import { listNotifications, markRead } from "~/lib/notifications.server";
@@ -37,8 +37,7 @@ export default function Notifications({ loaderData }: Route.ComponentProps) {
   });
   return (
     <>
-      <PageHeader title="Notifications" />
-      <Panel title="Notifications" bodyClassName="p-0">
+      <Panel title="Notifications" headingLevel={1} bodyClassName="p-0">
         {loaderData.items.length === 0 ? (
           <div className="p-4">
             <EmptyState title="Nothing yet">New activity on your jobs and account will show up here.</EmptyState>

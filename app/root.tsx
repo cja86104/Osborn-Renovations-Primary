@@ -1,19 +1,20 @@
 import {
-  data,
   isRouteErrorResponse,
   Links,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
+  type ShouldRevalidateFunctionArgs,
   useRouteLoaderData,
 } from "react-router";
 
 import type { Route } from "./+types/root";
 import { Toaster } from "./components/ui/toast";
 import { getCompanyPublic } from "./lib/company.server";
-import { createSupabaseServerClient } from "./lib/supabase/server.server";
+import { createSupabaseAnonClient } from "./lib/supabase/server.server";
 import { brandCssVariables } from "./lib/theme/brand";
+import { shouldRevalidateBrand } from "./lib/theme/brand-revalidate";
 import "./styles/app.css";
 
 export type RootBrand = { primary: string; secondary: string };
@@ -21,12 +22,13 @@ export type RootBrand = { primary: string; secondary: string };
 export type RootLoaderData = { brand: RootBrand | null };
 
 /** The installation's brand colors from the public company projection; null before the company is set up. */
-export async function loader({ request }: Route.LoaderArgs) {
-  const { supabase, headers } = createSupabaseServerClient(request);
-  const company = await getCompanyPublic(supabase);
-  const brand: RootBrand | null =
-    company === null ? null : { primary: company.brand_primary, secondary: company.brand_secondary };
-  return data<RootLoaderData>({ brand }, { headers });
+export async function loader(): Promise<RootLoaderData> {
+  const company = await getCompanyPublic(createSupabaseAnonClient());
+  return { brand: company === null ? null : { primary: company.brand_primary, secondary: company.brand_secondary } };
+}
+
+export function shouldRevalidate({ formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+  return shouldRevalidateBrand({ formMethod, defaultShouldRevalidate });
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {

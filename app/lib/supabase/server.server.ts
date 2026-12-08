@@ -32,6 +32,17 @@ export function createSupabaseServerClient(request: Request): { supabase: AppSup
 }
 
 /**
+ * A session-less client with the publishable key, for data anonymous visitors may read (such as the
+ * public company projection). It never touches the visitor's cookies, so it cannot race a session refresh.
+ */
+export function createSupabaseAnonClient(): AppSupabaseClient {
+  const env = getServerEnv();
+  return createClient<Database>(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
+/**
  * Secret-key client that bypasses row-level security. Only for: the outbound delivery worker,
  * the bootstrap script, and looking up an invitation by token hash.
  */

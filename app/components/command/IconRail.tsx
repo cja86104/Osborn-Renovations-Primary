@@ -11,7 +11,7 @@ export function IconRail({ nav }: { nav: NavItem[] }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line-strong bg-(--cc-deep)/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:sticky lg:top-0 lg:z-auto lg:h-dvh lg:w-28 lg:shrink-0 lg:flex-col lg:gap-2 lg:border-t-0 lg:border-r lg:border-line lg:bg-transparent lg:px-2 lg:pt-6 lg:pb-6 lg:backdrop-blur-none"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line-strong bg-(--cc-deep)/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:sticky lg:top-(--titlebar-h) lg:z-auto lg:h-[calc(100dvh-var(--titlebar-h))] lg:w-28 lg:shrink-0 lg:flex-col lg:gap-2 lg:border-t-0 lg:border-r lg:border-line lg:bg-transparent lg:px-2 lg:pt-6 lg:pb-6 lg:backdrop-blur-none"
     >
       {nav.map((item) => (
         <NavLink

@@ -12,8 +12,13 @@ type TitleBarProps = {
 /** Wordmark, view label and live clock across the top of the Command Center (spec §5.3). */
 export function TitleBar({ companyName, timeZone, label, user }: TitleBarProps) {
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-4 border-b border-line-strong bg-(--cc-deep)/92 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur lg:px-6">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+    <header className="sticky top-0 z-30 flex items-center gap-4 border-b border-line-strong bg-(--cc-deep)/92 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur lg:h-(--titlebar-h) lg:px-6 lg:py-0">
+      {/* On phones the name/role link is hidden, so the wordmark is the way to the account page. */}
+      <NavLink
+        to="/office/account"
+        aria-label={`${companyName ?? "Office"}, your account`}
+        className="flex min-w-0 flex-1 items-center gap-3 text-ink no-underline"
+      >
         <svg viewBox="0 0 40 40" className="size-9 shrink-0" aria-hidden="true" focusable="false">
           <path d="M4 18 20 5l16 13v17H4z" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" />
           <path d="M14 35V23h12v12" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -24,7 +29,7 @@ export function TitleBar({ companyName, timeZone, label, user }: TitleBarProps) 
           </p>
           <p className="hud m-0 mt-1 truncate text-[11px] text-accent">{label}</p>
         </div>
-      </div>
+      </NavLink>
       <div
         className="hidden h-0.5 max-w-md flex-1 bg-linear-to-r from-transparent via-accent to-transparent xl:block"
         aria-hidden="true"

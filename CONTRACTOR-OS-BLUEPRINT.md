@@ -63,7 +63,7 @@ These are settled and are not reopened during the build.
 | Platform | Phone-first PWA. Must work in Safari on iPhone. |
 | Framework | React Router v7 in framework mode on Vite, deployed to Vercel with the official React Router preset. Replaces Next.js (amended 7 Dec 2026). |
 | Public website | Built into the same app as Phase 2B: server-rendered public pages fed by company settings, the intake form and the portfolio (added 7 Dec 2026). |
-| Visual system | "Command Center" for the office app and field screens: dark navy HUD with tan glow accents, title bar with live clock, isometric icon rail, a central 3D job map framed by cut-corner data panels; field screens use a daylight high-contrast variant of the same family. Palette navy, tan, light tan, paper from company settings as CSS variables; Instrument Serif, Hanken Grotesk and Chakra Petch. Public website and homeowner portal stay on direction B (photo-led brochure) until Chris approves a mockup for them. No default component-library look (direction B added 7 Dec 2026; Command Center approved 8 Dec 2026). |
+| Visual system | "Command Center" for the office app and field screens: dark navy HUD with tan glow accents, title bar with live clock, isometric icon rail, a central 3D job map framed by cut-corner data panels; field screens use a daylight high-contrast variant of the same family. Palette navy, tan, light tan, paper from company settings as CSS variables; Instrument Serif, Hanken Grotesk and Chakra Petch. The public website stays on direction B (photo-led brochure); in Phase 1 subs and homeowners use the daylight field screens, and the homeowner portal's look is decided in Phase 6 from an approved mockup. No default component-library look (direction B added 7 Dec 2026; Command Center approved 8 Dec 2026). |
 | Email | Resend, used as Supabase Auth's custom SMTP and for app notifications (decided 7 Dec 2026). |
 | Reuse | Fresh repo, built from scratch. Renovation OS and Auntie's Tykes are reference only: no code is copied, and nothing in either repo is changed. Vision Home AI is not used. |
 | Budget and timeline | Owned by Chris, not part of this spec. |
@@ -708,7 +708,12 @@ Acceptance evidence must support a buyer’s code review, independent security r
 - Vercel production on the client's domain, using www. as the canonical host. Preview deployments use a separate Supabase project.
 - A new, dedicated Supabase project for this client, never shared with another product.
 - Database migrations are numbered SQL files in the repo, applied in order.
-- Configure database backups and point-in-time recovery for the installation. Back up private storage objects separately. Restore database, signed PDFs and attachments into an isolated recovery environment, verify hashes and record recovery time and data cutoff.
+- Backups (no point-in-time recovery; its monthly cost is out of budget, Chris 8 Dec 2026). Keep Supabase's daily backups, and add a scheduled off-site backup every 6 hours, so at most about 6 hours of data can be lost:
+  - A GitHub Actions cron job runs `pg_dump` (client major version matching the database) through the Supabase session pooler, and copies the private storage bucket objects through Supabase Storage's S3-compatible API. Both go to storage outside Supabase (Cloudflare R2 or S3) under a retention rule.
+  - Dumps and copied files are encrypted before upload; the decryption key is kept outside GitHub and outside the backup bucket.
+  - The job prints no data, row counts or object names, uploads no GitHub artifacts, and reads every credential from repository secrets (job logs are public while the repository is public; Chris plans to make it private).
+  - A failed run alerts Chris. Cron start times can be delayed and GitHub can pause scheduled workflows (public repositories after 60 days without activity), so the job records each successful run (time, file sizes, hashes) and a missing run is treated as a failure. In a private repository the job's run time counts against the account's monthly GitHub Actions minutes; check the measured run time against that allowance at setup.
+  - Set up before production holds real data. Prove it: restore the latest dump and storage copy into an isolated recovery environment, verify hashes, and record recovery time and data cutoff. Repeat the restore drill at each release.
 
 ## Repository map and commissioning
 
@@ -783,6 +788,8 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 7 Dec 2026 | Phase 1 design approved: `docs/superpowers/specs/2026-12-07-osborn-platform-and-foundation-design.md` | Chris | Read with Phase 1 |
 | 8 Dec 2026 | Office and field visual system changed from direction B's sidebar layout to "Command Center" (dark navy HUD, 3D job map, icon rail, daylight field variant); dark theme allowed; glow allowed as tan accent | Chris | Locked decisions; design spec §4.3, §5.3, §6.5 |
 | 8 Dec 2026 | In-app messaging extended from homeowner-only to every role: shared office inbox, job team, sub, homeowner, direct threads and owner-created private channels; 1-minute edit/unsend; email/SMS alert after 10 minutes unread | Chris | Build order, Users and roles, Phase 6, Data model |
+| 8 Dec 2026 | Phase 1 role looks: owner and office get the Command Center; crew lead, crew, subs and homeowners get the daylight field screens; the homeowner portal's look is revisited in Phase 6 | Chris | Locked decisions (Visual system); design spec §5.3 |
+| 8 Dec 2026 | Point-in-time recovery dropped for cost; Supabase daily backups plus an encrypted off-site `pg_dump` and private-storage copy every 6 hours (GitHub Actions cron to R2 or S3) | Chris | Security, testing, observability and deployment |
 
 ## Optional client work after the core
 

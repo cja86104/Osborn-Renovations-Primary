@@ -7,12 +7,33 @@ import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
  */
 const OPENFREEMAP_TILES = "https://tiles.openfreemap.org/planet";
 const OPENFREEMAP_GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
-const ATTRIBUTION =
+export const ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> ' +
   '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> ' +
   'Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 
-const classIn = (...classes: string[]): ExpressionSpecification => ["in", ["get", "class"], ["literal", classes]];
+/** The map's colors, shared by the 3D style and the flat (no-WebGL) map. */
+export const MAP_COLORS = {
+  background: "#081426",
+  land: "#0A1830",
+  residential: "#13305A",
+  water: "#13305A",
+  boundary: "rgba(200, 168, 120, 0.28)",
+  roadMinor: "rgba(239, 230, 214, 0.18)",
+  roadMajor: "rgba(239, 230, 214, 0.32)",
+  highway: "rgba(200, 168, 120, 0.6)",
+  label: "#A9B6C8",
+} as const;
+
+/** OpenFreeMap / OpenMapTiles road and place classes drawn on the map. */
+export const ROAD_CLASSES = {
+  minor: ["minor", "service", "tertiary"],
+  major: ["secondary", "primary", "trunk"],
+  highway: ["motorway"],
+} as const;
+export const PLACE_CLASSES = ["city", "town", "village"] as const;
+
+const classIn = (...classes: readonly string[]): ExpressionSpecification => ["in", ["get", "class"], ["literal", classes]];
 
 /** The Command Center map: deep navy land, raised-navy water, faint roads, tan highways, muted place names. */
 export function commandMapStyle(): StyleSpecification {
@@ -23,13 +44,13 @@ export function commandMapStyle(): StyleSpecification {
       openmaptiles: { type: "vector", url: OPENFREEMAP_TILES, attribution: ATTRIBUTION },
     },
     layers: [
-      { id: "background", type: "background", paint: { "background-color": "#081426" } },
+      { id: "background", type: "background", paint: { "background-color": MAP_COLORS.background } },
       {
         id: "landcover",
         type: "fill",
         source: "openmaptiles",
         "source-layer": "landcover",
-        paint: { "fill-color": "#0A1830", "fill-opacity": 0.8 },
+        paint: { "fill-color": MAP_COLORS.land, "fill-opacity": 0.8 },
       },
       {
         id: "residential",
@@ -37,21 +58,21 @@ export function commandMapStyle(): StyleSpecification {
         source: "openmaptiles",
         "source-layer": "landuse",
         filter: classIn("residential", "suburb", "neighbourhood"),
-        paint: { "fill-color": "#13305A", "fill-opacity": 0.35 },
+        paint: { "fill-color": MAP_COLORS.residential, "fill-opacity": 0.35 },
       },
       {
         id: "water",
         type: "fill",
         source: "openmaptiles",
         "source-layer": "water",
-        paint: { "fill-color": "#13305A" },
+        paint: { "fill-color": MAP_COLORS.water },
       },
       {
         id: "waterway",
         type: "line",
         source: "openmaptiles",
         "source-layer": "waterway",
-        paint: { "line-color": "#13305A", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 14, 3] },
+        paint: { "line-color": MAP_COLORS.water, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 14, 3] },
       },
       {
         id: "boundary",
@@ -59,16 +80,16 @@ export function commandMapStyle(): StyleSpecification {
         source: "openmaptiles",
         "source-layer": "boundary",
         filter: ["<=", ["get", "admin_level"], 6],
-        paint: { "line-color": "rgba(200, 168, 120, 0.28)", "line-width": 1, "line-dasharray": [3, 2] },
+        paint: { "line-color": MAP_COLORS.boundary, "line-width": 1, "line-dasharray": [3, 2] },
       },
       {
         id: "roads-minor",
         type: "line",
         source: "openmaptiles",
         "source-layer": "transportation",
-        filter: classIn("minor", "service", "tertiary"),
+        filter: classIn(...ROAD_CLASSES.minor),
         paint: {
-          "line-color": "rgba(239, 230, 214, 0.18)",
+          "line-color": MAP_COLORS.roadMinor,
           "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.4, 16, 3],
         },
       },
@@ -77,9 +98,9 @@ export function commandMapStyle(): StyleSpecification {
         type: "line",
         source: "openmaptiles",
         "source-layer": "transportation",
-        filter: classIn("secondary", "primary", "trunk"),
+        filter: classIn(...ROAD_CLASSES.major),
         paint: {
-          "line-color": "rgba(239, 230, 214, 0.32)",
+          "line-color": MAP_COLORS.roadMajor,
           "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 16, 5],
         },
       },
@@ -88,9 +109,9 @@ export function commandMapStyle(): StyleSpecification {
         type: "line",
         source: "openmaptiles",
         "source-layer": "transportation",
-        filter: classIn("motorway"),
+        filter: classIn(...ROAD_CLASSES.highway),
         paint: {
-          "line-color": "rgba(200, 168, 120, 0.6)",
+          "line-color": MAP_COLORS.highway,
           "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 16, 7],
         },
       },
@@ -99,7 +120,7 @@ export function commandMapStyle(): StyleSpecification {
         type: "symbol",
         source: "openmaptiles",
         "source-layer": "place",
-        filter: classIn("city", "town", "village"),
+        filter: classIn(...PLACE_CLASSES),
         layout: {
           "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]],
           "text-font": ["Noto Sans Regular"],
@@ -107,7 +128,7 @@ export function commandMapStyle(): StyleSpecification {
           "text-transform": "uppercase",
           "text-letter-spacing": 0.12,
         },
-        paint: { "text-color": "#A9B6C8", "text-halo-color": "#081426", "text-halo-width": 1.4 },
+        paint: { "text-color": MAP_COLORS.label, "text-halo-color": MAP_COLORS.background, "text-halo-width": 1.4 },
       },
     ],
   };

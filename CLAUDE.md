@@ -9,7 +9,7 @@ Contractor OS is Allen Code Co's all-in-one app for a residential general contra
 
 ## Stack
 
-React Router v7 (framework mode) on Vite, deployed to Vercel with `@vercel/react-router`. TypeScript strict, Tailwind CSS, shadcn/ui (restyled), Supabase (Postgres with RLS, Auth, Storage), Zod, Resend, Stripe and QuickBooks Online (later phases), OpenRouter for AI (Phase 13). Office job map: MapLibre GL (react-map-gl) on OpenFreeMap tiles, loaded only in a lazy client chunk; 3D with React Three Fiber + Drei through react-three-map.
+React Router v7 (framework mode) on Vite, deployed to Vercel with `@vercel/react-router`. TypeScript strict, Tailwind CSS, shadcn/ui (restyled), Supabase (Postgres with RLS, Auth, Storage), Zod, Resend, Stripe and QuickBooks Online (later phases), OpenRouter for AI (Phase 13). Office job map: MapLibre GL (react-map-gl) on OpenFreeMap tiles, loaded only in a lazy client chunk; 3D with React Three Fiber + Drei through react-three-map. Devices without WebGL2 get a flat map of the same data (Leaflet + protomaps-leaflet).
 
 ## Commands (npm)
 
@@ -71,3 +71,5 @@ signs in with an email link and sets a password in their account.
 `npm run dev` always runs against Osborn Testing (it maps the `TEST_` values and refuses production).
 `npm run review:accounts` creates throwaway sign-ins for every role plus a sample job and prints their passwords;
 `npm run review:clean` removes them. Browser tests need `npx playwright install webkit chromium` once.
+
+Dev server notes (Command Center map, 8 Dec 2026): packages that are only imported lazily (the map, 3D and flat-map libraries) must be listed in `optimizeDeps.include` in `vite.config.ts`, or the dev server re-bundles them under a loaded page and React breaks ("Invalid hook call"). MapLibre's worker address is set explicitly in `JobMap.client.tsx` (`setWorkerUrl` with a `?url` import); without it map tiles never load, in dev or in production. After adding packages run `npm ci`, stop the dev server and delete `node_modules\.vite`. Zod stays server-side: importing it into a client-only module pulls it into the browser bundle and the build prints two Rollup "annotation" warnings from zod's own files; validate external data in browser code by hand.

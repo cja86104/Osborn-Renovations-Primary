@@ -110,6 +110,7 @@
     --color-ink: #0f2340;
     --color-ink-muted: #3b4a60;
     --color-line: #0f2340;
+    --color-line-strong: #0f2340;
     background: var(--color-paper);
     color: var(--color-ink);
   }
@@ -140,5 +141,32 @@
   font-size: 11px;
 }
 [data-theme="command"] .maplibregl-ctrl-attrib a {
+  color: var(--color-ink);
+}
+
+/* Cut-corner panels clip anything drawn outside their outline, so focus rings inside them sit inset. */
+.panel-cut :focus-visible {
+  outline-offset: -3px;
+}
+
+/* The page behind a shell (seen on iOS overscroll) takes that shell's surface and color scheme. */
+html:has([data-theme="command"]),
+html:has([data-theme="command"]) body {
+  background: #081426;
+  color-scheme: dark;
+}
+html:has([data-theme="daylight"]),
+html:has([data-theme="daylight"]) body {
+  background: #f7f2ea;
+  color-scheme: light;
+}
+
+/* Leaflet's controls on the Command Center stage (flat map): same treatment as MapLibre's. */
+[data-theme="command"] .leaflet-control-attribution {
+  background: rgb(10 24 48 / 0.85);
+  color: var(--color-ink-muted);
+  font-size: 11px;
+}
+[data-theme="command"] .leaflet-control-attribution a {
   color: var(--color-ink);
 }

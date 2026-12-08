@@ -32,12 +32,18 @@ test("without a map location the stage says so", async ({ page }) => {
 
 test("with a map location the map draws and credits OpenStreetMap", async ({ page }) => {
   await setTestMapView(CARLISLE);
+  const consoleErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+  });
   await signInThroughUi(page, owner);
   await expect(jobMap(page).locator("canvas").first()).toBeVisible({ timeout: 15_000 });
   await expect(jobMap(page)).toContainText(/OpenStreetMap/);
+  await page.waitForTimeout(2_000);
+  expect(consoleErrors.filter((t) => /worker/i.test(t))).toEqual([]);
 });
 
-test("a device without WebGL gets the fallback", async ({ page }) => {
+test("a device without WebGL gets a flat map instead", async ({ page }) => {
   await setTestMapView(CARLISLE);
   await page.addInitScript(() => {
     // Make WebGL unavailable, as on a device without it; other canvas contexts keep working.
@@ -53,7 +59,9 @@ test("a device without WebGL gets the fallback", async ({ page }) => {
     });
   });
   await signInThroughUi(page, owner);
-  await expect(jobMap(page)).toContainText("This device can't show the 3D map.");
+  await expect(jobMap(page)).toContainText("Flat map: this device can't show 3D.");
+  await expect(jobMap(page).locator(".leaflet-container canvas").first()).toBeVisible({ timeout: 15_000 });
+  await expect(jobMap(page)).toContainText(/OpenStreetMap/);
 });
 
 test("the stage survives the map tiles being unreachable", async ({ page }) => {
@@ -71,4 +79,30 @@ test("crew never see the job map", async ({ page }) => {
   await signInThroughUi(page, crew);
   await expect(page.getByText("Map Test Job")).toBeVisible();
   await expect(jobMap(page)).toHaveCount(0);
+});
+
+test("the 3D company beacon comes up on the map", async ({ page }) => {
+  await setTestMapView(CARLISLE);
+  const pageErrors: string[] = [];
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+  await signInThroughUi(page, owner);
+  await expect(jobMap(page)).toHaveAttribute("data-beacon", "ready", { timeout: 10_000 });
+  expect(pageErrors).toEqual([]);
+});
+
+test("a map that fails to load leaves the rest of the home page working", async ({ page }) => {
+  await setTestMapView(CARLISLE);
+  await page.route("**/JobMap.client*", (route) => route.abort());
+  await signInThroughUi(page, owner);
+  await expect(jobMap(page)).toContainText("The map couldn't load.");
+  await expect(jobMap(page)).toContainText(OVERLAY);
+  await expect(page.locator("section.panel-cut h2", { hasText: /^team$/i })).toBeVisible();
+});
+
+
+test("on a touch screen the map lets one finger scroll the page", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "iphone-webkit", "touch device only");
+  await setTestMapView(CARLISLE);
+  await signInThroughUi(page, owner);
+  await expect(jobMap(page).locator(".maplibregl-cooperative-gesture-screen")).toHaveCount(1, { timeout: 15_000 });
 });
