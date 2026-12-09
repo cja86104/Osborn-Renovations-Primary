@@ -46,7 +46,7 @@ const notificationPayload = z.object({
   recipientName: z.string().min(1),
 });
 
-const NOTIFICATION_HOME = "/office";
+const NOTIFICATION_HOME = "/";
 
 /** The full link for a notification path on this installation (unsafe or missing paths go home). */
 export function notificationLink(publicOrigin: string, linkPath: string | null): string {

@@ -13,7 +13,7 @@ const otpType = z.enum(["email", "magiclink", "signup", "invite", "recovery", "e
  */
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
-  const next = safeRedirectPath(url.searchParams.get("next"), "/office");
+  const next = safeRedirectPath(url.searchParams.get("next"), "/");
   const { supabase, headers } = createSupabaseServerClient(request);
 
   const tokenHash = url.searchParams.get("token_hash");

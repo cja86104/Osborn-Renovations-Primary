@@ -14,7 +14,8 @@ import { signInMethodParam } from "~/lib/search-params";
 import { createSupabaseServerClient } from "~/lib/supabase/server.server";
 import type { Route } from "./+types/auth.sign-in";
 
-const HOME = "/office";
+/** After sign-in with no page to return to: "/" sends each person to their own area. */
+const HOME = "/";
 
 const REASONS = {
   inactive: "This account isn't active. Contact the office if you think that's a mistake.",
@@ -130,7 +131,7 @@ export default function SignIn({ loaderData }: Route.ComponentProps) {
   const showPassword = method === "password" || result?.form === "password";
   const keep = (extra: Record<string, string>) => {
     const params = new URLSearchParams(extra);
-    if (next !== "/office") params.set("next", next);
+    if (next !== HOME) params.set("next", next);
     const query = params.toString();
     return query === "" ? "/auth/sign-in" : `/auth/sign-in?${query}`;
   };

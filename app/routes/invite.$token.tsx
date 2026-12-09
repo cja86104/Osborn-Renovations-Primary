@@ -99,7 +99,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         const message = REDEEM_ERRORS[error.code] ?? "We couldn't accept the invitation. Please try again.";
         return data<ActionResult>({ error: message }, { status: 400, headers });
       }
-      throw redirect("/office", { headers });
+      throw redirect("/", { headers });
     }
   }
 }

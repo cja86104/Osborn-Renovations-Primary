@@ -59,3 +59,19 @@ test("crew opening company settings go to their Today page", async ({ page }) =>
   await page.goto("/office/settings");
   await expect(page).toHaveURL(/\/field$/);
 });
+
+test("the bare address sends a signed-out visitor to sign-in without any /office in it", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/auth\/sign-in$/);
+});
+
+test("the bare address sends a signed-in homeowner to the portal, never through /office", async ({ page }) => {
+  const visited: string[] = [];
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) visited.push(new URL(frame.url()).pathname);
+  });
+  await signIn(page, person("homeowner"));
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/portal$/);
+  expect(visited.filter((p) => p.startsWith("/office"))).toEqual([]);
+});

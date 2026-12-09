@@ -1,5 +1,6 @@
 import { data, redirect } from "react-router";
 import { areaRedirect } from "~/lib/auth/areas";
+import { signInPathFor } from "~/lib/auth/landing";
 import type { AppRole } from "~/lib/auth/roles";
 import { amrMethods, signInMethodAllowed } from "~/lib/auth/sign-in-method";
 import { createSupabaseServerClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
@@ -19,9 +20,7 @@ export type RequiredSession = ServerCtx & { headers: Headers };
 
 function signInPath(request: Request, reason?: "inactive" | "email-link"): string {
   const url = new URL(request.url);
-  const params = new URLSearchParams({ next: `${url.pathname}${url.search}` });
-  if (reason !== undefined) params.set("reason", reason);
-  return `/auth/sign-in?${params.toString()}`;
+  return signInPathFor(url.pathname.replace(/\.data$/, ""), url.search, reason);
 }
 
 /** The verified session's sign-in methods (the JWT `amr` claim). */

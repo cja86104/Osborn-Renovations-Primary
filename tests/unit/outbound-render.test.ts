@@ -59,7 +59,9 @@ describe("queued notification emails", () => {
   it("send an unsafe or missing path home instead of off the site", () => {
     for (const linkPath of ["//evil.example", "/\\evil.example", "https://evil.example", null]) {
       const email = renderQueuedEmail("notification", { ...notification, linkPath }, "https://www.example.com");
-      expect(email.text).toContain("https://www.example.com/office");
+      // Home is the bare address, which sends each person to their own area once signed in.
+      expect(email.text).toContain("https://www.example.com/\n");
+      expect(email.text).not.toContain("/office");
       expect(email.html).not.toContain("evil.example");
     }
   });
