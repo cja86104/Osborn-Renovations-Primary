@@ -1,10 +1,10 @@
 import "leaflet/dist/leaflet.css";
 import * as Leaflet from "leaflet";
 import { leafletLayer } from "protomaps-leaflet";
-import { accentColor } from "~/lib/map/accent-color";
+import { accentColor, pageBrand } from "~/lib/map/accent-color";
 import { flatMapLabelRules, flatMapPaintRules, OPENFREEMAP_TILEJSON, tileTemplateFrom } from "~/lib/map/flat-map";
 import type { MapView } from "~/lib/map/map-view";
-import { ATTRIBUTION, MAP_COLORS } from "~/lib/map/style";
+import { ATTRIBUTION, mapColors } from "~/lib/map/style";
 
 /**
  * Mounts a flat (2D canvas) map of OpenFreeMap data in our colors: Leaflet + protomaps-leaflet. Used by the
@@ -40,6 +40,7 @@ export function mountFlatMap(
     }).addTo(map);
   }
 
+  const colors = mapColors(pageBrand());
   let disposed = false;
   fetch(OPENFREEMAP_TILEJSON)
     .then((response) => response.json())
@@ -47,9 +48,9 @@ export function mountFlatMap(
       if (disposed) return;
       const layer = leafletLayer({
         url: tileTemplateFrom(json),
-        paintRules: flatMapPaintRules(),
-        labelRules: flatMapLabelRules(),
-        backgroundColor: MAP_COLORS.background,
+        paintRules: flatMapPaintRules(colors),
+        labelRules: flatMapLabelRules(colors),
+        backgroundColor: colors.background,
         maxDataZoom: 14,
         attribution: ATTRIBUTION,
       });

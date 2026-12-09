@@ -415,3 +415,20 @@ test("the owner sets the map location from the picker and the home map opens the
   await page.goto("/office");
   await expect(page.getByRole("region", { name: "Job map" })).not.toContainText("Map location not set yet");
 });
+
+// 9 Dec 2026: the map picker is browser-only; the server must not try to render it. React Router waits for the
+// whole page for crawlers (a render error there becomes a 500) and streams it for browsers (React then patches the
+// failed part with an $RX(...) client-render script, or marks it <!--$!-->).
+test("the settings page renders on the server without falling back to the browser", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  const whole = await page.request.get("/office/settings", { headers: { "User-Agent": "Googlebot/2.1 (+http://www.google.com/bot.html)" } });
+  expect(whole.status()).toBe(200);
+  const streamed = await page.request.get("/office/settings", {
+    headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1" },
+  });
+  expect(streamed.status()).toBe(200);
+  const html = await streamed.text();
+  expect(html).toContain("Map location");
+  expect(html).not.toContain("<!--$!-->");
+  expect(html).not.toContain("$RX(");
+});

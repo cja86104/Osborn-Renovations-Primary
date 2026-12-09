@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { MapView } from "~/lib/map/map-view";
-import { MAP_COLORS } from "~/lib/map/style";
+import { pageBrand } from "~/lib/map/accent-color";
+import { mapColors } from "~/lib/map/style";
 import { mountFlatMap } from "./flat-leaflet";
 
 type FlatJobMapProps = { mapView: MapView };
@@ -15,5 +16,5 @@ export default function FlatJobMap({ mapView }: FlatJobMapProps) {
     return dispose;
   }, [mapView]);
 
-  return <div ref={box} className="h-full w-full" style={{ background: MAP_COLORS.background }} />;
+  return <div ref={box} className="h-full w-full" style={{ background: mapColors(pageBrand()).background }} />;
 }

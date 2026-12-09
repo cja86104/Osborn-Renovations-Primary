@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classIs, flatMapLabelRules, flatMapPaintRules, tileTemplateFrom } from "~/lib/map/flat-map";
+import { mapColors } from "~/lib/map/style";
 
 describe("tileTemplateFrom", () => {
   it("reads the tile address from OpenFreeMap's TileJSON", () => {
@@ -27,7 +28,7 @@ describe("classIs", () => {
 
 describe("flat map rules", () => {
   it("draws land, water, boundaries and three road classes, like the 3D style", () => {
-    expect(flatMapPaintRules().map((r) => r.id)).toEqual([
+    expect(flatMapPaintRules(mapColors({ primary: "#0F2340", secondary: "#C8A878" })).map((r) => r.id)).toEqual([
       "landcover",
       "water",
       "waterway",
@@ -39,6 +40,6 @@ describe("flat map rules", () => {
   });
 
   it("labels places", () => {
-    expect(flatMapLabelRules().map((r) => r.dataLayer)).toEqual(["place"]);
+    expect(flatMapLabelRules(mapColors({ primary: "#0F2340", secondary: "#C8A878" })).map((r) => r.dataLayer)).toEqual(["place"]);
   });
 });

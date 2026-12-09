@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { brandShades } from "~/lib/theme/brand";
 import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings } from "../integration/support/company";
 import { createIdentity, createJob, disposeIdentities, type TestIdentity } from "../integration/support/identities";
@@ -40,10 +41,26 @@ test("the title bar clock shows the time without a hydration error", async ({ pa
 
 test("a long company name never makes the phone title bar scroll sideways", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "iphone-webkit", "phone layout only");
-  await adminClient()
+  const set = await adminClient()
     .from("company_settings")
     .update({ dba: "Osborn Renovations and Restoration Contractors of Cumberland County Pennsylvania" })
     .eq("id", true);
+  if (set.error !== null) throw new Error(`set dba: ${set.error.message}`);
+  let failure: Error | null = null;
+  try {
+    await checkLongNameTitleBar(page);
+  } catch (error) {
+    failure = error instanceof Error ? error : new Error(String(error));
+  }
+  // Put the name back even when a check above failed (tests share Osborn Testing), then report everything.
+  const restore = await adminClient().from("company_settings").update({ dba: originalDba }).eq("id", true).select("id");
+  if (restore.error !== null || restore.data.length !== 1) {
+    throw new Error(`restore dba: ${restore.error?.message ?? "no row"}`, { cause: failure ?? undefined });
+  }
+  if (failure !== null) throw failure;
+});
+
+async function checkLongNameTitleBar(page: Page): Promise<void> {
   await signInThroughUi(page, owner);
   const banner = page.getByRole("banner");
   await expect(banner).toBeVisible();
@@ -57,8 +74,7 @@ test("a long company name never makes the phone title bar scroll sideways", asyn
     const cut = await wordmark.evaluate((el) => el.scrollWidth > el.clientWidth);
     expect(cut).toBe(true);
   }
-  await adminClient().from("company_settings").update({ dba: originalDba }).eq("id", true);
-});
+}
 
 test("crew get the daylight look", async ({ page }) => {
   await signInThroughUi(page, crew);
@@ -218,7 +234,9 @@ test("focus rings inside cut-corner panels sit inside the panel", async ({ page 
   expect(offset).toBe("-3px");
 });
 
-test("daylight text fields have 2px navy outlines", async ({ page }) => {
+test("daylight text fields have 2px outlines in the brand's dark ink", async ({ page }) => {
+  const { data } = await adminClient().from("company_settings").select("brand_primary").single();
+  const ink = brandShades(data?.brand_primary ?? "#16191D").ink;
   await signInThroughUi(page, crew);
   await page.goto("/office/account");
   const field = page.getByLabel("Your name");
@@ -226,7 +244,7 @@ test("daylight text fields have 2px navy outlines", async ({ page }) => {
     const s = getComputedStyle(el);
     return { width: s.borderTopWidth, color: s.borderTopColor };
   });
-  expect(style).toEqual({ width: "2px", color: "rgb(15, 35, 64)" });
+  expect(style).toEqual({ width: "2px", color: `rgb(${[1, 3, 5].map((i) => Number.parseInt(ink.slice(i, i + 2), 16)).join(", ")})` });
 });
 
 test("the page behind the dark shell is dark too (iOS overscroll)", async ({ page }) => {
@@ -238,7 +256,11 @@ test("the page behind the dark shell is dark too (iOS overscroll)", async ({ pag
     html: getComputedStyle(document.documentElement).backgroundColor,
     body: getComputedStyle(document.body).backgroundColor,
   }));
-  expect(colors).toEqual({ html: "rgb(7, 15, 28)", body: "rgb(7, 15, 28)" });
+  // The page takes the darkest shade of the installation's primary brand color (brandShades).
+  const { data } = await adminClient().from("company_settings").select("brand_primary").single();
+  const midnight = brandShades(data?.brand_primary ?? "#16191D").midnight;
+  const rgb = `rgb(${[1, 3, 5].map((i) => Number.parseInt(midnight.slice(i, i + 2), 16)).join(", ")})`;
+  expect(colors).toEqual({ html: rgb, body: rgb });
 });
 
 // Mockup fidelity pass (9 Dec 2026): the gold frame, the rail's active tile and the phone bar's labels.
@@ -288,4 +310,42 @@ test("the phone bar labels are in the interface font, not HUD capitals", async (
   const style = await label.evaluate((el) => ({ transform: getComputedStyle(el).textTransform, font: getComputedStyle(el).fontFamily }));
   expect(style.transform).toBe("none");
   expect(style.font).toMatch(/^"?Hanken Grotesk/);
+});
+
+// Final review (9 Dec 2026): the framed desktop shell keeps the browser's own scrolling.
+test("on desktop a new page opens at the top and Back returns to where you were", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "desktop layout only");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await signInThroughUi(page, owner);
+  await page.goto("/office/settings");
+  await expect(page.getByRole("heading", { name: "Brand art" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
+  await page.mouse.move(640, 500);
+  await page.mouse.wheel(0, 1500);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const scrolled = await page.evaluate(() => window.scrollY);
+  await page.getByRole("banner").getByRole("button", { name: /account menu/i }).click();
+  await page.getByRole("menuitem", { name: /Notifications/ }).click();
+  await expect(page).toHaveURL(/\/office\/notifications$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/office\/settings$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
+});
+
+test("a missing page under the Command Center is readable", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto("/office/no-such-page");
+  const heading = page.getByRole("heading", { level: 1, name: "Page not found" });
+  await expect(heading).toBeVisible();
+  const colors = await heading.evaluate((el) => ({ text: getComputedStyle(el).color, page: getComputedStyle(document.body).backgroundColor }));
+  const lum = (rgb: string) => {
+    const [r = 0, g = 0, b = 0] = (rgb.match(/\d+(\.\d+)?/g) ?? []).map(Number).map((v) => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [lum(colors.text), lum(colors.page)].sort((a, b) => b - a);
+  expect(((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05)).toBeGreaterThanOrEqual(7);
 });

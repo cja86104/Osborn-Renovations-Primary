@@ -25,8 +25,19 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await setTestMapView(savedView);
-  await disposeIdentities();
+  // Every step runs even if one fails, and all failures are reported (tests share Osborn Testing).
+  const failures: string[] = [];
+  for (const [name, run] of [
+    ["restore map view", () => setTestMapView(savedView)],
+    ["dispose identities", () => disposeIdentities()],
+  ] as const) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (failures.length > 0) throw new Error(failures.join("; "));
 });
 
 const jobMap = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "Job map" });
@@ -102,7 +113,7 @@ test("the map credits the terrain data and shows a mile scale", async ({ page })
   await expect(jobMap(page).locator("canvas").first()).toBeVisible({ timeout: 15_000 });
   await expect(jobMap(page)).toContainText(/Mapzen Terrain Tiles/);
   // The tan mile ruler from the mockup (0 · t/6 · t/3 · 2t/3 · t Miles), not MapLibre's white scale box.
-  await expect(jobMap(page).getByRole("img", { name: /^Map scale: [\d.]+ miles$/ })).toBeVisible();
+  await expect(jobMap(page).getByRole("img", { name: /^Map scale: [\d.]+ (miles|feet)$/ })).toBeVisible();
   await expect(jobMap(page).locator(".maplibregl-ctrl-scale")).toHaveCount(0);
   // The credits stay visible on a dark strip, not MapLibre's light-grey box.
   const attribution = jobMap(page).locator(".maplibregl-ctrl-attrib");

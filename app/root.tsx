@@ -75,16 +75,20 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   const stack = import.meta.env.DEV && error instanceof Error ? error.stack : undefined;
+  // On a dark area's address the page behind is dark (pageSurfaceFor), so the message takes the dark theme's text.
+  const dark = pageSurfaceFor(useLocation().pathname) === "dark";
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-16">
-      <h1>{title}</h1>
-      <p>{details}</p>
-      {stack !== undefined && (
-        <pre className="mt-6 overflow-x-auto text-sm">
-          <code>{stack}</code>
-        </pre>
-      )}
+    <main data-theme={dark ? "command" : undefined} className="min-h-dvh px-4 py-16">
+      <div className="mx-auto max-w-2xl">
+        <h1>{title}</h1>
+        <p>{details}</p>
+        {stack !== undefined && (
+          <pre className="mt-6 overflow-x-auto text-sm">
+            <code>{stack}</code>
+          </pre>
+        )}
+      </div>
     </main>
   );
 }

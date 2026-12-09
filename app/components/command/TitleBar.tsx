@@ -17,7 +17,7 @@ type TitleBarProps = {
  */
 export function TitleBar({ brand, user, menu }: TitleBarProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-line-strong bg-(--cc-deep)/92 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur lg:static lg:flex lg:h-(--titlebar-h) lg:shrink-0 lg:items-center lg:border-b-0 lg:bg-transparent lg:px-8 lg:py-0 lg:backdrop-blur-none">
+    <header className="sticky top-0 z-30 border-b border-line-strong bg-(--cc-deep)/92 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur lg:top-3 lg:flex lg:h-(--titlebar-h) lg:items-center lg:border-b-0 lg:px-8 lg:py-0 lg:backdrop-blur-none lg:bg-[radial-gradient(ellipse_at_50%_0%,var(--cc-glow)_0%,var(--cc-deep)_55%,var(--color-paper)_100%)] lg:bg-fixed">
       <div className="flex w-full flex-wrap items-center justify-center gap-x-6 gap-y-1 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <p className="order-2 m-0 basis-full truncate text-center font-heading text-2xl leading-none text-ink italic lg:order-1 lg:basis-auto lg:text-left lg:text-[40px]">
           Command Center

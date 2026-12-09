@@ -8,7 +8,7 @@ const MAX_PX = 280;
 const ROW_FROM_BOTTOM = 48;
 
 /**
- * The tan mile ruler from the locked Command Center mockup (0 · 5 · 10 · 20 · 30 Miles), bottom centre. It measures
+ * The tan distance ruler from the locked Command Center mockup (0 · 5 · 10 · 20 · 30 Miles), bottom centre. It measures
  * the ground distance along its own row on every move, so it stays true on the tilted map.
  */
 export function MileRuler() {
@@ -29,7 +29,11 @@ export function MileRuler() {
       const left = (width - maxPx) / 2;
       const a = map.unproject([left, y]);
       const b = map.unproject([left + maxPx, y]);
-      setRuler(rulerTicks(milesBetween(a, b), maxPx));
+      const next = rulerTicks(milesBetween(a, b), maxPx);
+      // Panning fires many moves; re-render only when the ruler itself changes.
+      setRuler((current) =>
+        current !== null && current.totalMiles === next.totalMiles && current.widthPx === next.widthPx ? current : next,
+      );
     };
     measure();
     map.on("move", measure);
@@ -46,7 +50,7 @@ export function MileRuler() {
   return (
     <div
       role="img"
-      aria-label={`Map scale: ${String(ruler.totalMiles)} miles`}
+      aria-label={`Map scale: ${ruler.unit === "ft" ? `${String(Math.round(ruler.totalMiles * 5280))} feet` : `${String(ruler.totalMiles)} miles`}`}
       className="pointer-events-none absolute left-1/2 z-[2] -translate-x-1/2 text-accent"
       style={{ bottom: ROW_FROM_BOTTOM - 8, width: ruler.widthPx }}
     >

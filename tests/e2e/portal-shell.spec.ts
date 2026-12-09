@@ -112,3 +112,13 @@ test("on a phone the trade partner title bar shows the portal name in full and t
   const trade = await banner.getByText("Plumbing", { exact: true }).boundingBox();
   expect(trade?.y ?? 0).toBeGreaterThanOrEqual((mark?.y ?? 0) + (mark?.height ?? 0));
 });
+
+test("the portal rail's focus ring sits inside the rail, not cut off", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "desktop layout only");
+  await signIn(page, homeowner);
+  const home = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" });
+  await page.keyboard.press("Tab");
+  await home.focus();
+  expect(await home.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+  expect(await home.evaluate((el) => getComputedStyle(el).outlineOffset)).toBe("-3px");
+});

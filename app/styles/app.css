@@ -88,22 +88,29 @@
 @layer base {
   /* Dark family (owner, office, homeowners, subs): near-black navy with gold borders, as in the locked mockups
      (fidelity pass, 9 Dec 2026). */
+  /* Backgrounds come from the primary brand color's dark shades and every gold line from the accent, both set in
+     company settings (brandCssVariables). Cream text and status colors stay fixed so they read on any brand. The
+     fallbacks are neutral, for an installation with no brand yet. */
   [data-theme="command"] {
     color-scheme: dark;
-    --color-paper: #070f1c;
-    --color-surface: #0c1729;
+    --color-paper: var(--brand-midnight, #0f0f0f);
+    --color-surface: var(--brand-surface, #171717);
     --color-ink: #efe6d6;
     --color-ink-muted: #a9b6c8;
     /* Rules inside panels. */
-    --color-line: rgb(200 168 120 / 0.38);
+    --color-line: color-mix(in srgb, var(--color-accent) 38%, transparent);
     /* Panel and frame borders. */
-    --color-line-strong: rgb(200 168 120 / 0.75);
-    --cc-deep: #09121f;
-    --cc-raised: #13213a;
-    /* Actions and focus rings use the accent (tan) on the dark surface. */
-    --color-brand: var(--brand-secondary, #c8a878);
-    --color-brand-ink: var(--brand-secondary-ink, #0f2340);
-    --color-paper-deep: #13213a;
+    --color-line-strong: color-mix(in srgb, var(--color-accent) 75%, transparent);
+    --cc-deep: var(--brand-deep, #121212);
+    --cc-raised: var(--brand-raised, #212121);
+    --cc-glow: var(--brand-glow, #1b1b1b);
+    /* The accent, lifted where needed to stay at least 3:1 on these grounds (accentOnDark). Actions and focus
+       rings use it too. */
+    --color-accent: var(--brand-accent-on-dark, #8f959c);
+    --color-accent-ink: var(--brand-accent-on-dark-ink, #111111);
+    --color-brand: var(--color-accent);
+    --color-brand-ink: var(--color-accent-ink);
+    --color-paper-deep: var(--cc-raised);
     /* Errors use the spec's dark-theme alert color (overdue text); the light-theme red is unreadable on navy. */
     --color-danger: #f2a66a;
     background: var(--color-paper);
@@ -115,10 +122,14 @@
     --color-paper: #f7f2ea;
     /* Cards are a lighter cream than the page, as drawn in the crew mockup. */
     --color-surface: #fcf9f4;
-    --color-ink: #0f2340;
-    --color-ink-muted: #3b4a60;
-    --color-line: #0f2340;
-    --color-line-strong: #0f2340;
+    /* Text and lines in a dark shade of the primary brand color (brandShades), readable on paper for any brand. */
+    --color-ink: var(--brand-ink, #16191d);
+    --color-ink-muted: var(--brand-ink-muted, #5d636b);
+    --color-line: var(--color-ink);
+    --color-line-strong: var(--color-ink);
+    /* The accent, deepened where needed to stay at least 3:1 on paper (accentOnLight). */
+    --color-accent: var(--brand-accent-on-light, #5d636b);
+    --color-accent-ink: var(--brand-accent-on-light-ink, #ffffff);
     background: var(--color-paper);
     color: var(--color-ink);
   }
@@ -140,12 +151,12 @@
   color: var(--brand-primary, #16191d);
 }
 @utility surface-dark {
-  background: #09121f;
+  background: var(--brand-deep, #121212);
   color: #efe6d6;
 }
 
 @utility glow-tan {
-  box-shadow: 0 0 14px rgb(200 168 120 / 0.45);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--color-accent) 45%, transparent);
 }
 
 @utility tabular {
@@ -155,7 +166,7 @@
 /* MapLibre's attribution control on the Command Center stage: readable on navy, never hidden. The selector
    matches MapLibre's own `.maplibregl-ctrl.maplibregl-ctrl-attrib` so its light-grey box can't win. */
 [data-theme="command"] .maplibregl-ctrl.maplibregl-ctrl-attrib {
-  background: rgb(7 15 28 / 0.8);
+  background: color-mix(in srgb, var(--color-paper) 80%, transparent);
   color: var(--color-ink-muted);
   font-size: 11px;
 }
@@ -172,7 +183,7 @@
    address (root Layout, pageSurfaceFor) so it is right in the server's first render. */
 html[data-page-surface="dark"],
 html[data-page-surface="dark"] body {
-  background: #070f1c;
+  background: var(--brand-midnight, #0f0f0f);
   color-scheme: dark;
 }
 html[data-page-surface="light"],
@@ -183,7 +194,7 @@ html[data-page-surface="light"] body {
 
 /* Leaflet's controls on the Command Center stage (flat map): same treatment as MapLibre's. */
 [data-theme="command"] .leaflet-control-attribution {
-  background: rgb(10 24 48 / 0.85);
+  background: color-mix(in srgb, var(--color-paper) 85%, transparent);
   color: var(--color-ink-muted);
   font-size: 11px;
 }

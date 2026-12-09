@@ -20,3 +20,10 @@ describe("LineIcon", () => {
     expect(svg).toContain('viewBox="0 0 24 24"');
   });
 });
+
+describe("LineIcon fills", () => {
+  it.each(KEYS)("%s draws lines only, so it reads on any bar color", (icon) => {
+    const svg = renderToStaticMarkup(createElement(LineIcon, { icon }));
+    expect(svg).not.toMatch(/fill="(?!none)/);
+  });
+});

@@ -63,7 +63,7 @@ export function JobMapStage({ mapView, activeJobCount }: JobMapStageProps) {
     <section
       aria-label="Job map"
       data-beacon={beaconReady ? "ready" : undefined}
-      className="relative h-[min(62vh,560px)] min-h-80 overflow-hidden bg-[linear-gradient(rgb(200_168_120/0.08)_1px,transparent_1px),linear-gradient(90deg,rgb(200_168_120/0.08)_1px,transparent_1px)] bg-size-[44px_44px]"
+      className="relative h-[min(62vh,560px)] min-h-80 overflow-hidden bg-[linear-gradient(color-mix(in_srgb,var(--color-accent)_8%,transparent)_1px,transparent_1px),linear-gradient(90deg,color-mix(in_srgb,var(--color-accent)_8%,transparent)_1px,transparent_1px)] bg-size-[44px_44px]"
     >
       {mapView === null ? (
         <Notice title="Map location not set yet" />

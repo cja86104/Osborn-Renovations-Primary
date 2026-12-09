@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { mountFlatMap } from "~/components/command/map/flat-leaflet";
 import type { MapView } from "~/lib/map/map-view";
-import { MAP_COLORS } from "~/lib/map/style";
+import { pageBrand } from "~/lib/map/accent-color";
+import { mapColors } from "~/lib/map/style";
 
 type MapPickerProps = { initial: MapView; onViewChange: (view: MapView) => void };
 
@@ -30,5 +31,5 @@ export default function MapPicker({ initial, onViewChange }: MapPickerProps) {
     return dispose;
   }, [initial]);
 
-  return <div ref={box} className="h-full w-full" style={{ background: MAP_COLORS.background }} />;
+  return <div ref={box} className="h-full w-full" style={{ background: mapColors(pageBrand()).background }} />;
 }

@@ -1,5 +1,5 @@
 import { CenteredTextSymbolizer, LineSymbolizer, PolygonSymbolizer, type LabelRule, type PaintRule } from "protomaps-leaflet";
-import { MAP_COLORS, PLACE_CLASSES, ROAD_CLASSES } from "./style";
+import { type MapColors, PLACE_CLASSES, ROAD_CLASSES } from "./style";
 
 /** OpenFreeMap's TileJSON; its tile address carries a dated build path, so it is read at runtime. */
 export const OPENFREEMAP_TILEJSON = "https://tiles.openfreemap.org/planet";
@@ -30,39 +30,39 @@ export function classIs(...classes: readonly string[]) {
 }
 
 /** The flat map's drawing rules: the same layers and colors as the 3D style (style.ts). */
-export function flatMapPaintRules(): PaintRule[] {
+export function flatMapPaintRules(colors: MapColors): PaintRule[] {
   return [
-    { id: "landcover", dataLayer: "landcover", symbolizer: new PolygonSymbolizer({ fill: MAP_COLORS.land, opacity: 0.8 }) },
-    { id: "water", dataLayer: "water", symbolizer: new PolygonSymbolizer({ fill: MAP_COLORS.water }) },
-    { id: "waterway", dataLayer: "waterway", symbolizer: new LineSymbolizer({ color: MAP_COLORS.water, width: 1.5 }) },
+    { id: "landcover", dataLayer: "landcover", symbolizer: new PolygonSymbolizer({ fill: colors.land, opacity: 0.8 }) },
+    { id: "water", dataLayer: "water", symbolizer: new PolygonSymbolizer({ fill: colors.water }) },
+    { id: "waterway", dataLayer: "waterway", symbolizer: new LineSymbolizer({ color: colors.water, width: 1.5 }) },
     {
       id: "boundary",
       dataLayer: "boundary",
-      symbolizer: new LineSymbolizer({ color: MAP_COLORS.boundary, width: 1, dash: [3, 2] }),
+      symbolizer: new LineSymbolizer({ color: colors.boundary, width: 1, dash: [3, 2] }),
     },
     {
       id: "roads-minor",
       dataLayer: "transportation",
       filter: classIs(...ROAD_CLASSES.minor),
-      symbolizer: new LineSymbolizer({ color: MAP_COLORS.roadMinor, width: 1 }),
+      symbolizer: new LineSymbolizer({ color: colors.roadMinor, width: 1 }),
     },
     {
       id: "roads-major",
       dataLayer: "transportation",
       filter: classIs(...ROAD_CLASSES.major),
-      symbolizer: new LineSymbolizer({ color: MAP_COLORS.roadMajor, width: 2 }),
+      symbolizer: new LineSymbolizer({ color: colors.roadMajor, width: 2 }),
     },
     {
       id: "roads-highway",
       dataLayer: "transportation",
       filter: classIs(...ROAD_CLASSES.highway),
-      symbolizer: new LineSymbolizer({ color: MAP_COLORS.highway, width: 3 }),
+      symbolizer: new LineSymbolizer({ color: colors.highway, width: 3 }),
     },
   ];
 }
 
 /** Place names, uppercase in the HUD style. */
-export function flatMapLabelRules(): LabelRule[] {
+export function flatMapLabelRules(colors: MapColors): LabelRule[] {
   return [
     {
       dataLayer: "place",
@@ -70,8 +70,8 @@ export function flatMapLabelRules(): LabelRule[] {
       symbolizer: new CenteredTextSymbolizer({
         labelProps: ["name:latin", "name"],
         textTransform: "uppercase",
-        fill: MAP_COLORS.label,
-        stroke: MAP_COLORS.background,
+        fill: colors.label,
+        stroke: colors.background,
         width: 2,
         font: "600 12px sans-serif",
         letterSpacing: 1.5,

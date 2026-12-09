@@ -16,7 +16,7 @@ export function IconRail({ nav, phoneBar = true, variant }: { nav: NavItem[]; ph
     <nav
       aria-label="Main"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-30 flex border-t border-line-strong bg-(--cc-deep)/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:static lg:z-auto lg:shrink-0 lg:flex-col lg:gap-2 lg:overflow-y-auto lg:border-t-0 lg:border-r lg:bg-transparent lg:pb-6 lg:backdrop-blur-none",
+        "fixed inset-x-0 bottom-0 z-30 flex border-t border-line-strong bg-(--cc-deep)/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:sticky lg:top-[calc(var(--titlebar-h)+0.75rem)] lg:z-auto lg:h-[calc(100dvh-var(--titlebar-h)-1.5rem)] lg:shrink-0 lg:flex-col lg:gap-2 lg:overflow-y-auto lg:border-t-0 lg:border-r lg:bg-transparent lg:pb-6 lg:backdrop-blur-none",
         variant === "command" ? "lg:w-28 lg:border-line lg:px-2 lg:pt-6" : "lg:w-28 lg:border-line-strong lg:pt-0",
         !phoneBar && "hidden lg:flex",
       )}
@@ -34,7 +34,7 @@ export function IconRail({ nav, phoneBar = true, variant }: { nav: NavItem[]; ph
                   isActive && "border-line-strong bg-(--cc-raised)/60 text-ink [&_.plinth]:fill-accent/40 [&_.plinth]:stroke-accent",
                 )
               : cn(
-                  "group relative flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-ink-muted hover:text-ink lg:flex-none lg:min-h-20",
+                  "group relative flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-ink-muted hover:text-ink focus-visible:outline-offset-[-3px] lg:flex-none lg:min-h-20",
                   isActive && "text-ink lg:bg-(--cc-raised)",
                 )
           }
@@ -44,7 +44,7 @@ export function IconRail({ nav, phoneBar = true, variant }: { nav: NavItem[]; ph
               <>
                 <RailIcon
                   icon={item.icon}
-                  className={cn("h-9 w-10 lg:h-12 lg:w-14", isActive && "drop-shadow-[0_0_8px_rgb(200_168_120/0.55)]")}
+                  className={cn("h-9 w-10 lg:h-12 lg:w-14", isActive && "drop-shadow-[0_0_8px_color-mix(in_srgb,var(--color-accent)_55%,transparent)]")}
                 />
                 <span className="hud text-[10px] leading-none lg:text-[11px]">{item.label}</span>
                 {item.badge === "new" && <NewBadge />}

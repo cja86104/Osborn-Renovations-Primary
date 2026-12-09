@@ -1,4 +1,5 @@
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
+import { brandShades, fromOklch, parseHexColor, toOklch } from "~/lib/theme/brand";
 
 /**
  * Vector tiles and fonts from the OpenFreeMap public instance (free, no key; provided as-is and may change).
@@ -27,20 +28,53 @@ export function isTerrainError(event: object): boolean {
 }
 
 /** The map's colors, shared by the 3D style and the flat (no-WebGL) map. */
-export const MAP_COLORS = {
-  background: "#081426",
-  land: "#0A1830",
-  residential: "#13305A",
-  water: "#13305A",
-  boundary: "rgba(200, 168, 120, 0.28)",
-  roadMinor: "rgba(239, 230, 214, 0.18)",
-  roadMajor: "rgba(239, 230, 214, 0.32)",
-  highway: "rgba(200, 168, 120, 0.6)",
-  label: "#A9B6C8",
-  reliefShadow: "#050d1a",
-  reliefHighlight: "rgba(200, 168, 120, 0.55)",
-  reliefAccent: "#0a1830",
-} as const;
+export type MapColors = {
+  background: string;
+  land: string;
+  residential: string;
+  water: string;
+  boundary: string;
+  roadMinor: string;
+  roadMajor: string;
+  highway: string;
+  label: string;
+  reliefShadow: string;
+  reliefHighlight: string;
+  reliefAccent: string;
+};
+
+/** Cream roads and muted labels stay fixed: they are text-like and must read on any brand's dark ground. */
+const CREAM = "239, 230, 214";
+const LABEL = "#A9B6C8";
+
+function rgba(hex: string, alpha: number): string {
+  const full = parseHexColor(hex) ?? "#5D636B";
+  const channels = [1, 3, 5].map((i) => Number.parseInt(full.slice(i, i + 2), 16)).join(", ");
+  return `rgba(${channels}, ${String(alpha)})`;
+}
+
+/**
+ * The map's colors from the installation's brand (company settings): land and water in the primary's dark
+ * shades, boundaries, highways and the relief light in the accent. Osborn's navy and tan give the locked look.
+ */
+export function mapColors(brand: { primary: string; secondary: string }): MapColors {
+  const shades = brandShades(brand.primary);
+  const hue = toOklch(brand.primary);
+  return {
+    background: shades.deep,
+    land: shades.glow,
+    residential: fromOklch({ l: 0.31, c: Math.min(hue.c, 0.07), h: hue.h }),
+    water: fromOklch({ l: 0.31, c: Math.min(hue.c, 0.07), h: hue.h }),
+    boundary: rgba(brand.secondary, 0.28),
+    roadMinor: `rgba(${CREAM}, 0.18)`,
+    roadMajor: `rgba(${CREAM}, 0.32)`,
+    highway: rgba(brand.secondary, 0.6),
+    label: LABEL,
+    reliefShadow: fromOklch({ l: 0.13, c: Math.min(hue.c, 0.03), h: hue.h }),
+    reliefHighlight: rgba(brand.secondary, 0.55),
+    reliefAccent: shades.glow,
+  };
+}
 
 /** OpenFreeMap / OpenMapTiles road and place classes drawn on the map. */
 export const ROAD_CLASSES = {
@@ -52,8 +86,8 @@ export const PLACE_CLASSES = ["city", "town", "village"] as const;
 
 const classIn = (...classes: readonly string[]): ExpressionSpecification => ["in", ["get", "class"], ["literal", classes]];
 
-/** The Command Center map: deep navy land, raised-navy water, faint roads, tan highways, muted place names. */
-export function commandMapStyle(): StyleSpecification {
+/** The Command Center map: dark land and water in the brand's primary, faint roads, accent highways, muted place names. */
+export function commandMapStyle(colors: MapColors): StyleSpecification {
   return {
     version: 8,
     glyphs: OPENFREEMAP_GLYPHS,
@@ -69,13 +103,13 @@ export function commandMapStyle(): StyleSpecification {
       },
     },
     layers: [
-      { id: "background", type: "background", paint: { "background-color": MAP_COLORS.background } },
+      { id: "background", type: "background", paint: { "background-color": colors.background } },
       {
         id: "landcover",
         type: "fill",
         source: "openmaptiles",
         "source-layer": "landcover",
-        paint: { "fill-color": MAP_COLORS.land, "fill-opacity": 0.8 },
+        paint: { "fill-color": colors.land, "fill-opacity": 0.8 },
       },
       {
         // Dark relief lit in tan from the northwest, like the locked mockup's terrain.
@@ -83,9 +117,9 @@ export function commandMapStyle(): StyleSpecification {
         type: "hillshade",
         source: "terrain",
         paint: {
-          "hillshade-shadow-color": MAP_COLORS.reliefShadow,
-          "hillshade-highlight-color": MAP_COLORS.reliefHighlight,
-          "hillshade-accent-color": MAP_COLORS.reliefAccent,
+          "hillshade-shadow-color": colors.reliefShadow,
+          "hillshade-highlight-color": colors.reliefHighlight,
+          "hillshade-accent-color": colors.reliefAccent,
           "hillshade-exaggeration": 0.65,
           "hillshade-illumination-direction": 315,
         },
@@ -96,21 +130,21 @@ export function commandMapStyle(): StyleSpecification {
         source: "openmaptiles",
         "source-layer": "landuse",
         filter: classIn("residential", "suburb", "neighbourhood"),
-        paint: { "fill-color": MAP_COLORS.residential, "fill-opacity": 0.35 },
+        paint: { "fill-color": colors.residential, "fill-opacity": 0.35 },
       },
       {
         id: "water",
         type: "fill",
         source: "openmaptiles",
         "source-layer": "water",
-        paint: { "fill-color": MAP_COLORS.water },
+        paint: { "fill-color": colors.water },
       },
       {
         id: "waterway",
         type: "line",
         source: "openmaptiles",
         "source-layer": "waterway",
-        paint: { "line-color": MAP_COLORS.water, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 14, 3] },
+        paint: { "line-color": colors.water, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 14, 3] },
       },
       {
         id: "boundary",
@@ -118,7 +152,7 @@ export function commandMapStyle(): StyleSpecification {
         source: "openmaptiles",
         "source-layer": "boundary",
         filter: ["<=", ["get", "admin_level"], 6],
-        paint: { "line-color": MAP_COLORS.boundary, "line-width": 1, "line-dasharray": [3, 2] },
+        paint: { "line-color": colors.boundary, "line-width": 1, "line-dasharray": [3, 2] },
       },
       {
         id: "roads-minor",
@@ -127,7 +161,7 @@ export function commandMapStyle(): StyleSpecification {
         "source-layer": "transportation",
         filter: classIn(...ROAD_CLASSES.minor),
         paint: {
-          "line-color": MAP_COLORS.roadMinor,
+          "line-color": colors.roadMinor,
           "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.4, 16, 3],
         },
       },
@@ -138,7 +172,7 @@ export function commandMapStyle(): StyleSpecification {
         "source-layer": "transportation",
         filter: classIn(...ROAD_CLASSES.major),
         paint: {
-          "line-color": MAP_COLORS.roadMajor,
+          "line-color": colors.roadMajor,
           "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 16, 5],
         },
       },
@@ -149,7 +183,7 @@ export function commandMapStyle(): StyleSpecification {
         "source-layer": "transportation",
         filter: classIn(...ROAD_CLASSES.highway),
         paint: {
-          "line-color": MAP_COLORS.highway,
+          "line-color": colors.highway,
           "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 16, 7],
         },
       },
@@ -166,7 +200,7 @@ export function commandMapStyle(): StyleSpecification {
           "text-transform": "uppercase",
           "text-letter-spacing": 0.12,
         },
-        paint: { "text-color": MAP_COLORS.label, "text-halo-color": MAP_COLORS.background, "text-halo-width": 1.4 },
+        paint: { "text-color": colors.label, "text-halo-color": colors.background, "text-halo-width": 1.4 },
       },
     ],
   };

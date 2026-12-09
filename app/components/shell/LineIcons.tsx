@@ -40,10 +40,11 @@ const PATHS: Record<LineIconKey, ReactNode> = {
   ),
   settings: (
     <>
-      <path d="M4 6h16M4 12h16M4 18h16" />
-      <circle cx="15" cy="6" r="1.9" fill="var(--color-paper)" />
-      <circle cx="8.5" cy="12" r="1.9" fill="var(--color-paper)" />
-      <circle cx="13" cy="18" r="1.9" fill="var(--color-paper)" />
+      {/* Slider lines broken around open knobs: no fill, so the icon reads on any bar color. */}
+      <path d="M4 6h9.1M16.9 6H20M4 12h2.6M10.4 12H20M4 18h7.1M14.9 18H20" />
+      <circle cx="15" cy="6" r="1.9" />
+      <circle cx="8.5" cy="12" r="1.9" />
+      <circle cx="13" cy="18" r="1.9" />
     </>
   ),
   notifications: (

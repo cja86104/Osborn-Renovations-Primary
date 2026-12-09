@@ -3,8 +3,10 @@ import { Wordmark } from "~/components/brand/Wordmark";
 import { IconRail } from "~/components/command/IconRail";
 import { AccountMenu } from "~/components/shell/AccountMenu";
 import { LineIcon } from "~/components/shell/LineIcons";
+import { ShellFrame, SHELL_BACKGROUND } from "~/components/shell/ShellFrame";
 import type { NavItem } from "~/lib/auth/nav";
 import type { Brand } from "~/lib/theme/wordmark";
+import { cn } from "~/lib/utils";
 
 type PortalShellProps = {
   brand: Brand;
@@ -67,22 +69,19 @@ function TradePartnerTitle({ brand, trade, user, menu }: TitleProps & { trade: s
 /** The dark portal layout for homeowners and trade partners (locked mockups): title bar, rail or bottom bar, stage. */
 export function PortalShell({ brand, portal, trade, user, nav, menu, children }: PortalShellProps) {
   return (
-    <div data-theme="command" className="min-h-dvh [--titlebar-h:6.5rem] bg-[radial-gradient(ellipse_at_50%_0%,#0f1b30_0%,#09121f_55%,#070f1c_100%)] bg-fixed lg:h-dvh lg:p-3">
-      {/* Desktop: the mockup's square gold frame; the stage scrolls inside it. */}
-      <div data-shell-frame="" className="lg:flex lg:h-full lg:flex-col lg:border lg:border-line-strong">
-        <header className="sticky top-0 z-30 border-b border-line-strong bg-(--cc-deep)/92 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur lg:static lg:flex lg:h-(--titlebar-h) lg:shrink-0 lg:items-center lg:bg-transparent lg:px-8 lg:py-0 lg:backdrop-blur-none">
+    <div data-theme="command" className={cn("min-h-dvh [--titlebar-h:6.5rem] lg:p-3", SHELL_BACKGROUND)}>
+      {/* Desktop: the mockup's square gold frame, over a page that scrolls normally. */}
+      <ShellFrame cut={false} />
+      <header className="sticky top-0 z-30 border-b border-line-strong bg-(--cc-deep)/92 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur lg:top-3 lg:flex lg:h-(--titlebar-h) lg:items-center lg:px-8 lg:py-0 lg:backdrop-blur-none lg:bg-[radial-gradient(ellipse_at_50%_0%,var(--cc-glow)_0%,var(--cc-deep)_55%,var(--color-paper)_100%)] lg:bg-fixed">
           {portal === "homeowner" ? (
             <HomeownerTitle brand={brand} user={user} menu={menu} />
           ) : (
             <TradePartnerTitle brand={brand} trade={trade} user={user} menu={menu} />
           )}
-        </header>
-        <div className="lg:flex lg:min-h-0 lg:flex-1">
-          <IconRail nav={nav} variant="portal" />
-          <main className="mx-auto w-full max-w-[1400px] min-w-0 flex-1 px-4 pt-5 pb-28 sm:px-6 lg:overflow-y-auto lg:px-8 lg:pt-6 lg:pb-8">
-            {children}
-          </main>
-        </div>
+      </header>
+      <div className="lg:flex">
+        <IconRail nav={nav} variant="portal" />
+        <main className="mx-auto w-full max-w-[1400px] min-w-0 flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-6 lg:pb-8">{children}</main>
       </div>
     </div>
   );

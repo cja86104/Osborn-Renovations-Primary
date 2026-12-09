@@ -42,8 +42,19 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await setTestMapView(savedView);
-  await disposeIdentities();
+  // Every step runs even if one fails, and all failures are reported (tests share Osborn Testing).
+  const failures: string[] = [];
+  for (const [name, run] of [
+    ["restore map view", () => setTestMapView(savedView)],
+    ["dispose identities", () => disposeIdentities()],
+  ] as const) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (failures.length > 0) throw new Error(failures.join("; "));
 });
 
 for (const role of ["owner", "homeowner", "sub", "crew_lead"] as const) {

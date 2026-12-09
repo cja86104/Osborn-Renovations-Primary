@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { data, Form, useActionData, useNavigation } from "react-router";
 import { Panel } from "~/components/command/Panel";
 import { SettingField, SettingValue } from "~/components/settings/SettingsParts";
@@ -184,6 +184,12 @@ export default function CompanySettings({ loaderData }: Route.ComponentProps) {
     ) : null;
   const [pickedView, setPickedView] = useState<MapView | null>(null);
   const [tooLarge, setTooLarge] = useState<BrandSlot | null>(null);
+  // The map picker is browser-only (MapPicker.client): render it once the page runs in the browser, never on the
+  // server, as the Command Center's job map does.
+  const [inBrowser, setInBrowser] = useState(false);
+  useEffect(() => {
+    setInBrowser(true);
+  }, []);
   const pickerStart = mapView ?? UNSET_PICKER_VIEW;
 
   return (
@@ -323,9 +329,11 @@ export default function CompanySettings({ loaderData }: Route.ComponentProps) {
             {canEdit && (
               <>
                 <section aria-label="Map location picker" className="relative h-72 overflow-hidden rounded-md border border-line">
-                  <Suspense fallback={null}>
-                    <MapPicker initial={pickerStart} onViewChange={setPickedView} />
-                  </Suspense>
+                  {inBrowser && (
+                    <Suspense fallback={null}>
+                      <MapPicker initial={pickerStart} onViewChange={setPickedView} />
+                    </Suspense>
+                  )}
                 </section>
                 <p className="m-0 text-sm text-ink-muted">Pan and zoom to your service area, then use this view.</p>
                 {message("map")}

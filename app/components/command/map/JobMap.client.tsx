@@ -5,8 +5,8 @@ import { useMemo, useRef, useState } from "react";
 import { Map, Marker } from "react-map-gl/maplibre";
 import { Canvas } from "react-three-map/maplibre";
 import type { MapView } from "~/lib/map/map-view";
-import { accentColor } from "~/lib/map/accent-color";
-import { commandMapStyle, isTerrainError } from "~/lib/map/style";
+import { accentColor, pageBrand } from "~/lib/map/accent-color";
+import { commandMapStyle, isTerrainError, mapColors } from "~/lib/map/style";
 import { CompanyBeacon } from "./CompanyBeacon";
 import { HqMarker } from "./HqMarker";
 import { MileRuler } from "./MileRuler";
@@ -25,7 +25,7 @@ type JobMapProps = { mapView: MapView; reducedMotion: boolean; touch: boolean; o
  * failures are not reported at all (the relief is optional).
  */
 export default function JobMap({ mapView, reducedMotion, touch, onBeaconReady }: JobMapProps) {
-  const style = useMemo(() => commandMapStyle(), []);
+  const style = useMemo(() => commandMapStyle(mapColors(pageBrand())), []);
   const color = useMemo(() => accentColor(), []);
   const warned = useRef(false);
   const [bearing, setBearing] = useState(-20);
