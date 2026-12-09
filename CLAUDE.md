@@ -4,7 +4,7 @@ Contractor OS is Allen Code Co's all-in-one app for a residential general contra
 
 ## Read first
 
-Latest handoff: `docs/superpowers/handoffs/2026-12-08-role-screens-handoff.md`.
+Latest handoff: `docs/superpowers/handoffs/2026-12-09-mockup-fidelity-handoff.md`.
 
 - `CONTRACTOR-OS-BLUEPRINT.md` is the canonical specification. Its decision history records every approved change.
 - `docs/superpowers/specs/` holds approved designs; `docs/superpowers/plans/` holds implementation plans. Work one phase at a time and stop for Chris's sign-off after each.
