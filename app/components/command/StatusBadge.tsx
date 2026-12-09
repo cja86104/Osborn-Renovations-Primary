@@ -12,6 +12,7 @@ const TONE_CLASSES: Record<JobStatusTone, { badge: string; dot: string }> = {
   finishing: { badge: "border-[#7FAE6E] text-[#A9D69A] bg-[#7FAE6E]/15", dot: "bg-[#7FAE6E]" },
   hold: { badge: "border-[#E58A3A] text-[#F2A66A] bg-[#E58A3A]/15", dot: "bg-[#E58A3A]" },
   done: { badge: "border-[#A9B6C8]/70 text-[#A9B6C8] bg-[#A9B6C8]/10", dot: "bg-[#A9B6C8]" },
+  warranty: { badge: "border-[#4FA39A] text-[#8FD3CB] bg-[#4FA39A]/15", dot: "bg-[#4FA39A]" },
   neutral: { badge: "border-line-strong text-ink-muted", dot: "bg-ink-muted" },
 };
 

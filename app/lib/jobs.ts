@@ -25,7 +25,7 @@ export function jobStatusLabel(status: string): string {
 }
 
 /** How a status is colored in badges and the Job Status panel (locked Command Center mockup; always with its label). */
-export type JobStatusTone = "progress" | "scheduled" | "estimate" | "finishing" | "hold" | "done" | "neutral";
+export type JobStatusTone = "progress" | "scheduled" | "estimate" | "finishing" | "hold" | "done" | "warranty" | "neutral";
 
 const JOB_STATUS_TONES: Record<string, JobStatusTone> = {
   pre_construction: "estimate",
@@ -34,9 +34,28 @@ const JOB_STATUS_TONES: Record<string, JobStatusTone> = {
   on_hold: "hold",
   punch_list: "finishing",
   complete: "done",
-  warranty: "done",
+  warranty: "warranty",
 };
 
 export function jobStatusTone(status: string): JobStatusTone {
   return JOB_STATUS_TONES[status] ?? "neutral";
+}
+
+/**
+ * Fixed product status colors (spec §5.3; Warranty teal added 9 Dec 2026). In progress takes the installation's
+ * accent instead, so it follows the brand. Used where a status needs one color, such as the map's job columns.
+ */
+const TONE_COLORS: Record<Exclude<JobStatusTone, "progress">, string> = {
+  scheduled: "#EFE6D6",
+  estimate: "#6F8FB8",
+  finishing: "#7FAE6E",
+  hold: "#E58A3A",
+  done: "#A9B6C8",
+  warranty: "#4FA39A",
+  neutral: "#A9B6C8",
+};
+
+/** One color for a status tone; `accent` is the installation's accent as shown on dark screens. */
+export function toneColor(tone: JobStatusTone, accent: string): string {
+  return tone === "progress" ? accent : TONE_COLORS[tone];
 }
