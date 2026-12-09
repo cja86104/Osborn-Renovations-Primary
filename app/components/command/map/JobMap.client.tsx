@@ -2,13 +2,14 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useMemo, useRef, useState } from "react";
-import { Map, Marker, ScaleControl } from "react-map-gl/maplibre";
+import { Map, Marker } from "react-map-gl/maplibre";
 import { Canvas } from "react-three-map/maplibre";
 import type { MapView } from "~/lib/map/map-view";
 import { accentColor } from "~/lib/map/accent-color";
 import { commandMapStyle, isTerrainError } from "~/lib/map/style";
 import { CompanyBeacon } from "./CompanyBeacon";
 import { HqMarker } from "./HqMarker";
+import { MileRuler } from "./MileRuler";
 import { NorthArrow } from "./NorthArrow";
 
 // MapLibre works out its worker's address at runtime from its own file location, which Vite cannot see:
@@ -64,7 +65,7 @@ export default function JobMap({ mapView, reducedMotion, touch, onBeaconReady }:
       <Marker longitude={mapView.lng} latitude={mapView.lat} anchor="left">
         <HqMarker />
       </Marker>
-      <ScaleControl unit="imperial" position="bottom-left" maxWidth={160} />
+      <MileRuler />
       <div className="absolute bottom-12 left-3">
         <NorthArrow bearing={bearing} />
       </div>

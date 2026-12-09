@@ -21,12 +21,13 @@ export function Wordmark({
 }) {
   const source = wordmarkSource(brand, surface);
   if (source.kind === "image") {
-    return <img src={source.src} alt={brand.name} className={cn("block w-auto max-w-full object-contain", IMAGE_HEIGHT[size], className)} />;
+    return <img data-wordmark="" src={source.src} alt={brand.name} className={cn("block w-auto max-w-full object-contain", IMAGE_HEIGHT[size], className)} />;
   }
   return (
     <span
+      data-wordmark=""
       className={cn(
-        "block truncate font-heading leading-none tracking-[0.14em] uppercase",
+        "block max-w-full truncate font-heading leading-none tracking-[0.14em] uppercase",
         surface === "dark" ? "text-ink" : "text-brand",
         TEXT_SIZE[size],
         className,

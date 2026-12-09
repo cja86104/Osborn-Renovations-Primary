@@ -1,0 +1,88 @@
+import type { ReactNode } from "react";
+import type { NavIconKey } from "~/lib/auth/nav";
+import { cn } from "~/lib/utils";
+
+/** Navigation icons plus the trade partner title bar's hard hat. */
+export type LineIconKey = NavIconKey | "hardhat";
+
+/**
+ * Flat line icons for the phone bars and portal rails (locked mockups, 9 Dec 2026 fidelity pass). Drawn for this
+ * product: 24px grid, 1.6 stroke in the current text color. The Command Center's desktop rail keeps its plinths.
+ */
+const PATHS: Record<LineIconKey, ReactNode> = {
+  home: (
+    <>
+      <path d="M3.5 11 12 4l8.5 7" />
+      <path d="M5.5 9.5V20h13V9.5" />
+      <path d="M10 20v-5.5h4V20" />
+    </>
+  ),
+  "job-map": (
+    <>
+      <path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11Z" />
+      <circle cx="12" cy="10" r="2.4" />
+    </>
+  ),
+  today: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="1.5" />
+      <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+      <path d="M8.5 14.5l2.4 2.4 4.6-4.6" />
+    </>
+  ),
+  people: (
+    <>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 20c.6-4 3-6 6-6s5.4 2 6 6" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M16.5 14c2.4.2 4 1.9 4.5 5" />
+    </>
+  ),
+  settings: (
+    <>
+      <path d="M4 6h16M4 12h16M4 18h16" />
+      <circle cx="15" cy="6" r="1.9" fill="var(--color-paper)" />
+      <circle cx="8.5" cy="12" r="1.9" fill="var(--color-paper)" />
+      <circle cx="13" cy="18" r="1.9" fill="var(--color-paper)" />
+    </>
+  ),
+  notifications: (
+    <>
+      <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" />
+      <path d="M10 20.5a2 2 0 0 0 4 0" />
+    </>
+  ),
+  account: (
+    <>
+      <circle cx="12" cy="8.5" r="3.8" />
+      <path d="M4.5 20.5c.9-4.4 3.8-6.5 7.5-6.5s6.6 2.1 7.5 6.5" />
+    </>
+  ),
+  more: <path d="M4 7h16M4 12h16M4 17h16" />,
+  hardhat: (
+    <>
+      <path d="M3 17.5h18" />
+      <path d="M5 17.5V15a7 7 0 0 1 14 0v2.5" />
+      <path d="M10 8.3V6.5h4v1.8" />
+      <path d="M12 8v4" />
+    </>
+  ),
+};
+
+export function LineIcon({ icon, className }: { icon: LineIconKey; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className={cn("size-6 shrink-0", className)}
+    >
+      {PATHS[icon]}
+    </svg>
+  );
+}

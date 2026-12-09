@@ -8,6 +8,7 @@ import { LOGO_MAX_BYTES, LOGO_MAX_LABEL } from "~/lib/files/limits";
 import { removeFilesUploadedBy } from "../integration/support/files";
 import { createIdentity, disposeIdentities, type TestIdentity } from "../integration/support/identities";
 import { signInThroughUi } from "./support/auth";
+import { expectImageLoaded } from "./support/style";
 
 let owner: TestIdentity;
 let office: TestIdentity;
@@ -337,7 +338,8 @@ test("the owner uploads a company logo", async ({ page }) => {
   await page.goto("/office/settings");
   await page.getByLabel("Company logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
   await page.getByRole("button", { name: "Upload logo", exact: true }).click();
-  await expect(page.getByText("Logo saved.")).toBeVisible();
+  // An upload makes several storage and database round trips; on the dev server it can pass 5 seconds.
+  await expect(page.getByText("Logo saved.")).toBeVisible({ timeout: 15_000 });
 
   const admin = adminClient();
   const logo = await admin.from("company_settings").select("logo_file_id").single();
@@ -349,7 +351,7 @@ test("the owner uploads a company logo", async ({ page }) => {
   if (original.error !== null) throw original.error;
   expect(original.data.bucket).toBe("private-files");
   await expect(page.getByRole("img", { name: "Company logo" })).toBeVisible();
-  expect(await page.getByRole("img", { name: "Company logo" }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expectImageLoaded(page.getByRole("img", { name: "Company logo" }));
   const src = await page.getByRole("img", { name: "Company logo" }).getAttribute("src");
   const served = await page.request.get(src ?? "");
   expect(served.ok()).toBe(true);
@@ -384,14 +386,14 @@ for (const art of [
     await page.goto("/office/settings");
     await page.getByLabel(art.label, { exact: true }).setInputFiles({ name: "art.png", mimeType: "image/png", buffer: png });
     await page.getByRole("button", { name: art.button }).click();
-    await expect(page.getByText(art.saved)).toBeVisible();
+    await expect(page.getByText(art.saved)).toBeVisible({ timeout: 15_000 });
     const row = await adminClient().from("company_settings").select("logo_dark_file_id, icon_file_id, sign_in_image_file_id").single();
     check("read brand art", row);
     const fileId = row.data?.[art.column] ?? null;
     expect(fileId).not.toBeNull();
     const preview = page.getByRole("img", { name: art.label, exact: true });
     await expect(preview).toBeVisible();
-    expect(await preview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expectImageLoaded(preview);
   });
 }
 

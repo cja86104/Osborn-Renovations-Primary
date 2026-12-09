@@ -3,6 +3,7 @@ import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings } from "../integration/support/company";
 import { addMemberAsFixture, createIdentity, createJob, disposeIdentities, type TestIdentity } from "../integration/support/identities";
 import { signIn } from "./support/auth";
+import { classBorderColor, tokenColor } from "./support/style";
 
 let lead: TestIdentity;
 let crew: TestIdentity;
@@ -77,4 +78,35 @@ test("crew sign out from the account menu", async ({ page }) => {
   await page.getByRole("banner").getByRole("button", { name: /account menu/i }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/auth\/sign-in/);
+});
+
+// Mockup fidelity pass (9 Dec 2026): cream cards with a thin tan border, tan active tab, readable wordmark.
+test("the job card has a thin tan border as drawn", async ({ page }) => {
+  await signIn(page, crew);
+  const card = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: "Field Maple Street" }) });
+  const border = await card.evaluate((el) => ({ width: getComputedStyle(el).borderTopWidth, color: getComputedStyle(el).borderTopColor }));
+  expect(border.width).toBe("1px");
+  expect(border.color).toBe(await classBorderColor(card, "border-accent/70"));
+});
+
+test("the active tab is underlined in the accent color with a plain label", async ({ page }) => {
+  await signIn(page, crew);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const label = nav.getByText("Today", { exact: true });
+  const style = await label.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { width: s.borderBottomWidth, color: s.borderBottomColor, transform: s.textTransform };
+  });
+  expect(style.width).toBe("2px");
+  expect(style.color).toBe(await tokenColor(nav, "--color-accent"));
+  expect(style.transform).toBe("none");
+});
+
+test("on desktop the field wordmark is at least 40px tall", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "desktop layout only");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signIn(page, crew);
+  const banner = page.getByRole("banner");
+  const mark = await banner.locator("[data-wordmark]").first().boundingBox();
+  expect(mark?.height ?? 0).toBeGreaterThanOrEqual(40);
 });

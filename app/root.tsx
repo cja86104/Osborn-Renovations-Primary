@@ -6,6 +6,7 @@ import {
   Scripts,
   ScrollRestoration,
   type ShouldRevalidateFunctionArgs,
+  useLocation,
   useRouteLoaderData,
 } from "react-router";
 
@@ -15,6 +16,7 @@ import { getCompanyPublic } from "./lib/company.server";
 import { createSupabaseAnonClient } from "./lib/supabase/server.server";
 import { brandCssVariables } from "./lib/theme/brand";
 import { shouldRevalidateBrand } from "./lib/theme/brand-revalidate";
+import { pageSurfaceFor } from "./lib/theme/page-surface";
 import "./styles/app.css";
 
 export type RootBrand = { primary: string; secondary: string };
@@ -34,8 +36,9 @@ export function shouldRevalidate({ formMethod, defaultShouldRevalidate }: Should
 export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<RootLoaderData>("root");
   const brandCss = data?.brand ? brandCssVariables(data.brand) : null;
+  const surface = pageSurfaceFor(useLocation().pathname);
   return (
-    <html lang="en">
+    <html lang="en" data-page-surface={surface}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />

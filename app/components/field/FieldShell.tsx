@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 import { Wordmark } from "~/components/brand/Wordmark";
-import { RailIcon } from "~/components/command/RailIcons";
+import { LineIcon } from "~/components/shell/LineIcons";
 import { AccountMenu } from "~/components/shell/AccountMenu";
 import type { NavItem } from "~/lib/auth/nav";
 import type { Brand } from "~/lib/theme/wordmark";
@@ -23,9 +23,9 @@ type FieldShellProps = {
 export function FieldShell({ brand, user, nav, menu, children }: FieldShellProps) {
   return (
     <div data-theme="daylight" className="flex min-h-dvh flex-col [--fieldbar-h:4.5rem]">
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b-[3px] border-accent bg-brand px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-brand-ink lg:h-(--fieldbar-h) lg:py-0">
+      <header className="sticky top-0 z-30 flex items-center gap-3 bg-brand px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-brand-ink lg:h-(--fieldbar-h) lg:py-0">
         <div className="min-w-0 flex-1">
-          <Wordmark brand={brand} surface="dark" size="sm" className="text-brand-ink" />
+          <Wordmark brand={brand} surface="dark" size="md" className="text-brand-ink" />
         </div>
         <p className="hud m-0 shrink-0 border-l border-accent/60 pl-3 text-sm font-semibold text-accent">{user.roleLabel}</p>
         <AccountMenu user={user} items={menu} theme="daylight" className="size-12" />
@@ -34,7 +34,7 @@ export function FieldShell({ brand, user, nav, menu, children }: FieldShellProps
       <div className="flex flex-1">
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-30 flex border-t-[3px] border-accent bg-brand pb-[env(safe-area-inset-bottom)] text-brand-ink lg:sticky lg:top-(--fieldbar-h) lg:z-auto lg:h-[calc(100dvh-var(--fieldbar-h))] lg:w-24 lg:flex-col lg:border-t-0 lg:border-r-[3px] lg:pt-6"
+          className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line/25 bg-paper pb-[env(safe-area-inset-bottom)] text-ink lg:sticky lg:border-accent lg:bg-brand lg:text-brand-ink lg:top-(--fieldbar-h) lg:z-auto lg:h-[calc(100dvh-var(--fieldbar-h))] lg:w-24 lg:flex-col lg:border-t-0 lg:border-r-[3px] lg:pt-6"
         >
           {nav.map((item) => (
             <NavLink
@@ -43,16 +43,24 @@ export function FieldShell({ brand, user, nav, menu, children }: FieldShellProps
               end
               className={({ isActive }) =>
                 cn(
-                  "relative flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 px-1 text-brand-ink/80 lg:flex-none lg:py-3",
-                  "[&_.plinth]:fill-transparent [&_.plinth]:stroke-brand-ink/40",
-                  isActive && "text-brand-ink [&_.plinth]:fill-accent/35 [&_.plinth]:stroke-accent",
+                  "relative flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 px-1 text-ink/75 lg:flex-none lg:py-3 lg:text-brand-ink/80",
+                  isActive && "text-ink lg:text-brand-ink",
                 )
               }
             >
               {({ isActive }) => (
                 <>
-                  <RailIcon icon={item.icon} className="h-7 w-8" />
-                  <span className={cn("hud text-[11px] leading-none", isActive && "text-accent")}>{item.label}</span>
+                  <LineIcon icon={item.icon} className={cn("size-7", isActive && "text-accent")} />
+                  {/* Mockup: plain label with a tan underline on the current tab. On the cream phone bar the label
+                      stays navy (tan text on cream is too faint for the field); on the navy rail it turns tan. */}
+                  <span
+                    className={cn(
+                      "border-b-2 border-transparent pb-1 text-[15px] leading-none font-medium",
+                      isActive && "border-accent font-semibold lg:text-accent",
+                    )}
+                  >
+                    {item.label}
+                  </span>
                 </>
               )}
             </NavLink>

@@ -26,18 +26,18 @@ export function Panel({ title, headingLevel = 2, icon, aside, className, bodyCla
     <section
       id={id}
       className={cn(
-        "panel-cut relative border border-line bg-surface/80 in-data-[theme=daylight]:border-2 in-data-[theme=daylight]:bg-surface",
+        "panel-cut relative border border-line-strong bg-surface/90 in-data-[theme=daylight]:border-accent/70 in-data-[theme=daylight]:bg-surface",
         className,
       )}
     >
-      <header className="mx-4 flex min-h-14 items-center justify-between gap-3 border-b border-line-strong pt-3 pb-2 in-data-[theme=daylight]:border-b-2 in-data-[theme=daylight]:border-line">
+      <header className="mx-4 flex min-h-14 items-center justify-between gap-3 border-b border-line pt-3 pb-2 in-data-[theme=daylight]:border-accent/50">
         <Heading className="m-0 flex min-w-0 items-center gap-2.5 font-heading text-2xl leading-tight font-normal text-ink">
           {icon !== undefined && (
             <span className="flex size-6 shrink-0 items-center justify-center text-ink-muted" aria-hidden="true">
               {icon}
             </span>
           )}
-          <span className="min-w-0 truncate">{title}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
         </Heading>
         {aside !== undefined && <div className="hud shrink-0 text-[11px] text-ink-muted">{aside}</div>}
       </header>

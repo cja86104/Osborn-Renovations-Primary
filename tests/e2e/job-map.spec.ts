@@ -1,9 +1,13 @@
 import { expect, test } from "@playwright/test";
+import type { MapView } from "~/lib/map/map-view";
+import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings, setTestMapView } from "../integration/support/company";
 import { addMemberAsFixture, createIdentity, createJob, disposeIdentities, type TestIdentity } from "../integration/support/identities";
 import { signInThroughUi } from "./support/auth";
 
 let owner: TestIdentity;
+/** The installation's own map location, put back after the run (tests share Osborn Testing). */
+let savedView: MapView | null = null;
 let crew: TestIdentity;
 
 const CARLISLE = { lat: 40.2015, lng: -77.1889, zoom: 11 };
@@ -11,13 +15,17 @@ const OVERLAY = /No active jobs yet|Active jobs appear on the map once they have
 
 test.beforeAll(async () => {
   await ensureCompanySettings();
+  const { data } = await adminClient().from("company_settings").select("map_center_lat, map_center_lng, map_zoom").single();
+  if (data !== null && data.map_center_lat !== null && data.map_center_lng !== null && data.map_zoom !== null) {
+    savedView = { lat: data.map_center_lat, lng: data.map_center_lng, zoom: data.map_zoom };
+  }
   owner = await createIdentity({ role: "owner", displayName: "Map Owner" });
   crew = await createIdentity({ role: "crew", displayName: "Map Crew" });
   await addMemberAsFixture(await createJob("Map Test Job"), crew.id);
 });
 
 test.afterAll(async () => {
-  await setTestMapView(null);
+  await setTestMapView(savedView);
   await disposeIdentities();
 });
 
@@ -93,7 +101,16 @@ test("the map credits the terrain data and shows a mile scale", async ({ page })
   await signInThroughUi(page, owner);
   await expect(jobMap(page).locator("canvas").first()).toBeVisible({ timeout: 15_000 });
   await expect(jobMap(page)).toContainText(/Mapzen Terrain Tiles/);
-  await expect(jobMap(page).locator(".maplibregl-ctrl-scale")).toContainText(/mi|ft/);
+  // The tan mile ruler from the mockup (0 · t/6 · t/3 · 2t/3 · t Miles), not MapLibre's white scale box.
+  await expect(jobMap(page).getByRole("img", { name: /^Map scale: [\d.]+ miles$/ })).toBeVisible();
+  await expect(jobMap(page).locator(".maplibregl-ctrl-scale")).toHaveCount(0);
+  // The credits stay visible on a dark strip, not MapLibre's light-grey box.
+  const attribution = jobMap(page).locator(".maplibregl-ctrl-attrib");
+  const red = await attribution.evaluate((el) => {
+    const match = /\d+/.exec(getComputedStyle(el).backgroundColor);
+    return match === null ? 255 : Number(match[0]);
+  });
+  expect(red).toBeLessThan(64);
 });
 
 test("crew never see the job map", async ({ page }) => {

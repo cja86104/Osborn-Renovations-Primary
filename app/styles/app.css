@@ -86,21 +86,24 @@
 }
 
 @layer base {
-  /* Command Center (owner, office): dark navy HUD. */
+  /* Dark family (owner, office, homeowners, subs): near-black navy with gold borders, as in the locked mockups
+     (fidelity pass, 9 Dec 2026). */
   [data-theme="command"] {
     color-scheme: dark;
-    --color-paper: #081426;
-    --color-surface: #0f2340;
+    --color-paper: #070f1c;
+    --color-surface: #0c1729;
     --color-ink: #efe6d6;
     --color-ink-muted: #a9b6c8;
-    --color-line: rgb(200 168 120 / 0.32);
-    --color-line-strong: rgb(200 168 120 / 0.55);
-    --cc-deep: #0a1830;
-    --cc-raised: #13305a;
+    /* Rules inside panels. */
+    --color-line: rgb(200 168 120 / 0.38);
+    /* Panel and frame borders. */
+    --color-line-strong: rgb(200 168 120 / 0.75);
+    --cc-deep: #09121f;
+    --cc-raised: #13213a;
     /* Actions and focus rings use the accent (tan) on the dark surface. */
     --color-brand: var(--brand-secondary, #c8a878);
     --color-brand-ink: var(--brand-secondary-ink, #0f2340);
-    --color-paper-deep: #13305a;
+    --color-paper-deep: #13213a;
     /* Errors use the spec's dark-theme alert color (overdue text); the light-theme red is unreadable on navy. */
     --color-danger: #f2a66a;
     background: var(--color-paper);
@@ -110,7 +113,8 @@
   [data-theme="daylight"] {
     color-scheme: light;
     --color-paper: #f7f2ea;
-    --color-surface: #ffffff;
+    /* Cards are a lighter cream than the page, as drawn in the crew mockup. */
+    --color-surface: #fcf9f4;
     --color-ink: #0f2340;
     --color-ink-muted: #3b4a60;
     --color-line: #0f2340;
@@ -136,7 +140,7 @@
   color: var(--brand-primary, #16191d);
 }
 @utility surface-dark {
-  background: #0a1830;
+  background: #09121f;
   color: #efe6d6;
 }
 
@@ -148,13 +152,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* MapLibre's attribution control on the Command Center stage: readable on navy, never hidden. */
-[data-theme="command"] .maplibregl-ctrl-attrib {
-  background: rgb(10 24 48 / 0.85);
+/* MapLibre's attribution control on the Command Center stage: readable on navy, never hidden. The selector
+   matches MapLibre's own `.maplibregl-ctrl.maplibregl-ctrl-attrib` so its light-grey box can't win. */
+[data-theme="command"] .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: rgb(7 15 28 / 0.8);
   color: var(--color-ink-muted);
   font-size: 11px;
 }
-[data-theme="command"] .maplibregl-ctrl-attrib a {
+[data-theme="command"] .maplibregl-ctrl.maplibregl-ctrl-attrib a {
   color: var(--color-ink);
 }
 
@@ -163,14 +168,15 @@
   outline-offset: -3px;
 }
 
-/* The page behind a shell (seen on iOS overscroll) takes that shell's surface and color scheme. */
-html:has([data-theme="command"]),
-html:has([data-theme="command"]) body {
-  background: #081426;
+/* The page behind a shell (seen on iOS overscroll) takes that shell's surface and color scheme, set from the
+   address (root Layout, pageSurfaceFor) so it is right in the server's first render. */
+html[data-page-surface="dark"],
+html[data-page-surface="dark"] body {
+  background: #070f1c;
   color-scheme: dark;
 }
-html:has([data-theme="daylight"]),
-html:has([data-theme="daylight"]) body {
+html[data-page-surface="light"],
+html[data-page-surface="light"] body {
   background: #f7f2ea;
   color-scheme: light;
 }

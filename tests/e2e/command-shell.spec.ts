@@ -3,6 +3,7 @@ import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings } from "../integration/support/company";
 import { createIdentity, createJob, disposeIdentities, type TestIdentity } from "../integration/support/identities";
 import { signInThroughUi } from "./support/auth";
+import { tokenColor } from "./support/style";
 
 let owner: TestIdentity;
 let crew: TestIdentity;
@@ -50,9 +51,12 @@ test("a long company name never makes the phone title bar scroll sideways", asyn
   expect(overflow).toBeLessThanOrEqual(0);
   const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(pageOverflow).toBeLessThanOrEqual(0);
-  const wordmark = banner.getByText("Osborn Renovations and Restoration Contractors of Cumberland County Pennsylvania");
-  const cut = await wordmark.evaluate((el) => el.scrollWidth > el.clientWidth);
-  expect(cut).toBe(true);
+  // With an uploaded logo the wordmark is the image and the name never shows; otherwise the long name is cut.
+  if ((await banner.locator("img[data-wordmark]").count()) === 0) {
+    const wordmark = banner.getByText("Osborn Renovations and Restoration Contractors of Cumberland County Pennsylvania");
+    const cut = await wordmark.evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(cut).toBe(true);
+  }
   await adminClient().from("company_settings").update({ dba: originalDba }).eq("id", true);
 });
 
@@ -227,9 +231,61 @@ test("daylight text fields have 2px navy outlines", async ({ page }) => {
 
 test("the page behind the dark shell is dark too (iOS overscroll)", async ({ page }) => {
   await signInThroughUi(page, owner);
+  // The address changes a moment before the Command Center renders; read the colors once it has.
+  await expect(page.locator('[data-theme="command"]')).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-page-surface", "dark");
   const colors = await page.evaluate(() => ({
     html: getComputedStyle(document.documentElement).backgroundColor,
     body: getComputedStyle(document.body).backgroundColor,
   }));
-  expect(colors).toEqual({ html: "rgb(8, 20, 38)", body: "rgb(8, 20, 38)" });
+  expect(colors).toEqual({ html: "rgb(7, 15, 28)", body: "rgb(7, 15, 28)" });
+});
+
+// Mockup fidelity pass (9 Dec 2026): the gold frame, the rail's active tile and the phone bar's labels.
+test("the Command Center sits in a gold frame on desktop", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "desktop layout only");
+  await signInThroughUi(page, owner);
+  const frame = page.locator("[data-shell-frame]");
+  await expect(frame).toBeVisible();
+  const border = await frame.evaluate((el) => getComputedStyle(el).borderTopColor);
+  expect(border).toBe(await tokenColor(frame, "--color-line-strong"));
+  const box = await frame.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box?.x ?? 0).toBeGreaterThanOrEqual(8);
+  expect(box?.y ?? 0).toBeGreaterThanOrEqual(8);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((viewport?.width ?? 0) - 8);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual((viewport?.height ?? 0) - 8);
+});
+
+test("on a short window the stage scrolls inside the frame and the account circle stays visible", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "desktop layout only");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await signInThroughUi(page, owner);
+  const frame = page.locator("[data-shell-frame]");
+  await expect(frame).toBeVisible();
+  const box = await frame.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(720);
+  await expect(page.getByRole("banner").getByRole("button", { name: /account menu/i })).toBeInViewport();
+});
+
+test("the active rail tile is a gold-outlined box and rail links show a focus ring", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "desktop layout only");
+  await signInThroughUi(page, owner);
+  const rail = page.getByRole("navigation", { name: "Main" });
+  const active = rail.getByRole("link", { name: "Job map" });
+  const border = await active.evaluate((el) => getComputedStyle(el).borderTopColor);
+  expect(border).toBe(await tokenColor(rail, "--color-line-strong"));
+  // Browsers show the focus ring for keyboard use: press Tab once so the focus below counts as keyboard focus.
+  await page.keyboard.press("Tab");
+  await active.focus();
+  expect(await active.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+});
+
+test("the phone bar labels are in the interface font, not HUD capitals", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "iphone-webkit", "phone layout only");
+  await signInThroughUi(page, owner);
+  const label = page.getByRole("navigation", { name: "Main" }).getByText("Home", { exact: true });
+  const style = await label.evaluate((el) => ({ transform: getComputedStyle(el).textTransform, font: getComputedStyle(el).fontFamily }));
+  expect(style.transform).toBe("none");
+  expect(style.font).toMatch(/^"?Hanken Grotesk/);
 });

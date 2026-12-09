@@ -56,17 +56,17 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function CommandCenterHome({ loaderData }: Route.ComponentProps) {
   const { jobs, mapView, activeJobCount, statusCounts, latest } = loaderData;
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
       {/* The title bar shows "Command Center"; this gives the page its heading for screen readers. */}
       <h1 className="sr-only">Command Center</h1>
       {/* Phone order follows the mockup: notifications, map, recent jobs, job status. */}
-      <div id="job-map" className="panel-cut order-2 min-w-0 scroll-mt-40 border border-line bg-surface/60 lg:order-1">
+      <div id="job-map" className="panel-cut order-2 min-w-0 scroll-mt-40 border border-line-strong bg-surface/60 lg:order-1">
         <JobMapStage mapView={mapView} activeJobCount={activeJobCount} />
       </div>
 
       <NotificationsPanel items={latest} viewAllTo="/office/notifications" className="order-1 lg:order-2" />
 
-      <div className="order-3 grid gap-5 lg:col-span-2 lg:grid-cols-2">
+      <div className="order-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 lg:col-span-2 lg:grid-cols-2">
         <Panel title="Recent Jobs" icon={<LayersIcon />} bodyClassName="p-0">
           {jobs.length === 0 ? (
             <div className="p-4">

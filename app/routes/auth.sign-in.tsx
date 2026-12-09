@@ -138,17 +138,19 @@ export default function SignIn({ loaderData }: Route.ComponentProps) {
 
   return (
     <main data-theme="daylight" className="grid min-h-dvh bg-brand lg:grid-cols-2">
-      <div className="relative min-h-56 overflow-hidden bg-brand sm:min-h-72 lg:min-h-dvh">
-        {brand !== null && brand.signInImage !== null && (
-          <>
-            <img src={brand.signInImage} alt="" className="absolute inset-0 size-full object-cover" />
-            {/* Keeps the wordmark readable over any picture. */}
-            <div aria-hidden="true" className="absolute inset-x-0 top-0 h-48 bg-linear-to-b from-brand/90 via-brand/55 to-transparent" />
-          </>
-        )}
+      {/* Phones: the wordmark on its own navy band with the picture below it (locked mockup). Desktop: the
+          wordmark over the picture, which fills the column. */}
+      <div className="relative flex flex-col overflow-hidden bg-brand lg:min-h-dvh">
         <div className="relative z-[1] p-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:p-12">
           {brand !== null && <Wordmark brand={brand} surface="dark" size="lg" className="text-brand-ink" />}
         </div>
+        {brand !== null && brand.signInImage !== null && (
+          <div className="relative h-56 sm:h-72 lg:absolute lg:inset-0 lg:h-auto">
+            <img data-sign-in-picture="" src={brand.signInImage} alt="" className="absolute inset-0 size-full object-cover" />
+            {/* Keeps the wordmark readable over any picture on desktop. */}
+            <div aria-hidden="true" className="absolute inset-x-0 top-0 hidden h-48 bg-linear-to-b from-brand/90 via-brand/55 to-transparent lg:block" />
+          </div>
+        )}
       </div>
 
       <div

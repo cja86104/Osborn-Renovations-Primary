@@ -10,6 +10,7 @@ import {
   type TestIdentity,
 } from "../integration/support/identities";
 import { signIn } from "./support/auth";
+import { tokenColor } from "./support/style";
 
 let homeowner: TestIdentity;
 let sub: TestIdentity;
@@ -61,4 +62,53 @@ test("the homeowner reaches notifications and signs out from the account menu", 
   await page.getByRole("banner").getByRole("button", { name: /account menu/i }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/auth\/sign-in/);
+});
+
+// Mockup fidelity pass (9 Dec 2026): frame, title bar layout and navigation labels.
+test("the portal sits in a gold frame on desktop", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "desktop layout only");
+  await signIn(page, homeowner);
+  const frame = page.locator("[data-shell-frame]");
+  await expect(frame).toBeVisible();
+  const border = await frame.evaluate((el) => getComputedStyle(el).borderTopColor);
+  expect(border).toBe(await tokenColor(frame, "--color-line-strong"));
+  const box = await frame.boundingBox();
+  expect(box?.x ?? 0).toBeGreaterThanOrEqual(8);
+  expect(box?.y ?? 0).toBeGreaterThanOrEqual(8);
+});
+
+test("on desktop the portal wordmark sits at the left of the title bar", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "desktop layout only");
+  await signIn(page, homeowner);
+  const banner = page.getByRole("banner");
+  const bar = await banner.boundingBox();
+  const wordmark = banner.locator("[data-wordmark]").first();
+  const mark = await wordmark.boundingBox();
+  expect((mark?.x ?? 1000) - (bar?.x ?? 0)).toBeLessThanOrEqual(48);
+  // A logo image must not be stretched across the bar (it would draw itself centred inside the wider box).
+  const stretched = await wordmark.evaluate((el) =>
+    el instanceof HTMLImageElement && el.naturalHeight > 0
+      ? el.getBoundingClientRect().width > (el.naturalWidth / el.naturalHeight) * el.getBoundingClientRect().height + 2
+      : false,
+  );
+  expect(stretched).toBe(false);
+});
+
+test("portal navigation labels are in the interface font, not HUD capitals", async ({ page }) => {
+  await signIn(page, homeowner);
+  const label = page.getByRole("navigation", { name: "Main" }).getByText("Home", { exact: true });
+  const style = await label.evaluate((el) => ({ transform: getComputedStyle(el).textTransform, font: getComputedStyle(el).fontFamily }));
+  expect(style.transform).toBe("none");
+  expect(style.font).toMatch(/^"?Hanken Grotesk/);
+});
+
+test("on a phone the trade partner title bar shows the portal name in full and the trade below the wordmark", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "iphone-webkit", "phone layout only");
+  await signIn(page, sub);
+  const banner = page.getByRole("banner");
+  const portal = banner.getByText("Trade partner portal", { exact: true });
+  expect(await portal.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
+  const mark = await banner.locator("[data-wordmark]").first().boundingBox();
+  const trade = await banner.getByText("Plumbing", { exact: true }).boundingBox();
+  expect(trade?.y ?? 0).toBeGreaterThanOrEqual((mark?.y ?? 0) + (mark?.height ?? 0));
 });

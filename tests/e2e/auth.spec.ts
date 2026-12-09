@@ -63,3 +63,14 @@ test("the sign-in page shows no broken image when no picture is uploaded", async
   );
   expect(broken).toBe(0);
 });
+
+// Mockup fidelity pass (9 Dec 2026): on phones the wordmark has its own navy band above the picture.
+test("on a phone the wordmark sits above the sign-in picture, not on it", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "iphone-webkit", "phone layout only");
+  await page.goto("/auth/sign-in");
+  const picture = page.locator("[data-sign-in-picture]");
+  test.skip((await picture.count()) === 0, "this installation has no sign-in picture uploaded");
+  const mark = await page.locator("[data-wordmark]").first().boundingBox();
+  const pic = await picture.boundingBox();
+  expect((mark?.y ?? 0) + (mark?.height ?? 0)).toBeLessThanOrEqual(pic?.y ?? 0);
+});

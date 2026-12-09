@@ -4,9 +4,12 @@ import { SignOutButton } from "~/components/shell/SignOutButton";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "~/components/ui/sheet";
 import type { NavItem } from "~/lib/auth/nav";
 import { cn } from "~/lib/utils";
-import { RailIcon } from "./RailIcons";
+import { LineIcon } from "~/components/shell/LineIcons";
 
-const TAB = "relative flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 px-1 text-ink-muted hover:text-ink";
+// Mockup phone bar: flat line icons and plain labels; the current tab sits in a gold-outlined box.
+const TAB = "relative m-1 flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 rounded-sm border border-transparent px-1 text-ink-muted hover:text-ink";
+const ACTIVE = "border-line-strong bg-(--cc-raised) text-ink";
+const LABEL = "text-[13px] leading-none font-medium";
 
 /**
  * The Command Center bottom bar on phones (locked mockup): Home, Job Map and More. Schedule and Team join it in
@@ -25,18 +28,22 @@ export function CommandPhoneBar({ menu, user }: { menu: NavItem[]; user: { displ
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line-strong bg-(--cc-deep)/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
-      <NavLink to="/office" end className={({ isActive }) => cn(TAB, isActive && "text-ink [&_.plinth]:fill-accent/40")}>
-        <RailIcon icon="home" className="h-9 w-10" />
-        <span className="hud text-[10px] leading-none">Home</span>
+      <NavLink to="/office" end className={({ isActive }) => cn(TAB, isActive && ACTIVE)}>
+        {({ isActive }) => (
+          <>
+            <LineIcon icon="home" className={cn("size-7", isActive && "text-accent")} />
+            <span className={LABEL}>Home</span>
+          </>
+        )}
       </NavLink>
       <Link to="/office#job-map" className={TAB}>
-        <RailIcon icon="job-map" className="h-9 w-10" />
-        <span className="hud text-[10px] leading-none">Job Map</span>
+        <LineIcon icon="job-map" className="size-7" />
+        <span className={LABEL}>Job Map</span>
       </Link>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger className={TAB}>
-          <RailIcon icon="more" className="h-9 w-10" />
-          <span className="hud text-[10px] leading-none">More</span>
+          <LineIcon icon="more" className="size-7" />
+          <span className={LABEL}>More</span>
           {hasNew && (
             <span className="hud absolute top-1 right-[18%] rounded-sm bg-accent px-1 text-[9px] leading-4 font-bold text-accent-ink">New</span>
           )}
