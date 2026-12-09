@@ -7,17 +7,20 @@ import { RailIcon } from "./RailIcons";
  * The Command Center's main navigation: a vertical rail of icon tiles on large screens and a bottom bar on
  * phones. One landmark named "Main" either way.
  */
-export function IconRail({ nav }: { nav: NavItem[] }) {
+export function IconRail({ nav, phoneBar = true }: { nav: NavItem[]; phoneBar?: boolean }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line-strong bg-(--cc-deep)/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:sticky lg:top-(--titlebar-h) lg:z-auto lg:h-[calc(100dvh-var(--titlebar-h))] lg:w-28 lg:shrink-0 lg:flex-col lg:gap-2 lg:border-t-0 lg:border-r lg:border-line lg:bg-transparent lg:px-2 lg:pt-6 lg:pb-6 lg:backdrop-blur-none"
+      className={cn(
+        "fixed inset-x-0 bottom-0 z-30 flex border-t border-line-strong bg-(--cc-deep)/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:sticky lg:top-(--titlebar-h) lg:z-auto lg:h-[calc(100dvh-var(--titlebar-h))] lg:w-28 lg:shrink-0 lg:flex-col lg:gap-2 lg:border-t-0 lg:border-r lg:border-line lg:bg-transparent lg:px-2 lg:pt-6 lg:pb-6 lg:backdrop-blur-none",
+        !phoneBar && "hidden lg:flex",
+      )}
     >
       {nav.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
-          end={item.to === "/office"}
+          end
           className={({ isActive }) =>
             cn(
               "group relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-ink-muted hover:text-ink lg:flex-none lg:py-2",

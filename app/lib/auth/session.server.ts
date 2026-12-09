@@ -1,4 +1,5 @@
 import { data, redirect } from "react-router";
+import { areaRedirect } from "~/lib/auth/areas";
 import type { AppRole } from "~/lib/auth/roles";
 import { amrMethods, signInMethodAllowed } from "~/lib/auth/sign-in-method";
 import { createSupabaseServerClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
@@ -74,10 +75,16 @@ export async function requireUser(request: Request): Promise<RequiredSession> {
   };
 }
 
-/** Like requireUser, but answers 403 when the visitor's role is not in `roles`. */
+/**
+ * Like requireUser, but for a visitor whose role is not in `roles`: someone from another area is sent to the same
+ * page in their own area or their home (the area layout does the same, and this loader runs alongside it); a role
+ * of this area without the right (office on an owner-only page) gets 403.
+ */
 export async function requireRole(request: Request, roles: readonly AppRole[]): Promise<RequiredSession> {
   const session = await requireUser(request);
   if (!roles.includes(session.user.role)) {
+    const elsewhere = areaRedirect(session.user.role, new URL(request.url).pathname.replace(/\.data$/, ""));
+    if (elsewhere !== null) throw redirect(elsewhere, { headers: session.headers });
     throw data("You don't have access to this page.", { status: 403, headers: session.headers });
   }
   return session;

@@ -138,7 +138,7 @@ Chris commits; check `git status`. Never commit `Osborn-Renovations-Primary.zip`
 - Authorization lives in Postgres (RLS, security-definer functions, column UPDATE grants) and in storage policies.
 - Production `cggyplbjclillyggwuts` is never touched. Osborn Testing is `xyxmvyqemvuffzfceodn`.
 - Fix every review finding. Keep `CLAUDE.md` current. Use the superpowers workflow.
-- Homeowners and subs sign in by email link only. Owner and office get the Command Center theme; everyone else gets daylight.
+- Homeowners and subs sign in by email link only. Every screen matches its locked mockup (`docs/design/2026-12-08-locked-mockups/`): owner/office Command Center at `/office`, homeowner dark portal at `/portal`, sub dark trade partner portal at `/sub`, crew daylight at `/field`. Cut corners stay.
 
 ## After the review
 1. Confirm the full suite is green.
@@ -148,3 +148,11 @@ Chris commits; check `git status`. Never commit `Osborn-Renovations-Primary.zip`
    - **Task 12:** PWA manifest and icons, from the published logo derivative.
    - **Task 13:** Permission proof, iPhone check and the Phase 1 report.
 4. Later, at production commissioning: the off-site backup job.
+
+## Role screens redesign (8 Dec 2026, evening)
+Chris locked five mockups (Command Center, homeowner portal, trade partner portal, crew phone, sign-in). Spec `docs/superpowers/specs/2026-12-08-role-screens-redesign-design.md`, plan `docs/superpowers/plans/2026-12-08-role-screens-redesign.md`, ledger `.superpowers/sdd/2026-12-08-role-screens-redesign/progress.md` (all rulings there). Built natively, uncommitted:
+- Role areas and guards (`app/lib/auth/areas.ts`, `area-guard.server.ts`), routes `portal`, `sub`, `field`; old `/office…` links land in the reader's own area.
+- Migration **0016** `brand_assets_and_areas`: logo for dark backgrounds, app icon, sign-in picture (owner uploads in Company settings → Brand art); `company_public` shows their public paths; adopted art protected from the discard rule; job-added notifications link to the member's area. Next migration: **0018** (0017 grants EXECUTE on public_site_path so company_public works for anon and signed-in readers).
+- Shells: Command Center title bar (wordmark centered, 12-hour clock, account circle), phone bar Home/Job Map/More; dark `PortalShell`; daylight field shell with side rail on desktop; new sign-in; Panel titles in Playfair Display. Terrain relief, HQ pin, north arrow, mile scale on the map.
+- Osborn wordmark/icon PNGs for upload: `docs/design/2026-12-08-locked-mockups/osborn-wordmark-tan.png` (logo on dark), `osborn-wordmark-navy.png` (logo), `osborn-icon.png` (icon) — awaiting Chris's approval. Larger sign-in picture coming from Chris.
+- Removed: `app/lib/theme/shell-theme.ts`, `tests/unit/shell-theme.test.ts`, `app/components/shell/YourJobsPanel.tsx`. Final whole-change review done; all 11 findings fixed (ledger).

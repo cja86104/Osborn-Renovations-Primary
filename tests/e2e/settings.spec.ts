@@ -20,6 +20,9 @@ type Saved = {
   payment_terms: string | null;
   deposit_rules: string | null;
   logo_file_id: string | null;
+  logo_dark_file_id: string | null;
+  icon_file_id: string | null;
+  sign_in_image_file_id: string | null;
   notification_defaults: Json;
   insurer_name: string | null;
   insurer_policy_number: string | null;
@@ -54,7 +57,7 @@ test.beforeAll(async () => {
   const settings = await admin
     .from("company_settings")
     .select(
-      "brand_primary, dba, contract_boilerplate, warranty_terms, payment_terms, deposit_rules, logo_file_id, notification_defaults, insurer_name, insurer_policy_number, map_center_lat, map_center_lng, map_zoom",
+      "brand_primary, dba, contract_boilerplate, warranty_terms, payment_terms, deposit_rules, logo_file_id, logo_dark_file_id, icon_file_id, sign_in_image_file_id, notification_defaults, insurer_name, insurer_policy_number, map_center_lat, map_center_lng, map_zoom",
     )
     .single();
   if (settings.error !== null) throw settings.error;
@@ -91,6 +94,9 @@ test.afterAll(async () => {
           payment_terms: saved.payment_terms,
           deposit_rules: saved.deposit_rules,
           logo_file_id: saved.logo_file_id,
+          logo_dark_file_id: saved.logo_dark_file_id,
+          icon_file_id: saved.icon_file_id,
+          sign_in_image_file_id: saved.sign_in_image_file_id,
           notification_defaults: saved.notification_defaults ?? {},
           insurer_name: saved.insurer_name,
           insurer_policy_number: saved.insurer_policy_number,
@@ -192,11 +198,11 @@ test("office sees financial settings read-only and cannot save them", async ({ p
   expect(response.status()).toBe(403);
 });
 
-test("crew get 403 on every settings page", async ({ page }) => {
+test("crew opening any settings page are sent to their Today page", async ({ page }) => {
   await signInThroughUi(page, crew);
   for (const path of SETTINGS_PAGES) {
-    const response = await page.goto(path);
-    expect(response?.status(), path).toBe(403);
+    await page.goto(path);
+    await expect(page, path).toHaveURL(/\/field$/);
   }
 });
 
@@ -330,7 +336,7 @@ test("the owner uploads a company logo", async ({ page }) => {
   await signInThroughUi(page, owner);
   await page.goto("/office/settings");
   await page.getByLabel("Company logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
-  await page.getByRole("button", { name: "Upload logo" }).click();
+  await page.getByRole("button", { name: "Upload logo", exact: true }).click();
   await expect(page.getByText("Logo saved.")).toBeVisible();
 
   const admin = adminClient();
@@ -360,11 +366,40 @@ test("a logo over the size limit is refused with a message and nothing changes",
   await page
     .getByLabel("Company logo")
     .setInputFiles({ name: "huge.png", mimeType: "image/png", buffer: Buffer.alloc(LOGO_MAX_BYTES + 1, 1) });
-  await page.getByRole("button", { name: "Upload logo" }).click();
+  await page.getByRole("button", { name: "Upload logo", exact: true }).click();
   await expect(page.getByText(`Logos can be up to ${LOGO_MAX_LABEL}.`)).toBeVisible();
   const after = await adminClient().from("company_settings").select("logo_file_id").single();
   check("read logo", after);
   expect(after.data?.logo_file_id).toBe(before.data?.logo_file_id);
+});
+
+for (const art of [
+  { label: "Logo on dark backgrounds", button: "Upload logo for dark backgrounds", saved: "Logo for dark backgrounds saved.", column: "logo_dark_file_id" },
+  { label: "App icon", button: "Upload app icon", saved: "App icon saved.", column: "icon_file_id" },
+  { label: "Sign-in picture", button: "Upload sign-in picture", saved: "Sign-in picture saved.", column: "sign_in_image_file_id" },
+] as const) {
+  test(`the owner uploads the ${art.label.toLowerCase()} and sees it`, async ({ page }) => {
+    const png = await sharp({ create: { width: 64, height: 64, channels: 4, background: "#C8A878" } }).png().toBuffer();
+    await signInThroughUi(page, owner);
+    await page.goto("/office/settings");
+    await page.getByLabel(art.label, { exact: true }).setInputFiles({ name: "art.png", mimeType: "image/png", buffer: png });
+    await page.getByRole("button", { name: art.button }).click();
+    await expect(page.getByText(art.saved)).toBeVisible();
+    const row = await adminClient().from("company_settings").select("logo_dark_file_id, icon_file_id, sign_in_image_file_id").single();
+    check("read brand art", row);
+    const fileId = row.data?.[art.column] ?? null;
+    expect(fileId).not.toBeNull();
+    const preview = page.getByRole("img", { name: art.label, exact: true });
+    await expect(preview).toBeVisible();
+    expect(await preview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  });
+}
+
+test("office sees the brand art but no upload controls", async ({ page }) => {
+  await signInThroughUi(page, office);
+  await page.goto("/office/settings");
+  await expect(page.getByRole("heading", { name: "Brand art" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Upload / })).toHaveCount(0);
 });
 
 test("the owner sets the map location from the picker and the home map opens there", async ({ page }) => {

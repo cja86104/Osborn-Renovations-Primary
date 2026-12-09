@@ -203,35 +203,63 @@ export async function getCompanySettings(ctx: ServerCtx): Promise<CompanySetting
   return data;
 }
 
+/** The pieces of brand art company settings hold (0016), and the column each one lives in. */
+export type BrandSlot = "logo" | "logo_dark" | "icon" | "sign_in_image";
+
+const BRAND_SLOTS = {
+  logo: { label: "logo", labelPlural: "Logos" },
+  logo_dark: { label: "logo for dark backgrounds", labelPlural: "Logos" },
+  icon: { label: "app icon", labelPlural: "Icons" },
+  sign_in_image: { label: "sign-in picture", labelPlural: "Pictures" },
+} as const satisfies Record<BrandSlot, { label: string; labelPlural: string }>;
+
+type CompanySettingsUpdate = Database["public"]["Tables"]["company_settings"]["Update"];
+
+/** The company settings change that puts `fileId` in a brand slot. */
+function brandSlotUpdate(slot: BrandSlot, fileId: string): CompanySettingsUpdate {
+  switch (slot) {
+    case "logo":
+      return { logo_file_id: fileId };
+    case "logo_dark":
+      return { logo_dark_file_id: fileId };
+    case "icon":
+      return { icon_file_id: fileId };
+    case "sign_in_image":
+      return { sign_in_image_file_id: fileId };
+  }
+}
+
 /**
- * Stores a new company logo: the original stays a private staff file and only its EXIF-free derivatives are
- * published in the public-site bucket. `logo_file_id` points at the published 1600 px copy that the website,
- * documents and app icons use. If the company row can't take the new logo, the upload is removed again.
+ * Stores a new piece of company brand art: the original stays a private staff file and only its EXIF-free
+ * derivatives are published in the public-site bucket. The slot's column points at the published 1600 px copy
+ * that the website, documents, app icons and screens use. If the company row can't take it, the upload is
+ * removed again.
  */
-export async function saveCompanyLogo(ctx: ServerCtx, bytes: Buffer, originalName: string | null): Promise<string> {
-  if (bytes.length === 0) throw new UploadError("empty", "Choose a logo file first.");
-  if (bytes.length > LOGO_MAX_BYTES) throw new UploadError("too_large", `Logos can be up to ${LOGO_MAX_LABEL}.`);
+export async function saveBrandAsset(ctx: ServerCtx, slot: BrandSlot, bytes: Buffer, originalName: string | null): Promise<string> {
+  const { label, labelPlural } = BRAND_SLOTS[slot];
+  if (bytes.length === 0) throw new UploadError("empty", `Choose a ${label} file first.`);
+  if (bytes.length > LOGO_MAX_BYTES) throw new UploadError("too_large", `${labelPlural} can be up to ${LOGO_MAX_LABEL}.`);
   const type = await detectAllowedType(bytes);
   if (type === null || type === "application/pdf") {
-    throw new UploadError("unsupported_type", "Upload the logo as a JPEG, PNG or WebP image.");
+    throw new UploadError("unsupported_type", `Upload the ${label} as a JPEG, PNG or WebP image.`);
   }
   const uploaded = await uploadFile(ctx, { bytes, originalName, jobId: null, audience: "staff", publishToSite: true });
   const published = uploaded.derivatives.find((d) => d.variant === "w1600");
   if (published === undefined) {
-    const failure = new UploadError("storage_failed", "The logo couldn't be prepared. Please try again.");
+    const failure = new UploadError("storage_failed", `The ${label} couldn't be prepared. Please try again.`);
     await discardAfterFailure(ctx, uploaded.files, failure);
     throw failure;
   }
   const saved = await ctx.supabase
     .from("company_settings")
-    .update({ logo_file_id: published.id, updated_by: ctx.user.id })
+    .update({ ...brandSlotUpdate(slot, published.id), updated_by: ctx.user.id })
     .eq("id", true)
     .select("id");
   const failure =
     saved.error !== null
       ? saved.error
       : saved.data.length !== 1
-        ? new UploadError("not_allowed", "Only the owner can change the company logo.")
+        ? new UploadError("not_allowed", `Only the owner can change the company ${label}.`)
         : null;
   if (failure !== null) {
     await discardAfterFailure(ctx, uploaded.files, failure);

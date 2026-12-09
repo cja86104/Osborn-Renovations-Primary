@@ -1,14 +1,16 @@
-import { data, Form, redirect, useActionData, useNavigation } from "react-router";
+import { data, Form, Link, redirect, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
-import { AuthFrame, FormMessage } from "~/components/shell/AuthFrame";
+import { Wordmark } from "~/components/brand/Wordmark";
+import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { safeRedirectPath } from "~/lib/auth/redirects";
 import { signOutThisDevice } from "~/lib/auth/session.server";
 import { signInMethodAllowed } from "~/lib/auth/sign-in-method";
-import { getCompanyDisplayName } from "~/lib/company.server";
+import { getBrand } from "~/lib/brand.server";
 import { getServerEnv } from "~/lib/env.server";
+import { signInMethodParam } from "~/lib/search-params";
 import { createSupabaseServerClient } from "~/lib/supabase/server.server";
 import type { Route } from "./+types/auth.sign-in";
 
@@ -21,7 +23,7 @@ const REASONS = {
 } as const;
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: loaderData.companyName !== null ? `Sign in · ${loaderData.companyName}` : "Sign in" }];
+  return [{ title: loaderData.brand !== null ? `Sign in · ${loaderData.brand.name}` : "Sign in" }];
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -36,7 +38,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const reasonParam = url.searchParams.get("reason");
   const reason =
     reasonParam === "inactive" || reasonParam === "link-expired" || reasonParam === "email-link" ? REASONS[reasonParam] : null;
-  return data({ companyName: await getCompanyDisplayName(supabase), next, reason }, { headers });
+  const method = signInMethodParam(url);
+  return data({ brand: await getBrand(supabase), next, reason, method }, { headers });
 }
 
 const passwordSchema = z.object({
@@ -105,65 +108,111 @@ export async function action({ request }: Route.ActionArgs) {
   return data<ActionResult>({ form: "link", sent: true }, { headers });
 }
 
+/** The envelope on the primary button (locked sign-in mockup). */
+function EnvelopeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6 shrink-0" aria-hidden="true" focusable="false">
+      <rect x="3" y="5.5" width="18" height="13" rx="1" fill="none" stroke="var(--color-accent)" strokeWidth="1.6" />
+      <path d="m3.5 6.5 8.5 6.5 8.5-6.5" fill="none" stroke="var(--color-accent)" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+/**
+ * Sign-in (locked mockup): the company's picture and wordmark on navy beside a paper form. The email link comes
+ * first, for everyone; staff open the password form through "Staff password sign-in".
+ */
 export default function SignIn({ loaderData }: Route.ComponentProps) {
+  const { brand, next, reason, method } = loaderData;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busyIntent = navigation.state !== "idle" ? navigation.formData?.get("intent") : null;
+  const showPassword = method === "password" || result?.form === "password";
+  const keep = (extra: Record<string, string>) => {
+    const params = new URLSearchParams(extra);
+    if (next !== "/office") params.set("next", next);
+    const query = params.toString();
+    return query === "" ? "/auth/sign-in" : `/auth/sign-in?${query}`;
+  };
 
   return (
-    <AuthFrame companyName={loaderData.companyName}>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-3xl">Sign in</h1>
-          <p className="text-[15px] text-ink-muted">Staff can use a password or an email link.</p>
+    <main data-theme="daylight" className="grid min-h-dvh bg-brand lg:grid-cols-2">
+      <div className="relative min-h-56 overflow-hidden bg-brand sm:min-h-72 lg:min-h-dvh">
+        {brand !== null && brand.signInImage !== null && (
+          <>
+            <img src={brand.signInImage} alt="" className="absolute inset-0 size-full object-cover" />
+            {/* Keeps the wordmark readable over any picture. */}
+            <div aria-hidden="true" className="absolute inset-x-0 top-0 h-48 bg-linear-to-b from-brand/90 via-brand/55 to-transparent" />
+          </>
+        )}
+        <div className="relative z-[1] p-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:p-12">
+          {brand !== null && <Wordmark brand={brand} surface="dark" size="lg" className="text-brand-ink" />}
         </div>
-
-        {loaderData.reason !== null && <FormMessage tone="info">{loaderData.reason}</FormMessage>}
-
-        <Form method="post" className="flex flex-col gap-4">
-          <input type="hidden" name="intent" value="password" />
-          <input type="hidden" name="next" value={loaderData.next} />
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="password-email">Email</Label>
-            <Input id="password-email" name="email" type="email" autoComplete="email" inputMode="email" required />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="password">Password</Label>
-            <Input id="password" name="password" type="password" autoComplete="current-password" required />
-          </div>
-          {result?.form === "password" && result.error !== undefined && (
-            <FormMessage tone="error">{result.error}</FormMessage>
-          )}
-          <Button type="submit" size="lg" disabled={busyIntent === "password"}>
-            {busyIntent === "password" ? "Signing in…" : "Sign in"}
-          </Button>
-        </Form>
-
-        <div className="flex items-center gap-3 text-sm text-ink-muted" aria-hidden="true">
-          <span className="h-px flex-1 bg-line" />
-          or
-          <span className="h-px flex-1 bg-line" />
-        </div>
-
-        <Form method="post" className="flex flex-col gap-4">
-          <input type="hidden" name="intent" value="link" />
-          <input type="hidden" name="next" value={loaderData.next} />
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="link-email">Email me a sign-in link</Label>
-            <p className="text-sm text-ink-muted">Homeowners and trade partners sign in this way.</p>
-            <Input id="link-email" name="email" type="email" autoComplete="email" inputMode="email" required />
-          </div>
-          {result?.form === "link" && result.error !== undefined && <FormMessage tone="error">{result.error}</FormMessage>}
-          {result?.form === "link" && result.sent === true && (
-            <FormMessage tone="info">
-              If that address has an account, a sign-in link is on its way. It works once and expires within an hour.
-            </FormMessage>
-          )}
-          <Button type="submit" variant="secondary" size="lg" disabled={busyIntent === "link"}>
-            {busyIntent === "link" ? "Sending…" : "Send link"}
-          </Button>
-        </Form>
       </div>
-    </AuthFrame>
+
+      <div
+        className="flex flex-col justify-center bg-paper px-6 pt-10 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:px-10 lg:px-16"
+        style={{ clipPath: "polygon(0 0, calc(100% - 48px) 0, 100% 48px, 100% 100%, 0 100%)" }}
+      >
+        <div className="mx-auto flex w-full max-w-md flex-col gap-6">
+          <div className="flex flex-col gap-4 border-b border-accent pb-5">
+            <h1 className="m-0 font-heading text-6xl leading-none font-normal text-ink italic lg:text-7xl">Sign in</h1>
+          </div>
+
+          {reason !== null && <FormMessage tone="info">{reason}</FormMessage>}
+
+          {showPassword ? (
+            <Form method="post" className="flex flex-col gap-4">
+              <input type="hidden" name="intent" value="password" />
+              <input type="hidden" name="next" value={next} />
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="password-email">Email</Label>
+                <Input id="password-email" name="email" type="email" autoComplete="email" inputMode="email" required />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="password">Password</Label>
+                <Input id="password" name="password" type="password" autoComplete="current-password" required />
+              </div>
+              {result?.form === "password" && result.error !== undefined && <FormMessage tone="error">{result.error}</FormMessage>}
+              <Button type="submit" size="lg" disabled={busyIntent === "password"}>
+                {busyIntent === "password" ? "Signing in…" : "Sign in"}
+              </Button>
+              <Link to={keep({})} className="inline-flex min-h-11 items-center text-[17px] text-ink underline underline-offset-4">
+                Use an email link instead
+              </Link>
+            </Form>
+          ) : (
+            <Form method="post" className="flex flex-col gap-4">
+              <input type="hidden" name="intent" value="link" />
+              <input type="hidden" name="next" value={next} />
+              <p className="m-0 text-xl text-ink">Enter your email to receive a sign-in link.</p>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="link-email">Email address</Label>
+                <Input id="link-email" name="email" type="email" autoComplete="email" inputMode="email" required />
+              </div>
+              {result?.form === "link" && result.error !== undefined && <FormMessage tone="error">{result.error}</FormMessage>}
+              {result?.form === "link" && result.sent === true && (
+                <FormMessage tone="info">
+                  If that address has an account, a sign-in link is on its way. It works once and expires within an hour.
+                </FormMessage>
+              )}
+              <Button type="submit" size="lg" className="min-h-14 gap-3 text-lg" disabled={busyIntent === "link"}>
+                <EnvelopeIcon />
+                {busyIntent === "link" ? "Sending…" : "Email me a sign-in link"}
+              </Button>
+              <p className="m-0 text-[15px] text-ink-muted">For homeowners, trade partners, and staff.</p>
+              <div className="border-t border-accent pt-5">
+                <Link
+                  to={keep({ method: "password" })}
+                  className="inline-flex min-h-11 items-center gap-2 text-lg font-semibold text-ink no-underline hover:text-accent"
+                >
+                  Staff password sign-in <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+            </Form>
+          )}
+        </div>
+      </div>
+    </main>
   );
 }

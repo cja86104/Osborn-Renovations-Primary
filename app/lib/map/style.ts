@@ -12,6 +12,20 @@ export const ATTRIBUTION =
   '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> ' +
   'Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 
+/**
+ * Elevation for the relief: the AWS Open Data Terrain Tiles (Mapzen Joerd, Terrarium encoding). Free, no key;
+ * attribution is required for display (https://registry.opendata.aws/terrain-tiles/). Checked 8 Dec 2026.
+ */
+export const TERRAIN_TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+export const TERRAIN_ATTRIBUTION =
+  'Terrain: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen Terrain Tiles on AWS</a>';
+
+/** True for a MapLibre error raised by the terrain source: relief is optional, so the map carries on without it. */
+export function isTerrainError(event: object): boolean {
+  // MapLibre adds sourceId to errors raised while loading a source's tiles; the event type does not declare it.
+  return "sourceId" in event && event.sourceId === "terrain";
+}
+
 /** The map's colors, shared by the 3D style and the flat (no-WebGL) map. */
 export const MAP_COLORS = {
   background: "#081426",
@@ -23,6 +37,9 @@ export const MAP_COLORS = {
   roadMajor: "rgba(239, 230, 214, 0.32)",
   highway: "rgba(200, 168, 120, 0.6)",
   label: "#A9B6C8",
+  reliefShadow: "#050d1a",
+  reliefHighlight: "rgba(200, 168, 120, 0.55)",
+  reliefAccent: "#0a1830",
 } as const;
 
 /** OpenFreeMap / OpenMapTiles road and place classes drawn on the map. */
@@ -42,6 +59,14 @@ export function commandMapStyle(): StyleSpecification {
     glyphs: OPENFREEMAP_GLYPHS,
     sources: {
       openmaptiles: { type: "vector", url: OPENFREEMAP_TILES, attribution: ATTRIBUTION },
+      terrain: {
+        type: "raster-dem",
+        tiles: [TERRAIN_TILES],
+        encoding: "terrarium",
+        tileSize: 256,
+        maxzoom: 15,
+        attribution: TERRAIN_ATTRIBUTION,
+      },
     },
     layers: [
       { id: "background", type: "background", paint: { "background-color": MAP_COLORS.background } },
@@ -51,6 +76,19 @@ export function commandMapStyle(): StyleSpecification {
         source: "openmaptiles",
         "source-layer": "landcover",
         paint: { "fill-color": MAP_COLORS.land, "fill-opacity": 0.8 },
+      },
+      {
+        // Dark relief lit in tan from the northwest, like the locked mockup's terrain.
+        id: "hillshade",
+        type: "hillshade",
+        source: "terrain",
+        paint: {
+          "hillshade-shadow-color": MAP_COLORS.reliefShadow,
+          "hillshade-highlight-color": MAP_COLORS.reliefHighlight,
+          "hillshade-accent-color": MAP_COLORS.reliefAccent,
+          "hillshade-exaggeration": 0.65,
+          "hillshade-illumination-direction": 315,
+        },
       },
       {
         id: "residential",

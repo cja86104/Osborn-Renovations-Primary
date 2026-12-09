@@ -1,13 +1,15 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { useMemo, useRef } from "react";
-import { Map } from "react-map-gl/maplibre";
+import { useMemo, useRef, useState } from "react";
+import { Map, Marker, ScaleControl } from "react-map-gl/maplibre";
 import { Canvas } from "react-three-map/maplibre";
 import type { MapView } from "~/lib/map/map-view";
 import { accentColor } from "~/lib/map/accent-color";
-import { commandMapStyle } from "~/lib/map/style";
+import { commandMapStyle, isTerrainError } from "~/lib/map/style";
 import { CompanyBeacon } from "./CompanyBeacon";
+import { HqMarker } from "./HqMarker";
+import { NorthArrow } from "./NorthArrow";
 
 // MapLibre works out its worker's address at runtime from its own file location, which Vite cannot see:
 // after bundling (and in the dev dependency cache) that file is not next to it. Point MapLibre at the
@@ -18,12 +20,14 @@ type JobMapProps = { mapView: MapView; reducedMotion: boolean; touch: boolean; o
 
 /**
  * The MapLibre map behind the Command Center stage. Client-only (loaded through React.lazy). Tile or style
- * failures are reported once to the console and never thrown, so the stage and its overlay always stay up.
+ * failures are reported once to the console and never thrown, so the stage and its overlay always stay up; terrain
+ * failures are not reported at all (the relief is optional).
  */
 export default function JobMap({ mapView, reducedMotion, touch, onBeaconReady }: JobMapProps) {
   const style = useMemo(() => commandMapStyle(), []);
   const color = useMemo(() => accentColor(), []);
   const warned = useRef(false);
+  const [bearing, setBearing] = useState(-20);
   return (
     <Map
       initialViewState={{
@@ -33,6 +37,9 @@ export default function JobMap({ mapView, reducedMotion, touch, onBeaconReady }:
         pitch: 55,
         bearing: -20,
       }}
+      onRotate={(event) => {
+        setBearing(event.viewState.bearing);
+      }}
       mapStyle={style}
       attributionControl={{ compact: false }}
       // On touch screens one finger scrolls the page; the map moves with two (MapLibre shows a hint).
@@ -40,6 +47,8 @@ export default function JobMap({ mapView, reducedMotion, touch, onBeaconReady }:
       fadeDuration={reducedMotion ? 0 : 300}
       style={{ width: "100%", height: "100%" }}
       onError={(event) => {
+        // Relief is optional: when the terrain tiles are slow or unreachable the map simply goes without it.
+        if (isTerrainError(event)) return;
         if (warned.current) return;
         warned.current = true;
         console.warn("Job map could not load part of the map:", event.error.message);
@@ -52,6 +61,13 @@ export default function JobMap({ mapView, reducedMotion, touch, onBeaconReady }:
       >
         <CompanyBeacon color={color} reducedMotion={reducedMotion} onFirstFrame={onBeaconReady} />
       </Canvas>
+      <Marker longitude={mapView.lng} latitude={mapView.lat} anchor="left">
+        <HqMarker />
+      </Marker>
+      <ScaleControl unit="imperial" position="bottom-left" maxWidth={160} />
+      <div className="absolute bottom-12 left-3">
+        <NorthArrow bearing={bearing} />
+      </div>
     </Map>
   );
 }

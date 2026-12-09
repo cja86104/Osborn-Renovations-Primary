@@ -26,13 +26,14 @@ test("owner gets the Command Center look", async ({ page }) => {
   await expect(page.locator('[data-theme="command"]')).toBeVisible();
 });
 
-test("the title bar clock shows the time without a hydration error", async ({ page }) => {
+test("the title bar clock shows the time without a hydration error", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "iphone-webkit", "desktop title bar; phones use More and show no clock (mockup)");
   const consoleErrors: string[] = [];
   page.on("console", (msg) => {
     if (msg.type() === "error" || msg.type() === "warning") consoleErrors.push(msg.text());
   });
   await signInThroughUi(page, owner);
-  await expect(page.getByRole("banner").locator("time").first()).toHaveText(/^\d{2}:\d{2}:\d{2}$/, { timeout: 3_000 });
+  await expect(page.getByRole("banner").locator("time").first()).toHaveText(/^\d{1,2}:\d{2}\s?(AM|PM)$/, { timeout: 3_000 });
   expect(consoleErrors.filter((t) => /hydrat|didn't match|did not match|#418|#419|#425/i.test(t))).toEqual([]);
 });
 
@@ -77,7 +78,7 @@ test("crew navigation targets are at least 48px tall on a phone", async ({ page 
   test.skip(testInfo.project.name !== "iphone-webkit", "phone layout only");
   await signInThroughUi(page, crew);
   const links = page.getByRole("navigation", { name: "Main" }).getByRole("link");
-  await expect(links).toHaveCount(2);
+  await expect(links).toHaveCount(1);
   for (const link of await links.all()) {
     const box = await link.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(48);
@@ -99,42 +100,86 @@ test("the owner's notifications sit in a Command Center panel", async ({ page })
   await expect(page.getByRole("heading", { name: /^notifications$/i })).toHaveCount(1);
 });
 
-test("the owner can sign out from the title bar", async ({ page }) => {
+test("the owner can sign out from the account menu", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "iphone-webkit", "desktop title bar; phones use More and show no clock (mockup)");
   await signInThroughUi(page, owner);
-  await page.getByRole("banner").getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("banner").getByRole("button", { name: /account menu/i }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/auth\/sign-in/);
 });
 
-test("crew can sign out from the title bar", async ({ page }) => {
+test("the Command Center title bar matches the mockup: title, wordmark, 12-hour clock", async ({ page }, testInfo) => {
+  await signInThroughUi(page, owner);
+  const banner = page.getByRole("banner");
+  await expect(banner.getByText("Command Center", { exact: true })).toBeVisible();
+  if (testInfo.project.name !== "iphone-webkit") await expect(banner.locator("time").first()).toHaveText(/(AM|PM)$/);
+});
+
+test("the owner's account menu holds Notifications, Account, Settings and Sign out", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "iphone-webkit", "desktop title bar; phones use More and show no clock (mockup)");
+  await signInThroughUi(page, owner);
+  await page.getByRole("banner").getByRole("button", { name: /account menu/i }).click();
+  for (const name of ["Notifications", "Account", "Settings", "Sign out"]) {
+    await expect(page.getByRole("menuitem", { name })).toBeVisible();
+  }
+});
+
+test("office has no Settings in the account menu", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "iphone-webkit", "desktop title bar; phones use More and show no clock (mockup)");
+  const office = await createIdentity({ role: "office", displayName: "Menu Office" });
+  await signInThroughUi(page, office);
+  await page.getByRole("banner").getByRole("button", { name: /account menu/i }).click();
+  await expect(page.getByRole("menuitem", { name: "Notifications" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Settings" })).toHaveCount(0);
+});
+
+test("crew can sign out from the title bar's account menu", async ({ page }) => {
   await signInThroughUi(page, crew);
-  const button = page.getByRole("banner").getByRole("button", { name: "Sign out" });
+  const button = page.getByRole("banner").getByRole("button", { name: /account menu/i });
   const box = await button.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   await button.click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/auth\/sign-in/);
 });
 
-test("the owner home shows the Command Center panels with real data", async ({ page }) => {
+test("the owner home shows the mockup's Phase 1 panels with real data", async ({ page }) => {
   await createJob("Panel Test Job");
   await signInThroughUi(page, owner);
-  for (const title of ["Today", "Notifications", "Jobs", "Team"]) {
-    await expect(page.locator("section.panel-cut h2", { hasText: new RegExp(`^${title}$`, "i") })).toBeVisible();
+  for (const title of ["Notifications", "Recent Jobs", "Job Status"]) {
+    await expect(page.locator("section.panel-cut h2", { hasText: new RegExp(`^${title}$`) })).toBeVisible();
   }
-  const team = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: /^team$/i }) });
-  await expect(team.getByRole("listitem").filter({ hasText: /^Owner\s*[1-9]\d*$/ })).toHaveCount(1);
-  await expect(team).not.toContainText("Homeowner");
-  await expect(team).not.toContainText("Trade partner");
-  const jobs = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: /^jobs$/i }) });
-  await expect(jobs.getByRole("listitem").filter({ hasText: /^Pre-construction\s*[1-9]\d*$/ })).toHaveCount(1);
+  // Today and Team come with their real content in Phases 7–8; nothing stands in for them now.
+  for (const title of ["Today", "Team"]) {
+    await expect(page.locator("section.panel-cut h2", { hasText: new RegExp(`^${title}$`, "i") })).toHaveCount(0);
+  }
+  const recent = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: /^Recent Jobs$/ }) });
+  await expect(recent.getByRole("listitem").filter({ hasText: "Panel Test Job" })).toContainText("Pre-construction");
+  const status = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: /^Job Status$/ }) });
+  await expect(status.getByRole("listitem").filter({ hasText: /^Pre-construction\s*[1-9]\d*$/ })).toHaveCount(1);
   const text = await page.locator("main").innerText();
   expect(text).not.toMatch(/\bnull\b|\bundefined\b|\bNaN\b/);
 });
 
-test("the owner can reach their account from the phone title bar", async ({ page }, testInfo) => {
+test("on a phone the Command Center bar has Home, Job Map and More; More holds Settings", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "iphone-webkit", "phone layout only");
   await signInThroughUi(page, owner);
-  await page.getByRole("banner").getByRole("link", { name: /your account/i }).click();
+  const bar = page.getByRole("navigation", { name: "Main" });
+  await expect(bar.getByRole("link", { name: "Home" })).toBeVisible();
+  await expect(bar.getByRole("link", { name: "Job Map" })).toBeVisible();
+  await bar.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Sign out" })).toBeVisible();
+});
+
+test("the owner can reach their account from More on a phone", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "iphone-webkit", "phone layout only");
+  await signInThroughUi(page, owner);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "More" }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Account" }).click();
   await expect(page).toHaveURL(/\/office\/account$/);
+  // The sheet closes with the page change instead of covering the new page.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("the desktop rail stays below the title bar when the page scrolls", async ({ page }, testInfo) => {
@@ -144,7 +189,7 @@ test("the desktop rail stays below the title bar when the page scrolls", async (
     window.scrollTo(0, document.documentElement.scrollHeight);
   });
   const banner = await page.getByRole("banner").boundingBox();
-  const home = await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).boundingBox();
+  const home = await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Job map" }).boundingBox();
   expect(home?.y ?? 0).toBeGreaterThanOrEqual((banner?.y ?? 0) + (banner?.height ?? 0) - 1);
 });
 

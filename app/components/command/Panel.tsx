@@ -5,26 +5,41 @@ type PanelProps = {
   title: string;
   /** 1 when the panel is the page's main heading (no separate page title). */
   headingLevel?: 1 | 2;
-  /** Short text or controls on the right of the header bar. */
+  /** A small line icon before the title, as in the locked mockups. */
+  icon?: ReactNode;
+  /** Short text or controls on the right of the header. */
   aside?: ReactNode;
   className?: string;
   bodyClassName?: string;
+  /** Anchor for in-page links (the phone bar's Job Map). */
+  id?: string;
   children: ReactNode;
 };
 
-/** Cut-corner panel with a tan header bar (spec §5.3). Works in both themes through the theme tokens. */
-export function Panel({ title, headingLevel = 2, aside, className, bodyClassName, children }: PanelProps) {
+/**
+ * Cut-corner panel with a serif title over a tan rule (locked mockups, 8 Dec 2026). The cut corners are part of
+ * the approved look and stay as they are. Works in both themes through the theme tokens.
+ */
+export function Panel({ title, headingLevel = 2, icon, aside, className, bodyClassName, id, children }: PanelProps) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
   return (
     <section
+      id={id}
       className={cn(
         "panel-cut relative border border-line bg-surface/80 in-data-[theme=daylight]:border-2 in-data-[theme=daylight]:bg-surface",
         className,
       )}
     >
-      <header className="flex min-h-10 items-center justify-between gap-3 border-b border-line-strong bg-linear-to-r from-accent/30 to-transparent px-4 py-2 in-data-[theme=daylight]:border-b-2 in-data-[theme=daylight]:border-line in-data-[theme=daylight]:from-accent/40">
-        <Heading className="hud m-0 text-[13px] leading-tight font-semibold text-ink">{title}</Heading>
-        {aside !== undefined && <div className="hud text-[11px] text-ink-muted">{aside}</div>}
+      <header className="mx-4 flex min-h-14 items-center justify-between gap-3 border-b border-line-strong pt-3 pb-2 in-data-[theme=daylight]:border-b-2 in-data-[theme=daylight]:border-line">
+        <Heading className="m-0 flex min-w-0 items-center gap-2.5 font-heading text-2xl leading-tight font-normal text-ink">
+          {icon !== undefined && (
+            <span className="flex size-6 shrink-0 items-center justify-center text-ink-muted" aria-hidden="true">
+              {icon}
+            </span>
+          )}
+          <span className="min-w-0 truncate">{title}</span>
+        </Heading>
+        {aside !== undefined && <div className="hud shrink-0 text-[11px] text-ink-muted">{aside}</div>}
       </header>
       <div className={cn("p-4", bodyClassName)}>{children}</div>
     </section>

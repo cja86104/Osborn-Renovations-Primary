@@ -120,7 +120,8 @@ describe("notification email", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]?.to).toBe(person.email);
     expect(sent[0]?.subject).toContain("Notification Email Job");
-    expect(sent[0]?.text).toContain(`${ORIGIN}/office`);
+    // "Added to a job" links to the member's own area (0016); this person is crew.
+    expect(sent[0]?.text).toContain(`${ORIGIN}/field`);
   });
 
   it("is not sent when the person turned email off", async () => {

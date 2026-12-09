@@ -63,19 +63,37 @@ export type Database = {
                   ]
                 },"company_settings": {
                   Row: {
-                    "address_line1": string | null,"address_line2": string | null,"brand_primary": string,"brand_secondary": string,"city": string | null,"contract_boilerplate": string | null,"created_at": string,"dba": string | null,"deposit_rules": string | null,"email": string | null,"id": boolean,"insurer_name": string | null,"insurer_policy_number": string | null,"legal_name": string,"logo_file_id": string | null,"map_center_lat": number | null,"map_center_lng": number | null,"map_zoom": number | null,"notification_defaults": NonNullable<Json>,"payment_terms": string | null,"phone": string | null,"postal_code": string | null,"region": string | null,"timezone": string,"trades": (string)[],"updated_at": string,"updated_by": string | null,"warranty_terms": string | null
+                    "address_line1": string | null,"address_line2": string | null,"brand_primary": string,"brand_secondary": string,"city": string | null,"contract_boilerplate": string | null,"created_at": string,"dba": string | null,"deposit_rules": string | null,"email": string | null,"icon_file_id": string | null,"id": boolean,"insurer_name": string | null,"insurer_policy_number": string | null,"legal_name": string,"logo_dark_file_id": string | null,"logo_file_id": string | null,"map_center_lat": number | null,"map_center_lng": number | null,"map_zoom": number | null,"notification_defaults": NonNullable<Json>,"payment_terms": string | null,"phone": string | null,"postal_code": string | null,"region": string | null,"sign_in_image_file_id": string | null,"timezone": string,"trades": (string)[],"updated_at": string,"updated_by": string | null,"warranty_terms": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_line1"?: string | null,"address_line2"?: string | null,"brand_primary": string,"brand_secondary": string,"city"?: string | null,"contract_boilerplate"?: string | null,"created_at"?: string,"dba"?: string | null,"deposit_rules"?: string | null,"email"?: string | null,"id"?: boolean,"insurer_name"?: string | null,"insurer_policy_number"?: string | null,"legal_name": string,"logo_file_id"?: string | null,"map_center_lat"?: number | null,"map_center_lng"?: number | null,"map_zoom"?: number | null,"notification_defaults"?: NonNullable<Json>,"payment_terms"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"region"?: string | null,"timezone": string,"trades"?: (string)[],"updated_at"?: string,"updated_by"?: string | null,"warranty_terms"?: string | null
+                    "address_line1"?: string | null,"address_line2"?: string | null,"brand_primary": string,"brand_secondary": string,"city"?: string | null,"contract_boilerplate"?: string | null,"created_at"?: string,"dba"?: string | null,"deposit_rules"?: string | null,"email"?: string | null,"icon_file_id"?: string | null,"id"?: boolean,"insurer_name"?: string | null,"insurer_policy_number"?: string | null,"legal_name": string,"logo_dark_file_id"?: string | null,"logo_file_id"?: string | null,"map_center_lat"?: number | null,"map_center_lng"?: number | null,"map_zoom"?: number | null,"notification_defaults"?: NonNullable<Json>,"payment_terms"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"region"?: string | null,"sign_in_image_file_id"?: string | null,"timezone": string,"trades"?: (string)[],"updated_at"?: string,"updated_by"?: string | null,"warranty_terms"?: string | null
                   }
                   Update: {
-                    "address_line1"?: string | null,"address_line2"?: string | null,"brand_primary"?: string,"brand_secondary"?: string,"city"?: string | null,"contract_boilerplate"?: string | null,"created_at"?: string,"dba"?: string | null,"deposit_rules"?: string | null,"email"?: string | null,"id"?: boolean,"insurer_name"?: string | null,"insurer_policy_number"?: string | null,"legal_name"?: string,"logo_file_id"?: string | null,"map_center_lat"?: number | null,"map_center_lng"?: number | null,"map_zoom"?: number | null,"notification_defaults"?: NonNullable<Json>,"payment_terms"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"region"?: string | null,"timezone"?: string,"trades"?: (string)[],"updated_at"?: string,"updated_by"?: string | null,"warranty_terms"?: string | null
+                    "address_line1"?: string | null,"address_line2"?: string | null,"brand_primary"?: string,"brand_secondary"?: string,"city"?: string | null,"contract_boilerplate"?: string | null,"created_at"?: string,"dba"?: string | null,"deposit_rules"?: string | null,"email"?: string | null,"icon_file_id"?: string | null,"id"?: boolean,"insurer_name"?: string | null,"insurer_policy_number"?: string | null,"legal_name"?: string,"logo_dark_file_id"?: string | null,"logo_file_id"?: string | null,"map_center_lat"?: number | null,"map_center_lng"?: number | null,"map_zoom"?: number | null,"notification_defaults"?: NonNullable<Json>,"payment_terms"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"region"?: string | null,"sign_in_image_file_id"?: string | null,"timezone"?: string,"trades"?: (string)[],"updated_at"?: string,"updated_by"?: string | null,"warranty_terms"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "company_settings_icon_file_id_fkey"
+      columns: ["icon_file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "company_settings_logo_dark_file_id_fkey"
+      columns: ["logo_dark_file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "company_settings_logo_file_fk"
       columns: ["logo_file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "company_settings_sign_in_image_file_id_fkey"
+      columns: ["sign_in_image_file_id"]
 isOneToOne: false
       referencedRelation: "files"
       referencedColumns: ["id"]
@@ -338,14 +356,14 @@ isOneToOne: false
           Views: {
             "company_public": {
                   Row: {
-                    "address_line1": string | null,"address_line2": string | null,"brand_primary": string,"brand_secondary": string,"city": string | null,"dba": string | null,"email": string | null,"legal_name": string,"logo_file_id": string | null,"phone": string | null,"postal_code": string | null,"region": string | null,"timezone": string,"trades": (string)[]
+                    "address_line1": string | null,"address_line2": string | null,"brand_primary": string,"brand_secondary": string,"city": string | null,"dba": string | null,"email": string | null,"icon_path": string | null,"legal_name": string,"logo_dark_path": string | null,"logo_file_id": string | null,"logo_path": string | null,"phone": string | null,"postal_code": string | null,"region": string | null,"sign_in_image_path": string | null,"timezone": string,"trades": (string)[]
                   }
                   ComputedFields: never
                   Insert: {
-                           "address_line1"?: string | null,"address_line2"?: string | null,"brand_primary"?: string | null,"brand_secondary"?: string | null,"city"?: string | null,"dba"?: string | null,"email"?: string | null,"legal_name"?: string | null,"logo_file_id"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"region"?: string | null,"timezone"?: string | null,"trades"?: (string)[] | null
+                           "address_line1"?: string | null,"address_line2"?: string | null,"brand_primary"?: string | null,"brand_secondary"?: string | null,"city"?: string | null,"dba"?: string | null,"email"?: string | null,"icon_path"?: never,"legal_name"?: string | null,"logo_dark_path"?: never,"logo_file_id"?: string | null,"logo_path"?: never,"phone"?: string | null,"postal_code"?: string | null,"region"?: string | null,"sign_in_image_path"?: never,"timezone"?: string | null,"trades"?: (string)[] | null
                          }
                         Update: {
-                           "address_line1"?: string | null,"address_line2"?: string | null,"brand_primary"?: string | null,"brand_secondary"?: string | null,"city"?: string | null,"dba"?: string | null,"email"?: string | null,"legal_name"?: string | null,"logo_file_id"?: string | null,"phone"?: string | null,"postal_code"?: string | null,"region"?: string | null,"timezone"?: string | null,"trades"?: (string)[] | null
+                           "address_line1"?: string | null,"address_line2"?: string | null,"brand_primary"?: string | null,"brand_secondary"?: string | null,"city"?: string | null,"dba"?: string | null,"email"?: string | null,"icon_path"?: never,"legal_name"?: string | null,"logo_dark_path"?: never,"logo_file_id"?: string | null,"logo_path"?: never,"phone"?: string | null,"postal_code"?: string | null,"region"?: string | null,"sign_in_image_path"?: never,"timezone"?: string | null,"trades"?: (string)[] | null
                          }
                         Relationships: [
                     {
@@ -422,6 +440,9 @@ isOneToOne: false
 "file_id_from_object_name":
 { Args: { "p_name": string }; Returns: string
                            },
+"home_path_for":
+{ Args: { "p_user": string }; Returns: string
+                           },
 "is_job_member":
 { Args: { "p_job": string }; Returns: boolean
                            },
@@ -434,6 +455,11 @@ isOneToOne: false
 "job_contacts":
 { Args: { "p_job": string }; Returns: {
               "display_name": string,"job_role": Database["public"]['Enums']["job_role"],"phone": string,"user_id": string
+            }[]
+                           },
+"job_status_counts":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "count": number,"status": string
             }[]
                            },
 "lock_active_owners":
@@ -454,6 +480,9 @@ isOneToOne: false
                            },
 "notify":
 { Args: { "p_body": string,"p_entity_id": string,"p_entity_type": string,"p_kind": string,"p_link": string,"p_recipient": string,"p_title": string }; Returns: string
+                           },
+"public_site_path":
+{ Args: { "p_file": string }; Returns: string
                            },
 "redeem_invitation":
 { Args: { "p_token_hash": string }; Returns: string

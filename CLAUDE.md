@@ -4,6 +4,8 @@ Contractor OS is Allen Code Co's all-in-one app for a residential general contra
 
 ## Read first
 
+Latest handoff: `docs/superpowers/handoffs/2026-12-08-role-screens-handoff.md`.
+
 - `CONTRACTOR-OS-BLUEPRINT.md` is the canonical specification. Its decision history records every approved change.
 - `docs/superpowers/specs/` holds approved designs; `docs/superpowers/plans/` holds implementation plans. Work one phase at a time and stop for Chris's sign-off after each.
 
@@ -22,7 +24,8 @@ React Router v7 (framework mode) on Vite, deployed to Vercel with `@vercel/react
 | `npm run lint` | ESLint (typescript-eslint strict) |
 | `npm test` | Unit tests (`tests/unit`) and isolated database tests (`tests/isolated`: a throwaway local Postgres from `embedded-postgres`, migrations applied, deleted afterwards; never touches Supabase) |
 | `npm run db:test` | Integration tests against Osborn Testing (`tests/integration`) |
-| `npm run test:e2e` | Playwright: iPhone WebKit + desktop Chromium (`tests/e2e`) |
+| `npm run test:e2e` | Playwright: iPhone WebKit + desktop Chromium (`tests/e2e`). Homeowners and subs sign in through an admin-generated email link (`signIn` in `tests/e2e/support/auth.ts`) |
+| `npx playwright test --grep @signoff` | Screenshots of every area home and the sign-in page into `test-results/signoff/`, to compare with the locked mockups (not part of the normal run) |
 | `npm run db:push:test` | Apply `supabase/migrations` to Osborn Testing; asks to confirm (`-- --dry-run` to preview). Reads `TEST_DATABASE_URL` from `.env` or `.env.local` |
 | `npm run bootstrap:owner` | One-time first owner + company record for a new installation (see Commissioning) |
 | `npm run db:types` | Regenerate `app/lib/database.types.ts` from Osborn Testing (reads `TEST_DATABASE_URL`) |
@@ -63,9 +66,9 @@ Before handing back any work: `npm run typecheck && npm run lint && npm test && 
 - Migrations are numbered files in `supabase/migrations/`; never edit one that has been applied.
 - Several tables grant UPDATE column by column (0001: `sub_companies`, `profiles`, `profile_contacts`, `company_settings`, `company_financial_settings`). A migration that adds a column users must write also grants UPDATE on that column; RLS policies alone are not enough.
 
-## Design system (Command Center, approved 8 Dec 2026)
+## Design system (locked mockups, 8 Dec 2026)
 
-Spec: `docs/superpowers/specs/2026-12-07-osborn-platform-and-foundation-design.md` §5.3. Office app: dark navy HUD with tan glow accents, title bar with live clock, isometric icon rail, central 3D job map (always with a 2D fallback) framed by cut-corner panels. Field screens: daylight high-contrast variant of the same family, 48 px minimum targets, no 3D. Public website and homeowner portal stay on direction B (photo-led) until Chris approves a mockup. Instrument Serif for display, Hanken Grotesk for interface text, Chakra Petch for HUD labels and figures, all self-hosted. Brand colors come from company settings as CSS variables. Tabular figures on amounts. Never: Inter or system-font headings, the default shadcn theme, purple gradients, blue sci-fi glow (glow is tan, HUD accents only), large soft shadows, emoji icons, decorative card accent bars, icons or artwork copied from other products.
+**Every screen must match its locked mockup** in `docs/design/2026-12-08-locked-mockups/`: `command-center.png` (owner, office at `/office`), `homeowner-portal.png` (`/portal`), `trade-partner-portal.png` (`/sub`), `crew-field-phone.png` (crew lead, crew at `/field`), `sign-in.png`. Elements whose data belongs to a later phase arrive with that phase exactly as drawn — never a placeholder, "coming soon" or disabled tile. The element-to-phase map is in `docs/superpowers/specs/2026-12-08-role-screens-redesign-design.md` §5. **Do not change the cut corners** (`panel-cut`). Spec: base design spec §5.3. Dark Command Center family for owner, office, homeowners and subs; daylight family for crew. Playfair Display for headings (roman and italic), Instrument Serif for display text, Hanken Grotesk for interface text, Chakra Petch for HUD labels and figures, all self-hosted. Brand art (logo for light, logo for dark, icon, sign-in picture) and brand colors come from company settings — nothing installation-specific in code; Osborn's eagle wordmark files are in the mockups folder for upload. Status colors always come with their label. Never: Inter or system-font headings, the default shadcn theme, purple gradients, blue sci-fi glow, large soft shadows, emoji icons, decorative card accent bars, icons or artwork copied from other products.
 
 ## Commissioning (first owner)
 

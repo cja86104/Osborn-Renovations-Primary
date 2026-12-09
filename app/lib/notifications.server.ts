@@ -1,3 +1,5 @@
+import { safeRedirectPath } from "~/lib/auth/redirects";
+import { relativeTime } from "~/lib/relative-time";
 import type { ServerCtx } from "~/lib/auth/session.server";
 import type { Database } from "~/lib/database.types";
 
@@ -46,4 +48,19 @@ export async function markAllRead(ctx: ServerCtx): Promise<void> {
     .eq("recipient_id", ctx.user.id)
     .is("read_at", null);
   if (error !== null) throw error;
+}
+
+export type NotificationSummary = { id: string; title: string; body: string | null; when: string; link: string | null };
+
+/** The newest notifications, shaped for the home panels (relative time; only safe site paths become links). */
+export async function latestNotifications(ctx: ServerCtx, limit: number, now = new Date()): Promise<NotificationSummary[]> {
+  const rows = await listNotifications(ctx, { limit });
+  return rows.map((n) => ({
+    id: n.id,
+    title: n.title,
+    body: n.body,
+    when: relativeTime(new Date(n.created_at), now),
+    // The database only accepts site paths; checked again so a bad link shows as plain text.
+    link: n.link_path === null ? null : safeRedirectPath(n.link_path, "") || null,
+  }));
 }

@@ -1,5 +1,13 @@
 import { index, type RouteConfig, route } from "@react-router/dev/routes";
 
+/** Notifications and account exist in every area; each area mounts the same page modules under its own path. */
+function areaPages(area: "portal" | "sub" | "field") {
+  return [
+    route("notifications", "routes/office.notifications.tsx", { id: `${area}-notifications` }),
+    route("account", "routes/office.account.tsx", { id: `${area}-account` }),
+  ];
+}
+
 export default [
   index("routes/_index.tsx"),
   route("office", "routes/office.tsx", [
@@ -15,6 +23,9 @@ export default [
       route("notifications", "routes/office.settings.notifications.tsx"),
     ]),
   ]),
+  route("portal", "routes/portal.tsx", [index("routes/portal._index.tsx"), ...areaPages("portal")]),
+  route("sub", "routes/sub.tsx", [index("routes/sub._index.tsx"), ...areaPages("sub")]),
+  route("field", "routes/field.tsx", [index("routes/field._index.tsx"), ...areaPages("field")]),
   route("auth/sign-in", "routes/auth.sign-in.tsx"),
   route("auth/callback", "routes/auth.callback.tsx"),
   route("auth/sign-out", "routes/auth.sign-out.tsx"),

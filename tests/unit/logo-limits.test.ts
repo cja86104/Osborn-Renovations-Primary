@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import type { ServerCtx } from "~/lib/auth/session.server";
-import { saveCompanyLogo } from "~/lib/company.server";
+import { saveBrandAsset } from "~/lib/company.server";
 import type { Database } from "~/lib/database.types";
 import { LOGO_MAX_BYTES, LOGO_MAX_LABEL, VERCEL_REQUEST_BODY_LIMIT } from "~/lib/files/limits";
 import { UploadError } from "~/lib/files/upload.server";
@@ -29,8 +29,17 @@ describe("logo size limit", () => {
   });
   it("refuses a larger logo before storing anything", async () => {
     const tooLarge = Buffer.alloc(LOGO_MAX_BYTES + 1, 1);
-    const error = await saveCompanyLogo(offlineCtx(), tooLarge, "big.png").catch((e: unknown) => e);
+    const error = await saveBrandAsset(offlineCtx(), "logo", tooLarge, "big.png").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(UploadError);
     expect(error).toMatchObject({ code: "too_large", message: "Logos can be up to 4 MB." });
+  });
+});
+
+describe("brand art size limit", () => {
+  it.each(["logo_dark", "icon", "sign_in_image"] as const)("refuses a %s larger than 4 MB before storing anything", async (slot) => {
+    const tooLarge = Buffer.alloc(LOGO_MAX_BYTES + 1, 1);
+    const error = await saveBrandAsset(offlineCtx(), slot, tooLarge, "big.png").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(UploadError);
+    expect(error).toMatchObject({ code: "too_large" });
   });
 });

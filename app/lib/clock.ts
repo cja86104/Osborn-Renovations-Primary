@@ -1,23 +1,34 @@
-/** The title-bar clock: 24-hour time and a long date, in the given IANA time zone (device zone when undefined). */
-export function formatClock(now: Date, timeZone: string | undefined): { time: string; date: string } {
-  const time = new Intl.DateTimeFormat("en-US", {
+export type ClockReading = { time: string; meridiem: "AM" | "PM"; date: string };
+
+/**
+ * The title-bar clock as the locked mockups draw it: 12-hour time ("10:24"), AM/PM, and a short date in HUD
+ * caps ("THU, JAN 28"), in the given IANA time zone (device zone when undefined).
+ */
+export function formatClock(now: Date, timeZone: string | undefined): ClockReading {
+  const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).format(now);
-  const date = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    weekday: "long",
+    hourCycle: "h12",
+    weekday: "short",
     month: "short",
     day: "numeric",
-    year: "numeric",
-  }).format(now);
-  return { time, date };
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  const meridiem = part("dayPeriod").toUpperCase() === "PM" ? "PM" : "AM";
+  return {
+    time: `${part("hour")}:${part("minute")}`,
+    meridiem,
+    date: `${part("weekday")}, ${part("month")} ${part("day")}`.toUpperCase(),
+  };
 }
 
 /** The calendar date (YYYY-MM-DD) at `now` in the given IANA time zone. */
 export function todayIn(now: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** The field "Today" date line ("Fri, June 11") in the given IANA time zone. */
+export function formatDay(now: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "long", day: "numeric" }).format(now);
 }

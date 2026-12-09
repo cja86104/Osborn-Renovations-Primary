@@ -20,8 +20,15 @@ const GLYPHS: Record<NavIconKey, React.ReactNode> = {
       <path d="M26 27v-8h8v8" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" />
     </>
   ),
-  jobs: (
+  "job-map": (
     <path d="M20 29V15M30 33V7M40 28V18" stroke="var(--color-accent)" strokeWidth="4.5" strokeLinecap="round" />
+  ),
+  today: (
+    <>
+      <rect x="18" y="8" width="24" height="21" rx="1.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <path d="M18 14h24M24 4v6M36 4v6" stroke="currentColor" strokeWidth="2.2" />
+      <path d="M24 21l4 4 8-8" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" />
+    </>
   ),
   people: (
     <>
@@ -37,6 +44,17 @@ const GLYPHS: Record<NavIconKey, React.ReactNode> = {
       <circle cx="35" cy="10" r="3.4" fill="var(--color-paper)" stroke="var(--color-accent)" strokeWidth="2" />
       <circle cx="24" cy="19" r="3.4" fill="var(--color-paper)" stroke="var(--color-accent)" strokeWidth="2" />
       <circle cx="31" cy="28" r="3.4" fill="var(--color-paper)" stroke="var(--color-accent)" strokeWidth="2" />
+    </>
+  ),
+  more: (
+    <>
+      <path d="M18 10h24M18 19h24M18 28h24" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    </>
+  ),
+  account: (
+    <>
+      <circle cx="30" cy="12" r="6" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <path d="M19 30c1.5-7 5.5-10 11-10s9.5 3 11 10" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" />
     </>
   ),
   notifications: (

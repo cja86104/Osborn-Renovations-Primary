@@ -1,186 +1,109 @@
-import { data, Link } from "react-router";
+import { data } from "react-router";
 import { JobMapStage } from "~/components/command/map/JobMapStage";
 import { Panel } from "~/components/command/Panel";
-import { EmptyState, PageHeader } from "~/components/shell/PageHeader";
-import { Badge } from "~/components/ui/badge";
-import { ORG_ROLES, roleLabel, STAFF_ROLES } from "~/lib/auth/roles";
-import { requireUser } from "~/lib/auth/session.server";
+import { HouseIcon, LayersIcon, PinIcon } from "~/components/command/PanelIcons";
+import { StatusBadge, StatusDot } from "~/components/command/StatusBadge";
+import { NotificationsPanel } from "~/components/shell/NotificationsPanel";
+import { EmptyState } from "~/components/shell/PageHeader";
+import { requireArea } from "~/lib/auth/area-guard.server";
+import type { RequiredSession } from "~/lib/auth/session.server";
 import { getMapView } from "~/lib/company.server";
 import { JOB_STATUSES, jobStatusLabel } from "~/lib/jobs";
-import { listNotifications, unreadCount } from "~/lib/notifications.server";
-import { relativeTime } from "~/lib/relative-time";
-import { shellThemeFor } from "~/lib/theme/shell-theme";
+import { latestNotifications } from "~/lib/notifications.server";
 import type { Route } from "./+types/office._index";
 
 export function meta() {
-  return [{ title: "Home" }];
-}
-
-export async function loader({ request }: Route.LoaderArgs) {
-  const session = await requireUser(request);
-  const isCommand = shellThemeFor(session.user.role) === "command";
-  // One parallel batch: the Command Center's panel data does not wait for the jobs list.
-  const [jobs, unread, stage] = await Promise.all([
-    session.supabase.from("jobs").select("id, name, status").order("created_at", { ascending: false }).limit(50),
-    unreadCount(session),
-    isCommand ? loadStage(session) : Promise.resolve(null),
-  ]);
-  if (jobs.error !== null) throw jobs.error;
-  const isOrg = (ORG_ROLES as readonly string[]).includes(session.user.role);
-  return data(
-    { firstName: session.user.displayName.split(" ")[0] ?? session.user.displayName, jobs: jobs.data, unread, isOrg, stage },
-    { headers: session.headers },
-  );
+  return [{ title: "Command Center" }];
 }
 
 /** Statuses that count as active work on the job map. */
 const ACTIVE_STATUSES = ["scheduled", "in_progress", "punch_list"];
 
-type Tally = { key: string; label: string; count: number };
-
-/** Counts per key, most first, labelled. */
-function tally<K extends string>(values: K[], label: (value: K) => string): Tally[] {
-  const counts = new Map<K, number>();
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return [...counts.entries()]
-    .map(([key, count]) => ({ key, label: label(key), count }))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-}
+/** How many jobs and notifications the home panels list (the mockup shows three of each). */
+const RECENT_JOBS = 5;
+const LATEST_NOTIFICATIONS = 3;
 
 /** Exact job counts per status the user can see, in one request (0015 job_status_counts; no row limit applies). */
-async function jobStatusCounts(session: Awaited<ReturnType<typeof requireUser>>): Promise<Map<string, number>> {
-  const { data, error } = await session.supabase.rpc("job_status_counts");
+async function jobStatusCounts(session: RequiredSession): Promise<Map<string, number>> {
+  const { data: rows, error } = await session.supabase.rpc("job_status_counts");
   if (error !== null) throw error;
-  return new Map(data.map((row) => [row.status, row.count]));
+  return new Map(rows.map((row) => [row.status, row.count]));
 }
 
-/** Everything the Command Center home shows besides the recent jobs list: map stage and side panels. */
-async function loadStage(session: Awaited<ReturnType<typeof requireUser>>) {
-  const [mapView, counts, team, latest] = await Promise.all([
+export async function loader({ request }: Route.LoaderArgs) {
+  const session = await requireArea(request, "office");
+  const [jobs, mapView, counts, latest] = await Promise.all([
+    session.supabase.from("jobs").select("id, name, status").order("created_at", { ascending: false }).limit(RECENT_JOBS),
     getMapView(session.supabase),
     jobStatusCounts(session),
-    session.supabase.from("profiles").select("role").eq("status", "active").in("role", STAFF_ROLES),
-    listNotifications(session, { limit: 3 }),
+    latestNotifications(session, LATEST_NOTIFICATIONS),
   ]);
-  if (team.error !== null) throw team.error;
-  const perStatus = JOB_STATUSES.map((status) => ({ status, count: counts.get(status) ?? 0 }));
-  const activeJobCount = ACTIVE_STATUSES.reduce((sum, status) => sum + (counts.get(status) ?? 0), 0);
-  const now = new Date();
-  return {
-    mapView,
-    activeJobCount,
-    jobCounts: perStatus
-      .filter((s) => s.count > 0)
-      .map((s) => ({ key: s.status, label: jobStatusLabel(s.status), count: s.count }))
-      .sort((a, b) => b.count - a.count),
-    teamCounts: tally(
-      team.data.map((m) => m.role),
-      roleLabel,
-    ),
-    latest: latest.map((n) => ({ id: n.id, title: n.title, when: relativeTime(new Date(n.created_at), now) })),
-  };
-}
-
-function TallyList({ items, empty }: { items: Tally[]; empty: string }) {
-  if (items.length === 0) return <p className="m-0 text-[15px] text-ink-muted">{empty}</p>;
-  return (
-    <ul className="m-0 flex list-none flex-col gap-2 p-0">
-      {items.map((item) => (
-        <li key={item.key} className="flex items-baseline justify-between gap-3 text-[15px]">
-          <span>{item.label}</span>
-          <span className="hud tabular text-lg font-semibold text-accent">{item.count}</span>
-        </li>
-      ))}
-    </ul>
+  if (jobs.error !== null) throw jobs.error;
+  return data(
+    {
+      jobs: jobs.data,
+      mapView,
+      activeJobCount: ACTIVE_STATUSES.reduce((sum, status) => sum + (counts.get(status) ?? 0), 0),
+      statusCounts: JOB_STATUSES.map((status) => ({ status, label: jobStatusLabel(status), count: counts.get(status) ?? 0 })).filter(
+        (s) => s.count > 0,
+      ),
+      latest,
+    },
+    { headers: session.headers },
   );
 }
 
-export default function OfficeHome({ loaderData }: Route.ComponentProps) {
-  const { firstName, jobs, unread, isOrg, stage } = loaderData;
-
-  const jobsPanel = (
-    <Panel title={isOrg ? "Recent jobs" : "Your jobs"} bodyClassName="p-0">
-      {jobs.length === 0 ? (
-        <div className="p-4">
-          <EmptyState title="No jobs yet">
-            {isOrg ? "Jobs you create will appear here." : "Jobs you're added to will appear here."}
-          </EmptyState>
-        </div>
-      ) : (
-        <ul className="m-0 list-none divide-y divide-line p-0">
-          {jobs.map((job) => (
-            <li key={job.id}>
-              {/* Plain rows until Phase 7 builds the job page; a link now would lead nowhere. */}
-              <div className="flex min-h-14 items-center justify-between gap-3 px-4">
-                <span className="font-medium">{job.name}</span>
-                <Badge>{jobStatusLabel(job.status)}</Badge>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
-  );
-
+export default function CommandCenterHome({ loaderData }: Route.ComponentProps) {
+  const { jobs, mapView, activeJobCount, statusCounts, latest } = loaderData;
   return (
-    <>
-      <PageHeader
-        title={`Hello, ${firstName}`}
-        description={unread > 0 ? `You have ${String(unread)} new notification${unread === 1 ? "" : "s"}.` : undefined}
-      />
-      {stage === null ? (
-        jobsPanel
-      ) : (
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="flex min-w-0 flex-col gap-5">
-            <Panel title="Job map" bodyClassName="p-0">
-              <JobMapStage mapView={stage.mapView} activeJobCount={stage.activeJobCount} />
-            </Panel>
-            {jobsPanel}
-          </div>
-          <div className="grid content-start gap-5 sm:grid-cols-2 xl:grid-cols-1">
-            <Panel title="Today">
-              <div className="grid grid-cols-2 gap-3 text-center">
-                <div>
-                  <p className="hud tabular m-0 text-3xl font-semibold text-accent">{unread}</p>
-                  <p className="m-0 text-xs text-ink-muted">Unread notifications</p>
-                </div>
-                <div>
-                  <p className="hud tabular m-0 text-3xl font-semibold text-ink">{stage.activeJobCount}</p>
-                  <p className="m-0 text-xs text-ink-muted">Active jobs</p>
-                </div>
-              </div>
-            </Panel>
-            <Panel
-              title="Notifications"
-              aside={
-                <Link to="/office/notifications" className="-my-2 inline-flex min-h-11 items-center px-2 text-ink hover:text-accent">
-                  View all
-                </Link>
-              }
-            >
-              {stage.latest.length === 0 ? (
-                <p className="m-0 text-[15px] text-ink-muted">Nothing yet</p>
-              ) : (
-                <ul className="m-0 flex list-none flex-col gap-3 p-0">
-                  {stage.latest.map((n) => (
-                    <li key={n.id} className="flex flex-col">
-                      <span className="text-[15px] leading-snug">{n.title}</span>
-                      <span className="text-xs text-ink-muted">{n.when}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
-            <Panel title="Jobs">
-              <TallyList items={stage.jobCounts} empty="No jobs yet" />
-            </Panel>
-            <Panel title="Team">
-              <TallyList items={stage.teamCounts} empty="No one yet" />
-            </Panel>
-          </div>
-        </div>
-      )}
-    </>
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+      {/* The title bar shows "Command Center"; this gives the page its heading for screen readers. */}
+      <h1 className="sr-only">Command Center</h1>
+      {/* Phone order follows the mockup: notifications, map, recent jobs, job status. */}
+      <div id="job-map" className="panel-cut order-2 min-w-0 scroll-mt-40 border border-line bg-surface/60 lg:order-1">
+        <JobMapStage mapView={mapView} activeJobCount={activeJobCount} />
+      </div>
+
+      <NotificationsPanel items={latest} viewAllTo="/office/notifications" className="order-1 lg:order-2" />
+
+      <div className="order-3 grid gap-5 lg:col-span-2 lg:grid-cols-2">
+        <Panel title="Recent Jobs" icon={<LayersIcon />} bodyClassName="p-0">
+          {jobs.length === 0 ? (
+            <div className="p-4">
+              <EmptyState title="No jobs yet">Jobs you create will appear here.</EmptyState>
+            </div>
+          ) : (
+            <ul className="m-0 list-none divide-y divide-line p-0">
+              {jobs.map((job) => (
+                <li key={job.id}>
+                  {/* Plain rows until Phase 7 builds the job page; the chevron and the town arrive with it. */}
+                  <div className="flex min-h-16 items-center gap-3 px-4">
+                    <PinIcon />
+                    <span className="min-w-0 flex-1 truncate text-[17px] font-medium">{job.name}</span>
+                    <StatusBadge status={job.status} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title="Job Status" icon={<HouseIcon />}>
+          {statusCounts.length === 0 ? (
+            <p className="m-0 text-[15px] text-ink-muted">No jobs yet</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-3 p-0">
+              {statusCounts.map((s) => (
+                <li key={s.status} className="flex items-center gap-3 text-[17px]">
+                  <StatusDot status={s.status} />
+                  <span className="flex-1">{s.label}</span>
+                  <span className="hud tabular text-lg font-semibold">{s.count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+    </div>
   );
 }

@@ -1,51 +1,35 @@
-import { NavLink } from "react-router";
-import { SignOutButton, SignOutIcon } from "~/components/shell/SignOutButton";
+import { Wordmark } from "~/components/brand/Wordmark";
+import { AccountMenu } from "~/components/shell/AccountMenu";
+import type { NavItem } from "~/lib/auth/nav";
+import type { Brand } from "~/lib/theme/wordmark";
 import { LiveClock } from "./LiveClock";
 
 type TitleBarProps = {
-  companyName: string | null;
-  timeZone: string | undefined;
-  label: string;
-  user: { displayName: string; roleLabel: string };
+  brand: Brand;
+  user: { displayName: string; initials: string; roleLabel: string };
+  menu: NavItem[];
 };
 
-/** Wordmark, view label and live clock across the top of the Command Center (spec §5.3). */
-export function TitleBar({ companyName, timeZone, label, user }: TitleBarProps) {
+/**
+ * The Command Center title bar (locked mockup). Desktop: "Command Center" in the italic heading serif at the
+ * left, the company wordmark centered, the 12-hour clock and the account circle at the right. Phone: wordmark
+ * and title stacked in the middle; the account menu lives under More in the bottom bar.
+ */
+export function TitleBar({ brand, user, menu }: TitleBarProps) {
   return (
-    <header className="sticky top-0 z-30 flex items-center gap-4 border-b border-line-strong bg-(--cc-deep)/92 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur lg:h-(--titlebar-h) lg:px-6 lg:py-0">
-      {/* On phones the name/role link is hidden, so the wordmark is the way to the account page. */}
-      <NavLink
-        to="/office/account"
-        aria-label={`${companyName ?? "Office"}, your account`}
-        className="flex min-w-0 flex-1 items-center gap-3 text-ink no-underline"
-      >
-        <svg viewBox="0 0 40 40" className="size-9 shrink-0" aria-hidden="true" focusable="false">
-          <path d="M4 18 20 5l16 13v17H4z" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" />
-          <path d="M14 35V23h12v12" fill="none" stroke="currentColor" strokeWidth="2" />
-        </svg>
-        <div className="min-w-0">
-          <p className="m-0 truncate font-display text-2xl leading-none text-ink lg:text-[28px]">
-            {companyName ?? "Office"}
-          </p>
-          <p className="hud m-0 mt-1 truncate text-[11px] text-accent">{label}</p>
+    <header className="sticky top-0 z-30 border-b border-line-strong bg-(--cc-deep)/92 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur lg:flex lg:h-(--titlebar-h) lg:items-center lg:px-8 lg:py-0">
+      <div className="flex w-full flex-wrap items-center justify-center gap-x-6 gap-y-1 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <p className="order-2 m-0 basis-full truncate text-center font-heading text-2xl leading-none text-ink italic lg:order-1 lg:basis-auto lg:text-left lg:text-[40px]">
+          Command Center
+        </p>
+        <div className="order-1 flex min-w-0 max-w-full justify-center lg:order-2">
+          <Wordmark brand={brand} surface="dark" size="lg" />
         </div>
-      </NavLink>
-      <div
-        className="hidden h-0.5 max-w-md flex-1 bg-linear-to-r from-transparent via-accent to-transparent xl:block"
-        aria-hidden="true"
-      />
-      <LiveClock timeZone={timeZone} className="shrink-0" />
-      <NavLink
-        to="/office/account"
-        className="hidden shrink-0 flex-col items-end text-right leading-tight text-ink hover:text-accent sm:flex"
-      >
-        <span className="text-sm">{user.displayName}</span>
-        <span className="hud text-[10px] text-ink-muted">{user.roleLabel}</span>
-      </NavLink>
-      <SignOutButton className="flex size-11 shrink-0 items-center justify-center gap-2 border border-line text-ink-muted hover:border-accent hover:text-ink lg:w-auto lg:px-3">
-        <SignOutIcon className="size-5" />
-        <span className="hud hidden text-[11px] lg:inline">Sign out</span>
-      </SignOutButton>
+        <div className="order-3 hidden items-center justify-end gap-4 lg:flex">
+          <LiveClock timeZone={brand.timeZone} />
+          <AccountMenu user={user} items={menu} theme="command" />
+        </div>
+      </div>
     </header>
   );
 }

@@ -1,0 +1,69 @@
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router";
+import { SignOutButton } from "~/components/shell/SignOutButton";
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "~/components/ui/sheet";
+import type { NavItem } from "~/lib/auth/nav";
+import { cn } from "~/lib/utils";
+import { RailIcon } from "./RailIcons";
+
+const TAB = "relative flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 px-1 text-ink-muted hover:text-ink";
+
+/**
+ * The Command Center bottom bar on phones (locked mockup): Home, Job Map and More. Schedule and Team join it in
+ * Phase 7. More opens the account menu's items and sign out.
+ */
+export function CommandPhoneBar({ menu, user }: { menu: NavItem[]; user: { displayName: string; roleLabel: string } }) {
+  const hasNew = menu.some((item) => item.badge === "new");
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  // Close the sheet whenever the page changes, so a link tapped in it never leaves it covering the new page.
+  useEffect(() => {
+    setOpen(false);
+  }, [location.pathname, location.search, location.hash]);
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line-strong bg-(--cc-deep)/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+    >
+      <NavLink to="/office" end className={({ isActive }) => cn(TAB, isActive && "text-ink [&_.plinth]:fill-accent/40")}>
+        <RailIcon icon="home" className="h-9 w-10" />
+        <span className="hud text-[10px] leading-none">Home</span>
+      </NavLink>
+      <Link to="/office#job-map" className={TAB}>
+        <RailIcon icon="job-map" className="h-9 w-10" />
+        <span className="hud text-[10px] leading-none">Job Map</span>
+      </Link>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetTrigger className={TAB}>
+          <RailIcon icon="more" className="h-9 w-10" />
+          <span className="hud text-[10px] leading-none">More</span>
+          {hasNew && (
+            <span className="hud absolute top-1 right-[18%] rounded-sm bg-accent px-1 text-[9px] leading-4 font-bold text-accent-ink">New</span>
+          )}
+        </SheetTrigger>
+        <SheetContent side="bottom" data-theme="command" className="bg-(--cc-deep) text-ink">
+          <SheetTitle className="m-0 text-xl">{user.displayName}</SheetTitle>
+          <SheetDescription className="hud m-0 text-[11px] text-ink-muted">{user.roleLabel}</SheetDescription>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {menu.map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  onClick={() => {
+                    setOpen(false);
+                  }}
+                  className="flex min-h-14 items-center justify-between gap-3 border-b border-line text-lg text-ink">
+                  <span>{item.label}</span>
+                  {item.badge === "new" && (
+                    <span className="hud rounded-sm bg-accent px-1 text-[10px] leading-4 font-bold text-accent-ink">New</span>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+          <SignOutButton className="flex min-h-14 w-full items-center border border-line px-4 text-lg text-ink hover:border-accent" />
+        </SheetContent>
+      </Sheet>
+    </nav>
+  );
+}

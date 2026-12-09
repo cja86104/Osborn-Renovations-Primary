@@ -25,12 +25,14 @@ test.afterAll(async () => {
 
 const mainNav = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "Main" });
 
-test("crew see only Home and Notifications", async ({ page }) => {
+test("crew see Today in the bar and the rest in the account menu", async ({ page }) => {
   await signInThroughUi(page, crew);
   const links = mainNav(page).getByRole("link");
-  await expect(links).toHaveCount(2);
-  await expect(links.nth(0)).toHaveText(/Home/);
-  await expect(links.nth(1)).toHaveText(/Notifications/);
+  await expect(links).toHaveCount(1);
+  await expect(links.nth(0)).toHaveText(/Today/);
+  await page.getByRole("banner").getByRole("button", { name: /account menu/i }).click();
+  await expect(page.getByRole("menuitem", { name: /Notifications/ })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Account" })).toBeVisible();
 });
 
 test("crew see the job they were added to on their home page", async ({ page }) => {
@@ -40,17 +42,24 @@ test("crew see the job they were added to on their home page", async ({ page }) 
 
 test("the unread marker clears after opening notifications", async ({ page }) => {
   await signInThroughUi(page, crew);
-  const notifications = mainNav(page).getByRole("link", { name: /Notifications/ });
-  await expect(notifications).toHaveAccessibleName(/New/);
-  await notifications.click();
+  const menu = page.getByRole("banner").getByRole("button", { name: /account menu/i });
+  await expect(menu).toHaveAccessibleName(/new notifications/);
+  await menu.click();
+  await page.getByRole("menuitem", { name: /Notifications/ }).click();
   await expect(page.getByText("You were added to Shell Test Kitchen")).toBeVisible();
-  await mainNav(page).getByRole("link", { name: /Home/ }).click();
-  await expect(mainNav(page).getByRole("link", { name: /Notifications/ })).toHaveAccessibleName("Notifications");
+  await mainNav(page).getByRole("link", { name: /Today/ }).click();
+  await expect(page.getByRole("banner").getByRole("button", { name: /account menu/i })).not.toHaveAccessibleName(/new notifications/);
 });
 
-test("the owner sees Settings", async ({ page }) => {
+test("the owner reaches Settings: account menu on desktop, More on a phone", async ({ page }, testInfo) => {
   await signInThroughUi(page, owner);
-  await expect(mainNav(page).getByRole("link", { name: "Settings" })).toBeVisible();
+  if (testInfo.project.name === "iphone-webkit") {
+    await mainNav(page).getByRole("button", { name: "More" }).click();
+    await expect(page.getByRole("dialog").getByRole("link", { name: "Settings" })).toBeVisible();
+  } else {
+    await page.getByRole("banner").getByRole("button", { name: /account menu/i }).click();
+    await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+  }
 });
 
 test("signing out returns to the sign-in page and protects the office", async ({ page }) => {

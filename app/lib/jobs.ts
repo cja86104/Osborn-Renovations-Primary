@@ -23,3 +23,20 @@ const JOB_STATUS_LABELS: Record<string, string> = {
 export function jobStatusLabel(status: string): string {
   return JOB_STATUS_LABELS[status] ?? status;
 }
+
+/** How a status is colored in badges and the Job Status panel (locked Command Center mockup; always with its label). */
+export type JobStatusTone = "progress" | "scheduled" | "estimate" | "finishing" | "hold" | "done" | "neutral";
+
+const JOB_STATUS_TONES: Record<string, JobStatusTone> = {
+  pre_construction: "estimate",
+  scheduled: "scheduled",
+  in_progress: "progress",
+  on_hold: "hold",
+  punch_list: "finishing",
+  complete: "done",
+  warranty: "done",
+};
+
+export function jobStatusTone(status: string): JobStatusTone {
+  return JOB_STATUS_TONES[status] ?? "neutral";
+}

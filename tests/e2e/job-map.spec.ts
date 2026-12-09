@@ -75,6 +75,27 @@ test("the stage survives the map tiles being unreachable", async ({ page }) => {
   expect(pageErrors).toEqual([]);
 });
 
+test("the map draws without relief when the terrain tiles are unreachable", async ({ page }) => {
+  await setTestMapView(CARLISLE);
+  const pageErrors: string[] = [];
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+  await page.route("https://s3.amazonaws.com/elevation-tiles-prod/**", (route) => route.abort());
+  await signInThroughUi(page, owner);
+  await expect(jobMap(page).locator("canvas").first()).toBeVisible({ timeout: 15_000 });
+  await expect(jobMap(page)).toContainText(/OpenStreetMap/);
+  await expect(jobMap(page).getByText("HQ", { exact: true })).toBeVisible();
+  await page.waitForTimeout(2_000);
+  expect(pageErrors).toEqual([]);
+});
+
+test("the map credits the terrain data and shows a mile scale", async ({ page }) => {
+  await setTestMapView(CARLISLE);
+  await signInThroughUi(page, owner);
+  await expect(jobMap(page).locator("canvas").first()).toBeVisible({ timeout: 15_000 });
+  await expect(jobMap(page)).toContainText(/Mapzen Terrain Tiles/);
+  await expect(jobMap(page).locator(".maplibregl-ctrl-scale")).toContainText(/mi|ft/);
+});
+
 test("crew never see the job map", async ({ page }) => {
   await signInThroughUi(page, crew);
   await expect(page.getByText("Map Test Job")).toBeVisible();
@@ -96,7 +117,7 @@ test("a map that fails to load leaves the rest of the home page working", async 
   await signInThroughUi(page, owner);
   await expect(jobMap(page)).toContainText("The map couldn't load.");
   await expect(jobMap(page)).toContainText(OVERLAY);
-  await expect(page.locator("section.panel-cut h2", { hasText: /^team$/i })).toBeVisible();
+  await expect(page.locator("section.panel-cut h2", { hasText: /^Job Status$/ })).toBeVisible();
 });
 
 

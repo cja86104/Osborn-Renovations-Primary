@@ -16,6 +16,8 @@ export default defineConfig({
   timeout: 60_000,
   reporter: [["list"]],
   use: { baseURL, trace: "retain-on-failure" },
+  // The screenshot run for comparing screens with the locked mockups runs only on request: --grep @signoff.
+  ...(process.argv.some((arg) => arg.includes("@signoff")) ? {} : { grepInvert: /@signoff/ }),
   projects: [
     { name: "iphone-webkit", use: { ...devices["iPhone 15"] } },
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },

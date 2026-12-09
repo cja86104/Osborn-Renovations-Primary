@@ -1,7 +1,7 @@
 // Third-party review, section 3: company settings that must hold in Postgres, not only on the screen.
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { saveCompanyLogo } from "~/lib/company.server";
+import { saveBrandAsset } from "~/lib/company.server";
 import type { Json } from "~/lib/database.types";
 import { adminClient, anonClient } from "./support/clients";
 import { ensureCompanySettings } from "./support/company";
@@ -163,7 +163,7 @@ describe("the company logo", () => {
   }
 
   it("publishes a copy whose bytes carry no metadata, and keeps the original private", async () => {
-    const logoId = await saveCompanyLogo(await ctxFor(owner), await taggedJpeg(), "logo.jpg");
+    const logoId = await saveBrandAsset(await ctxFor(owner), "logo", await taggedJpeg(), "logo.jpg");
     const admin = adminClient();
     const published = must("published row", await admin.from("files").select("bucket, path, variant, derivative_of").eq("id", logoId).single());
     expect(published).toMatchObject({ bucket: "public-site", variant: "w1600" });
@@ -178,7 +178,7 @@ describe("the company logo", () => {
   });
   it("the adopted logo cannot be discarded through the discard rule", async () => {
     // Its own logo, so this check never depends on an earlier test having passed.
-    const logoId = await saveCompanyLogo(await ctxFor(owner), await taggedJpeg(), "logo.jpg");
+    const logoId = await saveBrandAsset(await ctxFor(owner), "logo", await taggedJpeg(), "logo.jpg");
     const client = await signInAs(owner);
     const deleted = must("owner delete", await client.from("files").delete().eq("id", logoId).select("id"));
     expect(deleted).toHaveLength(0);
@@ -187,7 +187,7 @@ describe("the company logo", () => {
   });
   it("a replacement that cannot be saved leaves no files behind, public or private", async () => {
     // Office may publish a company image but may not change company settings, so the save step fails.
-    await expect(saveCompanyLogo(await ctxFor(office), await taggedJpeg(), "logo.jpg")).rejects.toThrow();
+    await expect(saveBrandAsset(await ctxFor(office), "logo", await taggedJpeg(), "logo.jpg")).rejects.toThrow();
     const left = must("office files", await adminClient().from("files").select("id, bucket, path").eq("uploaded_by", office.id));
     expect(left).toEqual([]);
   });
