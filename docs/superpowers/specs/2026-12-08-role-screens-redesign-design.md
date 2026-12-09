@@ -64,14 +64,14 @@ The kitchen, hardware, damaged-door and other photos in the mockups are sample i
 | "Command Center" title in the italic display serif | 1 |
 | Clock: 12-hour with AM/PM, date line ("TUE, JAN 28"), company timezone | 1 |
 | Rail tile: Job map (home) | 1 |
-| Rail tiles: Schedule 7 · Money 5 · Crew 7 · Leads 2 · Plans 7 · Suppliers 10 · Archive 12 | Per phase |
+| Rail tiles: Schedule 7 · Money 5 · Crew 7 · Leads 2 · New projects 1 · Suppliers 10 · Trade partners 1 (9 Dec 2026: Plans moves inside New projects, Archive off the rail; spec 2026-12-09-people-jobs-trade-partners) | Per phase |
 | Map: dark terrain relief (§7), town labels in serif caps, river/road styling | 1 |
 | Map: HQ marker at the company's map center | 1 |
 | Map: north arrow and mile scale bar | 1 |
-| Map: job columns with callouts (name, type, status) | 7 (needs job addresses) |
+| Map: job columns with callouts (name, status; type when job types exist) | 1 (9 Dec 2026: job address and pin brought forward; click opens the job panel) |
 | Today panel: on-site checklist | 7–8 |
 | Notifications panel: job, message, time, chevron | 1 (restyle of the existing panel) |
-| Recent Jobs: job name, colored status badge, chevron | 1 |
+| Recent Jobs: job name, colored status badge, chevron (opens the job panel) | 1 |
 | Recent Jobs: town under the name | 7 |
 | Team panel: crews and trades with Onsite / On schedule | 7–8 |
 | Job Status panel: counts per status with colored dots | 1 (restyle of the existing "Jobs" tally) |

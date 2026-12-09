@@ -217,14 +217,14 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"name": string,"status": string,"updated_at": string
+                    "address_line1": string | null,"address_line2": string | null,"city": string | null,"created_at": string,"created_by": string | null,"id": string,"name": string,"postal_code": string | null,"region": string | null,"site_lat": number | null,"site_lng": number | null,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"status"?: string,"updated_at"?: string
+                    "address_line1"?: string | null,"address_line2"?: string | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"postal_code"?: string | null,"region"?: string | null,"site_lat"?: number | null,"site_lng"?: number | null,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"status"?: string,"updated_at"?: string
+                    "address_line1"?: string | null,"address_line2"?: string | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"postal_code"?: string | null,"region"?: string | null,"site_lat"?: number | null,"site_lng"?: number | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -437,6 +437,9 @@ isOneToOne: false
 "current_sub_company":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"delete_job":
+{ Args: { "p_job": string }; Returns: undefined
+                           },
 "file_id_from_object_name":
 { Args: { "p_name": string }; Returns: string
                            },
@@ -480,6 +483,9 @@ isOneToOne: false
                            },
 "notify":
 { Args: { "p_body": string,"p_entity_id": string,"p_entity_type": string,"p_kind": string,"p_link": string,"p_recipient": string,"p_title": string }; Returns: string
+                           },
+"notify_org_staff":
+{ Args: { "p_entity_id": string,"p_entity_type": string,"p_kind": string,"p_link": string,"p_title": string }; Returns: undefined
                            },
 "public_site_path":
 { Args: { "p_file": string }; Returns: string

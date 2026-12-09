@@ -8,6 +8,7 @@ import {
   createSubCompany,
   disposeIdentities,
   signInAs,
+  trackJob,
   type TestIdentity,
 } from "./support/identities";
 
@@ -140,5 +141,38 @@ describe("membership changes", () => {
     const client = await signInAs(office);
     const { error } = await client.rpc("add_job_member", { p_job: jobA, p_user: office.id });
     expect(error?.code).toBe("22023");
+  });
+});
+
+describe("job site (0018)", () => {
+  it("office sets a job's address and pin; a homeowner on the job reads the address", async () => {
+    const officeClient = await signInAs(office);
+    const site = { address_line1: "214 Walnut St", city: "Carlisle", region: "PA", postal_code: "17013", site_lat: 40.2015, site_lng: -77.1889 };
+    const { data, error } = await officeClient.from("jobs").update(site).eq("id", jobA).select("id");
+    expect(error).toBeNull();
+    expect(data).toHaveLength(1);
+    const read = await (await signInAs(homeowner)).from("jobs").select("address_line1, city, site_lat, site_lng").eq("id", jobA).single();
+    expect(read.data).toEqual({ address_line1: "214 Walnut St", city: "Carlisle", site_lat: 40.2015, site_lng: -77.1889 });
+  });
+
+  it("crew cannot change a job's address", async () => {
+    const { data } = await (await signInAs(crew)).from("jobs").update({ city: "Elsewhere" }).eq("id", jobA).select("id");
+    expect(data ?? []).toHaveLength(0);
+  });
+
+  it("office cannot delete a job that has had members", async () => {
+    const { error } = await (await signInAs(office)).rpc("delete_job", { p_job: jobA });
+    expect(error?.code).toBe("22023");
+  });
+
+  it("office deletes an empty pre-construction job", async () => {
+    const officeClient = await signInAs(office);
+    const created = await officeClient.from("jobs").insert({ name: "Delete Me Job" }).select("id").single();
+    expect(created.error).toBeNull();
+    const id = created.data?.id ?? "";
+    trackJob(id);
+    const { error } = await officeClient.rpc("delete_job", { p_job: id });
+    expect(error).toBeNull();
+    expect((await officeClient.from("jobs").select("id").eq("id", id)).data).toHaveLength(0);
   });
 });

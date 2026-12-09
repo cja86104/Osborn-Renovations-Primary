@@ -36,6 +36,32 @@ export async function createJob(name: string): Promise<string> {
   return data.id;
 }
 
+/** Records a job or trade partner company a test created through the app (not a fixture), so cleanup removes it. */
+export function trackJob(id: string): void {
+  createdJobs.push(id);
+}
+export function trackSubCompany(id: string): void {
+  createdSubCompanies.push(id);
+}
+
+/**
+ * Notifications about the jobs and companies a test created go to every other active owner and office in Osborn
+ * Testing, real people included (0018). Remove those notifications and any email queued for them.
+ */
+async function removeNotificationsAbout(entityIds: string[]): Promise<void> {
+  if (entityIds.length === 0) return;
+  const admin = adminClient();
+  const found = await admin.from("notifications").select("id").in("entity_id", entityIds);
+  if (found.error !== null) fail("disposeIdentities notifications about test rows", found.error);
+  const ids = found.data.map((n) => n.id);
+  if (ids.length > 0) {
+    const emails = await admin.from("outbound_operations").delete().in("operation_key", ids.map((id) => `notification:${id}`));
+    if (emails.error !== null) fail("disposeIdentities emails about test rows", emails.error);
+    const removed = await admin.from("notifications").delete().in("id", ids);
+    if (removed.error !== null) fail("disposeIdentities notifications about test rows", removed.error);
+  }
+}
+
 /** Fixture-only membership insert (the derive trigger sets job role and sub company from the profile). */
 export async function addMemberAsFixture(jobId: string, userId: string): Promise<void> {
   const { error } = await adminClient().from("job_members").insert({ job_id: jobId, user_id: userId, job_role: "crew" });
@@ -114,6 +140,7 @@ export async function disposeIdentities(): Promise<void> {
     const { error } = await admin.from("outbound_operations").delete().in("recipient", emails);
     if (error !== null) fail("disposeIdentities queued emails", error);
   }
+  await removeNotificationsAbout([...createdJobs, ...createdSubCompanies]);
   if (createdJobs.length > 0) {
     const { error } = await admin.from("jobs").delete().in("id", createdJobs.splice(0));
     if (error !== null) fail("disposeIdentities jobs", error);

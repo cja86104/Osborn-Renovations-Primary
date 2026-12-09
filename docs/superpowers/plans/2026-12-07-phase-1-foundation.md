@@ -293,6 +293,8 @@ vercel.json  .env.example  CLAUDE.md  eslint.config.js  vitest.config.ts  playwr
 
 ### Task 11: People, invitations and job membership screens
 
+> **Superseded (9 Dec 2026):** built from `docs/superpowers/plans/2026-12-09-people-jobs-trade-partners.md` and its spec `docs/superpowers/specs/2026-12-09-people-jobs-trade-partners-design.md`. The list below is kept for history.
+
 **Files:**
 - Create routes: `office.people._index.tsx` (users, status, role; invitations list with revoke), `office.people.invite.tsx`, `office.jobs._index.tsx`, `office.jobs.new.tsx`, `office.jobs.$jobId.tsx` (name, members add/remove), `office.sub-companies.tsx` (create minimal sub company for invitations)
 - Test: `tests/e2e/people.spec.ts`

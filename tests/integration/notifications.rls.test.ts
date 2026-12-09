@@ -11,6 +11,7 @@ import {
   createJob,
   disposeIdentities,
   signInAs,
+  trackJob,
   type TestIdentity,
 } from "./support/identities";
 
@@ -134,5 +135,35 @@ describe("notification email", () => {
     const { queued, inApp } = await addedWith({ in_app: false, email: true });
     expect(inApp).toEqual([]);
     expect(queued).toHaveLength(1);
+  });
+});
+
+describe("org staff notifications (0018)", () => {
+  it("a job created by office notifies other org staff, and the email follows each person's choice", async () => {
+    const emailOn = await createIdentity({ role: "owner" });
+    const emailOff = await createIdentity({ role: "owner" });
+    for (const [person, email] of [[emailOn, true], [emailOff, false]] as const) {
+      const pref = await adminClient().from("notification_prefs").insert({ user_id: person.id, kind: "job_created", in_app: true, email });
+      if (pref.error !== null) throw new Error(pref.error.message);
+    }
+    const created = await (await signInAs(office)).from("jobs").insert({ name: "Org Staff Notice Job" }).select("id").single();
+    if (created.error !== null) throw new Error(created.error.message);
+    trackJob(created.data.id);
+    const inApp = await adminClient()
+      .from("notifications")
+      .select("recipient_id, title, link_path")
+      .eq("kind", "job_created")
+      .eq("entity_id", created.data.id);
+    if (inApp.error !== null) throw new Error(inApp.error.message);
+    const recipients = inApp.data.map((n) => n.recipient_id);
+    expect(recipients).toEqual(expect.arrayContaining([emailOn.id, emailOff.id]));
+    expect(recipients).not.toContain(office.id);
+    expect(inApp.data.find((n) => n.recipient_id === emailOn.id)).toMatchObject({
+      title: "New job: Org Staff Notice Job",
+      link_path: `/office/jobs/${created.data.id}`,
+    });
+    const queued = await adminClient().from("outbound_operations").select("recipient").in("recipient", [emailOn.email, emailOff.email]);
+    if (queued.error !== null) throw new Error(queued.error.message);
+    expect(queued.data.map((q) => q.recipient)).toEqual([emailOn.email]);
   });
 });

@@ -162,6 +162,14 @@ describe("notificationDefaultsSchema", () => {
         "invitation_accepted.inApp": "on",
         "invitation_accepted.email": "on",
       }),
-    ).toEqual({ job_assigned: { inApp: true, email: false }, invitation_accepted: { inApp: true, email: true } });
+    ).toEqual({
+      job_assigned: { inApp: true, email: false },
+      invitation_accepted: { inApp: true, email: true },
+      // Kinds left unticked on the form are saved as off, like any unticked box.
+      job_created: { inApp: false, email: false },
+      trade_partner_added: { inApp: false, email: false },
+      trade_partner_removed: { inApp: false, email: false },
+      trade_partner_restored: { inApp: false, email: false },
+    });
   });
 });
