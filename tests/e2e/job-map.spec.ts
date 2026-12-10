@@ -11,7 +11,12 @@ let savedView: MapView | null = null;
 let crew: TestIdentity;
 
 const CARLISLE = { lat: 40.2015, lng: -77.1889, zoom: 11 };
-const OVERLAY = /No active jobs yet|Active jobs appear on the map once they have an address\./;
+/** A run-unique suffix so this file's jobs never collide with another run's or with real test data. */
+const RUN = Math.random().toString(36).slice(2, 8);
+const PINNED = { in_progress: `Pin Kitchen ${RUN}`, complete: `Pin Done ${RUN}`, warranty: `Pin Warranty ${RUN}` } as const;
+const pinnedIds: Record<keyof typeof PINNED, string> = { in_progress: "", complete: "", warranty: "" };
+/** The stage's empty-state line (Task 11): no pinned jobs at all, or none for the chosen filter. */
+const OVERLAY = /Jobs appear on the map once they have a map pin\.|No jobs on the map for this filter\./;
 
 test.beforeAll(async () => {
   await ensureCompanySettings();
@@ -22,6 +27,11 @@ test.beforeAll(async () => {
   owner = await createIdentity({ role: "owner", displayName: "Map Owner" });
   crew = await createIdentity({ role: "crew", displayName: "Map Crew" });
   await addMemberAsFixture(await createJob("Map Test Job"), crew.id);
+  // Three pinned jobs around Carlisle (fixtures: no signed-in person, so nobody is notified).
+  // Spread out like real jobs in nearby towns (Carlisle, Boiling Springs, Mechanicsburg) so callouts don't overlap.
+  pinnedIds.in_progress = await createJob(PINNED.in_progress, { status: "in_progress", site_lat: 40.2412, site_lng: -77.2167 });
+  pinnedIds.complete = await createJob(PINNED.complete, { status: "complete", site_lat: 40.2142, site_lng: -77.0086 });
+  pinnedIds.warranty = await createJob(PINNED.warranty, { status: "warranty", site_lat: 40.1498, site_lng: -77.1283 });
 });
 
 test.afterAll(async () => {
@@ -46,7 +56,8 @@ test("without a map location the stage says so", async ({ page }) => {
   await setTestMapView(null);
   await signInThroughUi(page, owner);
   await expect(jobMap(page)).toContainText("Map location not set yet");
-  await expect(jobMap(page)).toContainText(OVERLAY);
+  // Without a map there is nothing to filter.
+  await expect(jobMap(page).getByRole("radiogroup", { name: "Show jobs" })).toHaveCount(0);
 });
 
 test("with a map location the map draws and credits OpenStreetMap", async ({ page }) => {
@@ -89,7 +100,7 @@ test("the stage survives the map tiles being unreachable", async ({ page }) => {
   page.on("pageerror", (err) => pageErrors.push(err.message));
   await page.route("https://tiles.openfreemap.org/**", (route) => route.abort());
   await signInThroughUi(page, owner);
-  await expect(jobMap(page)).toContainText(OVERLAY);
+  await expect(jobMap(page).getByRole("radiogroup", { name: "Show jobs" })).toBeVisible();
   await page.waitForTimeout(2_000);
   expect(pageErrors).toEqual([]);
 });
@@ -144,7 +155,7 @@ test("a map that fails to load leaves the rest of the home page working", async 
   await page.route("**/JobMap.client*", (route) => route.abort());
   await signInThroughUi(page, owner);
   await expect(jobMap(page)).toContainText("The map couldn't load.");
-  await expect(jobMap(page)).toContainText(OVERLAY);
+  await expect(jobMap(page).getByRole("radiogroup", { name: "Show jobs" })).toBeVisible();
   await expect(page.locator("section.panel-cut h2", { hasText: /^Job Status$/ })).toBeVisible();
 });
 
@@ -154,4 +165,88 @@ test("on a touch screen the map lets one finger scroll the page", async ({ page 
   await setTestMapView(CARLISLE);
   await signInThroughUi(page, owner);
   await expect(jobMap(page).locator(".maplibregl-cooperative-gesture-screen")).toHaveCount(1, { timeout: 15_000 });
+});
+
+// ── Jobs on the map (Task 11, spec 2026-12-09 §5.1) ──
+const callout = (page: import("@playwright/test").Page, name: string, status: string) =>
+  jobMap(page).getByRole("button", { name: `${name}, ${status}` });
+
+test("a job with a pin shows its callout and opens its panel", async ({ page }) => {
+  await setTestMapView(CARLISLE);
+  await signInThroughUi(page, owner);
+  await jobMap(page).getByRole("radio", { name: /^All/ }).click();
+  await expect(callout(page, PINNED.in_progress, "In progress")).toBeVisible({ timeout: 15_000 });
+  await callout(page, PINNED.in_progress, "In progress").click();
+  await expect(page).toHaveURL(new RegExp(`/office/jobs/${pinnedIds.in_progress}$`));
+  await expect(page.getByRole("heading", { level: 1, name: PINNED.in_progress })).toBeVisible();
+});
+
+test("a complete job is not on the map", async ({ page }) => {
+  await setTestMapView(CARLISLE);
+  await signInThroughUi(page, owner);
+  await jobMap(page).getByRole("radio", { name: /^All/ }).click();
+  await expect(callout(page, PINNED.in_progress, "In progress")).toBeVisible({ timeout: 15_000 });
+  await expect(jobMap(page).getByRole("button", { name: new RegExp(PINNED.complete) })).toHaveCount(0);
+});
+
+test("a filter with no jobs says so", async ({ page }) => {
+  await setTestMapView(CARLISLE);
+  await signInThroughUi(page, owner);
+  const filters = jobMap(page).getByRole("radiogroup", { name: "Show jobs" });
+  await expect(filters).toBeVisible();
+  // Pick a filter whose count is 0 if there is one (Osborn Testing holds other jobs too); otherwise nothing to check.
+  for (const name of ["Upcoming", "Active", "Warranty"]) {
+    const chip = filters.getByRole("radio", { name: new RegExp(`^${name}`) });
+    if (/\b0$/.test((await chip.textContent()) ?? "")) {
+      await chip.click();
+      await expect(jobMap(page)).toContainText(OVERLAY);
+      break;
+    }
+  }
+  await filters.getByRole("radio", { name: /^All/ }).click();
+});
+
+test("the warranty filter shows only warranty jobs and is remembered", async ({ page }) => {
+  await setTestMapView(CARLISLE);
+  await signInThroughUi(page, owner);
+  const warranty = jobMap(page).getByRole("radio", { name: /^Warranty/ });
+  await warranty.click();
+  await expect(warranty).toHaveAttribute("aria-checked", "true");
+  await expect(callout(page, PINNED.warranty, "Warranty")).toBeVisible({ timeout: 15_000 });
+  await expect(jobMap(page).getByRole("button", { name: new RegExp(PINNED.in_progress) })).toHaveCount(0);
+  await page.reload();
+  await expect(jobMap(page).getByRole("radio", { name: /^Warranty/ })).toHaveAttribute("aria-checked", "true");
+  await expect(callout(page, PINNED.warranty, "Warranty")).toBeVisible({ timeout: 15_000 });
+  await jobMap(page).getByRole("radio", { name: /^All/ }).click();
+});
+
+test("the flat map shows the same jobs and opens one", async ({ page }) => {
+  await setTestMapView(CARLISLE);
+  await page.addInitScript(() => {
+    type GetContext = (this: HTMLCanvasElement, contextId: string, options?: unknown) => RenderingContext | null;
+    const native = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext")?.value as GetContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      configurable: true,
+      writable: true,
+      value: function (this: HTMLCanvasElement, contextId: string, options?: unknown) {
+        if (contextId === "webgl" || contextId === "webgl2") return null;
+        return native.call(this, contextId, options);
+      },
+    });
+  });
+  await signInThroughUi(page, owner);
+  await jobMap(page).getByRole("radio", { name: /^All/ }).click();
+  await expect(callout(page, PINNED.warranty, "Warranty")).toBeVisible({ timeout: 15_000 });
+  await expect(jobMap(page).getByRole("button", { name: new RegExp(PINNED.complete) })).toHaveCount(0);
+  await callout(page, PINNED.warranty, "Warranty").click();
+  await expect(page).toHaveURL(new RegExp(`/office/jobs/${pinnedIds.warranty}$`));
+});
+
+test("a recent job row opens its panel", async ({ page }) => {
+  // Created right before signing in so it is among the newest jobs Recent Jobs lists, whatever else ran first.
+  const recent = await createJob(`Recent Row ${RUN}`);
+  await signInThroughUi(page, owner);
+  await page.getByRole("link", { name: new RegExp(`Recent Row ${RUN}`) }).click();
+  await expect(page).toHaveURL(new RegExp(`/office/jobs/${recent}$`));
+  await expect(page.getByRole("heading", { level: 1, name: `Recent Row ${RUN}` })).toBeVisible();
 });

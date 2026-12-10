@@ -1,0 +1,152 @@
+// The job panel (Task 11, spec 2026-12-09 §5.2, approved layout B): details, edit with address and pin,
+// people on the job, delete. Fixtures are made without a signed-in person, so nobody is notified.
+import { randomUUID } from "node:crypto";
+import { expect, type Page, test } from "@playwright/test";
+import type { MapView } from "~/lib/map/map-view";
+import { adminClient } from "../integration/support/clients";
+import { ensureCompanySettings, setTestMapView } from "../integration/support/company";
+import { addMemberAsFixture, createIdentity, createJob, createSubCompany, disposeIdentities, type TestIdentity } from "../integration/support/identities";
+import { signIn, signInThroughUi } from "./support/auth";
+
+const RUN = Math.random().toString(36).slice(2, 8);
+const CARLISLE = { lat: 40.2015, lng: -77.1889, zoom: 11 };
+let savedView: MapView | null = null;
+
+let owner: TestIdentity;
+let office: TestIdentity;
+let crew: TestIdentity;
+let staffedJob: string;
+let emptyJob: string;
+let editJob: string;
+let removeJob: string;
+
+test.beforeAll(async () => {
+  await ensureCompanySettings();
+  const { data } = await adminClient().from("company_settings").select("map_center_lat, map_center_lng, map_zoom").single();
+  if (data !== null && data.map_center_lat !== null && data.map_center_lng !== null && data.map_zoom !== null) {
+    savedView = { lat: data.map_center_lat, lng: data.map_center_lng, zoom: data.map_zoom };
+  }
+  await setTestMapView(CARLISLE);
+  owner = await createIdentity({ role: "owner", displayName: `Panel Owner ${RUN}` });
+  office = await createIdentity({ role: "office", displayName: `Panel Office ${RUN}` });
+  crew = await createIdentity({ role: "crew", displayName: `Panel Crew ${RUN}` });
+  const tile = await createSubCompany(`Removed Tile ${RUN}`, "Tile");
+  await createIdentity({ role: "sub", subCompanyId: tile, displayName: `Removed Sub ${RUN}` });
+  const removed = await adminClient().from("sub_companies").update({ status: "removed" }).eq("id", tile).select("id");
+  if (removed.error !== null || removed.data.length !== 1) throw new Error("could not mark the fixture company removed");
+  staffedJob = await createJob(`Panel Kitchen ${RUN}`, { status: "in_progress", city: "Carlisle", region: "PA" });
+  await addMemberAsFixture(staffedJob, crew.id);
+  emptyJob = await createJob(`Panel Empty ${RUN}`);
+  editJob = await createJob(`Panel Edit ${RUN}`);
+  removeJob = await createJob(`Panel Remove ${RUN}`);
+  await addMemberAsFixture(removeJob, crew.id);
+});
+
+test.afterAll(async () => {
+  const failures: string[] = [];
+  for (const [name, run] of [
+    ["restore map view", () => setTestMapView(savedView)],
+    ["dispose identities", () => disposeIdentities()],
+  ] as const) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (failures.length > 0) throw new Error(failures.join("; "));
+});
+
+const panel = (page: Page) => page.locator("section[aria-labelledby]").filter({ has: page.getByRole("heading", { level: 1 }) }).last();
+
+test("the panel shows the job's details and people", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${staffedJob}`);
+  await expect(page.getByRole("heading", { level: 1, name: `Panel Kitchen ${RUN}` })).toBeVisible();
+  await expect(panel(page)).toContainText("In progress");
+  await expect(panel(page)).toContainText("Carlisle, PA");
+  await expect(panel(page)).toContainText(`Panel Crew ${RUN}`);
+});
+
+test("editing the address and pin saves and reads back", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${editJob}`);
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Street address").fill("214 Walnut St");
+  await page.getByLabel("City or town").fill("Carlisle");
+  await page.getByLabel("State").fill("PA");
+  await page.getByLabel("ZIP").fill("17013");
+  await page.getByLabel("Put this job on the map").check();
+  // The pin is the picker's center: it opens at the company's map location (Carlisle) and reports it once drawn.
+  await expect(page.locator('input[name="lat"]')).not.toHaveValue("", { timeout: 15_000 });
+  await page.getByRole("button", { name: "Save job" }).click();
+  await expect(panel(page)).toContainText("Job saved.");
+  await expect(panel(page)).toContainText("214 Walnut St, Carlisle, PA 17013");
+  await expect(panel(page)).toContainText("Pin on the map");
+  const { data } = await adminClient().from("jobs").select("city, postal_code, site_lat, site_lng").eq("id", editJob).single();
+  expect(data?.city).toBe("Carlisle");
+  expect(data?.postal_code).toBe("17013");
+  expect(data?.site_lat).toBeCloseTo(CARLISLE.lat, 3);
+  expect(data?.site_lng).toBeCloseTo(CARLISLE.lng, 3);
+});
+
+test("removing a crew member hides the job from them on reload", async ({ page, browser }) => {
+  const crewContext = await browser.newContext();
+  const crewPage = await crewContext.newPage();
+  try {
+    await signIn(crewPage, crew);
+    await expect(crewPage.getByText(`Panel Remove ${RUN}`)).toBeVisible();
+    await signInThroughUi(page, owner);
+    await page.goto(`/office/jobs/${removeJob}`);
+    await page.getByRole("button", { name: `Take Panel Crew ${RUN} off this job` }).click();
+    await expect(panel(page)).toContainText("Taken off the job.");
+    await crewPage.reload();
+    await expect(crewPage.getByText(`Panel Remove ${RUN}`)).toHaveCount(0);
+  } finally {
+    await crewContext.close();
+  }
+});
+
+test("a person at a removed company is not offered", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${emptyJob}`);
+  const picker = page.getByLabel("Add someone to this job");
+  await expect(picker).toBeVisible();
+  await expect(picker.locator("option", { hasText: `Removed Sub ${RUN}` })).toHaveCount(0);
+});
+
+test("Delete is not offered once someone has been on the job", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${staffedJob}`);
+  await expect(page.getByRole("heading", { level: 1, name: `Panel Kitchen ${RUN}` })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete job" })).toHaveCount(0);
+});
+
+test("office deletes an empty pre-construction job", async ({ page }) => {
+  await signInThroughUi(page, office);
+  await page.goto(`/office/jobs/${emptyJob}`);
+  await page.getByRole("button", { name: "Delete job" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete job" }).click();
+  await expect(page).toHaveURL(/\/office$/);
+  const { data } = await adminClient().from("jobs").select("id").eq("id", emptyJob);
+  expect(data).toEqual([]);
+});
+
+test('a job that no longer exists says "This job no longer exists."', async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${randomUUID()}`);
+  await expect(page.getByRole("heading", { level: 1, name: "This job no longer exists." })).toBeVisible();
+});
+
+test("Escape and × close the panel back to the map", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${staffedJob}`);
+  // Focus moves to the heading once the page runs in the browser; Escape works from then on.
+  await expect(page.getByRole("heading", { level: 1, name: `Panel Kitchen ${RUN}` })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/office$/);
+  await page.goto(`/office/jobs/${staffedJob}`);
+  await page.getByRole("link", { name: "Close job" }).click();
+  await expect(page).toHaveURL(/\/office$/);
+  await expect(page.getByRole("region", { name: "Job map" })).toBeVisible();
+});

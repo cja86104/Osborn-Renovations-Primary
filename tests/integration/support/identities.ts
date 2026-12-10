@@ -29,8 +29,12 @@ export async function createSubCompany(name: string, trade: string): Promise<str
   return data.id;
 }
 
-export async function createJob(name: string): Promise<string> {
-  const { data, error } = await adminClient().from("jobs").insert({ name }).select("id").single();
+/** A fixture job; `fields` sets status, address or pin (0018) when a test needs them. */
+export async function createJob(
+  name: string,
+  fields: Omit<Database["public"]["Tables"]["jobs"]["Insert"], "name"> = {},
+): Promise<string> {
+  const { data, error } = await adminClient().from("jobs").insert({ ...fields, name }).select("id").single();
   if (error !== null) fail("createJob", error);
   createdJobs.push(data.id);
   return data.id;

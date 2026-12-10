@@ -1,4 +1,4 @@
-import { index, type RouteConfig, route } from "@react-router/dev/routes";
+import { index, layout, type RouteConfig, route } from "@react-router/dev/routes";
 
 /** Notifications and account exist in every area; each area mounts the same page modules under its own path. */
 function areaPages(area: "portal" | "sub" | "field") {
@@ -11,7 +11,11 @@ function areaPages(area: "portal" | "sub" | "field") {
 export default [
   index("routes/_index.tsx"),
   route("office", "routes/office.tsx", [
-    index("routes/office._index.tsx"),
+    // The home is a layout so the job panel opens over the map (spec 2026-12-09 §5.2).
+    layout("routes/office._home.tsx", [
+      index("routes/office._index.tsx"),
+      route("jobs/:jobId", "routes/office.jobs.$jobId.tsx"),
+    ]),
     route("notifications", "routes/office.notifications.tsx"),
     route("account", "routes/office.account.tsx"),
     route("settings", "routes/office.settings.tsx", [

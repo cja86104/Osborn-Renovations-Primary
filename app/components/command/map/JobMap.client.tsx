@@ -4,11 +4,14 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useMemo, useRef, useState } from "react";
 import { Map, Marker } from "react-map-gl/maplibre";
 import { Canvas } from "react-three-map/maplibre";
+import type { MapJob } from "~/lib/job-site";
 import type { MapView } from "~/lib/map/map-view";
 import { accentColor, pageBrand } from "~/lib/map/accent-color";
 import { commandMapStyle, isTerrainError, mapColors } from "~/lib/map/style";
 import { CompanyBeacon } from "./CompanyBeacon";
 import { HqMarker } from "./HqMarker";
+import { JobCallout } from "./JobCallout";
+import { JobColumns } from "./JobColumns";
 import { MileRuler } from "./MileRuler";
 import { NorthArrow } from "./NorthArrow";
 
@@ -17,14 +20,21 @@ import { NorthArrow } from "./NorthArrow";
 // worker file Vite serves and emits.
 setWorkerUrl(workerUrl);
 
-type JobMapProps = { mapView: MapView; reducedMotion: boolean; touch: boolean; onBeaconReady: () => void };
+type JobMapProps = {
+  mapView: MapView;
+  jobs: readonly MapJob[];
+  onSelectJob: (jobId: string) => void;
+  reducedMotion: boolean;
+  touch: boolean;
+  onBeaconReady: () => void;
+};
 
 /**
  * The MapLibre map behind the Command Center stage. Client-only (loaded through React.lazy). Tile or style
  * failures are reported once to the console and never thrown, so the stage and its overlay always stay up; terrain
  * failures are not reported at all (the relief is optional).
  */
-export default function JobMap({ mapView, reducedMotion, touch, onBeaconReady }: JobMapProps) {
+export default function JobMap({ mapView, jobs, onSelectJob, reducedMotion, touch, onBeaconReady }: JobMapProps) {
   const style = useMemo(() => commandMapStyle(mapColors(pageBrand())), []);
   const color = useMemo(() => accentColor(), []);
   const warned = useRef(false);
@@ -61,7 +71,14 @@ export default function JobMap({ mapView, reducedMotion, touch, onBeaconReady }:
         frameloop={reducedMotion ? "demand" : "always"}
       >
         <CompanyBeacon color={color} reducedMotion={reducedMotion} onFirstFrame={onBeaconReady} />
+        <JobColumns jobs={jobs} accent={color} onSelect={onSelectJob} />
       </Canvas>
+      {jobs.map((job) => (
+        // The callout sits up and to the right of its column, as in the locked mockup.
+        <Marker key={job.id} longitude={job.lng} latitude={job.lat} anchor="bottom-left" offset={[14, -36]}>
+          <JobCallout job={job} onSelect={onSelectJob} />
+        </Marker>
+      ))}
       <Marker longitude={mapView.lng} latitude={mapView.lat} anchor="left">
         <HqMarker />
       </Marker>

@@ -1,0 +1,295 @@
+import { useEffect, useId, useState } from "react";
+import { data, Form, isRouteErrorResponse, redirect, useActionData, useNavigation, useRouteError } from "react-router";
+import { z } from "zod";
+import { JobPanelFrame } from "~/components/command/JobPanelFrame";
+import { JobSiteFields } from "~/components/command/JobSiteForm";
+import { Panel } from "~/components/command/Panel";
+import { StatusBadge } from "~/components/command/StatusBadge";
+import { SettingField, SettingValue } from "~/components/settings/SettingsParts";
+import { FormMessage } from "~/components/shell/AuthFrame";
+import { Button } from "~/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from "~/components/ui/dialog";
+import { fieldClass, Input } from "~/components/ui/input";
+import { requireArea } from "~/lib/auth/area-guard.server";
+import { roleLabel } from "~/lib/auth/roles";
+import { getMapView } from "~/lib/company.server";
+import { formatJobAddress } from "~/lib/job-site";
+import { jobSiteSchema } from "~/lib/job-site.server";
+import { JOB_GONE, JOB_STATUSES, jobStatusLabel } from "~/lib/jobs";
+import {
+  addMember,
+  deleteJob,
+  getJobDetail,
+  JobActionError,
+  memberCandidates,
+  removeMember,
+  updateJob,
+} from "~/lib/jobs.server";
+import { cn } from "~/lib/utils";
+import type { Route } from "./+types/office.jobs.$jobId";
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [{ title: loaderData === undefined ? "Job · Command Center" : `${loaderData.job.name} · Command Center` }];
+}
+
+const jobIdParam = z.uuid();
+
+function notFound(): never {
+  throw data(null, { status: 404 });
+}
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const session = await requireArea(request, "office");
+  const jobId = jobIdParam.safeParse(params.jobId);
+  if (!jobId.success) notFound();
+  const [job, candidates, companyView] = await Promise.all([
+    getJobDetail(session, jobId.data),
+    memberCandidates(session, jobId.data),
+    getMapView(session.supabase),
+  ]);
+  if (job === null) notFound();
+  return data({ job, candidates, companyView }, { headers: session.headers });
+}
+
+const nameSchema = z.string().trim().min(1, { error: "Give the job a name." }).max(160, { error: "Use 160 characters or fewer." });
+const statusSchema = z.enum(JOB_STATUSES, { error: "Choose a status." });
+
+const intentSchema = z.discriminatedUnion("intent", [
+  z.object({ intent: z.literal("update"), name: nameSchema, status: statusSchema }),
+  z.object({ intent: z.literal("add-member"), userId: z.uuid({ error: "Choose a person." }) }),
+  z.object({ intent: z.literal("remove-member"), userId: z.uuid() }),
+  z.object({ intent: z.literal("delete") }),
+]);
+
+type Result = { form: "details" | "people" | "delete"; ok?: string; error?: string };
+
+export async function action({ request, params }: Route.ActionArgs) {
+  const session = await requireArea(request, "office");
+  const reply = (result: Result, status = 200) => data(result, { status, headers: session.headers });
+  const jobId = jobIdParam.safeParse(params.jobId);
+  if (!jobId.success) return reply({ form: "details", error: JOB_GONE }, 404);
+  const form = await request.formData();
+  const parsed = intentSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) {
+    const formName = form.get("intent") === "update" ? "details" : form.get("intent") === "delete" ? "delete" : "people";
+    return reply({ form: formName, error: parsed.error.issues[0]?.message ?? "Check the form." }, 400);
+  }
+  const input = parsed.data;
+  const formName: Result["form"] = input.intent === "update" ? "details" : input.intent === "delete" ? "delete" : "people";
+  try {
+    switch (input.intent) {
+      case "update": {
+        const site = jobSiteSchema.safeParse(Object.fromEntries(form));
+        if (!site.success) return reply({ form: formName, error: site.error.issues[0]?.message ?? "Check the address." }, 400);
+        await updateJob(session, jobId.data, { name: input.name, status: input.status, ...site.data });
+        return reply({ form: formName, ok: "Job saved." });
+      }
+      case "add-member":
+        await addMember(session, jobId.data, input.userId);
+        return reply({ form: formName, ok: "Added to the job." });
+      case "remove-member":
+        await removeMember(session, jobId.data, input.userId);
+        return reply({ form: formName, ok: "Taken off the job." });
+      case "delete":
+        await deleteJob(session, jobId.data);
+        throw redirect("/office", { headers: session.headers });
+    }
+  } catch (error) {
+    if (error instanceof JobActionError) return reply({ form: formName, error: error.message }, error.kind === "not_found" ? 404 : 409);
+    throw error;
+  }
+}
+
+const JOB_ROLE_TITLES = { crew_lead: "Crew lead", crew: "Crew", sub: "Trade partner", homeowner: "Homeowner" } as const;
+
+export default function JobPanel({ loaderData }: Route.ComponentProps) {
+  const { job, candidates, companyView } = loaderData;
+  const result = useActionData<typeof action>();
+  const navigation = useNavigation();
+  const busy = navigation.state !== "idle";
+  const titleId = useId();
+  const [editing, setEditing] = useState(false);
+  const address = formatJobAddress(job.site);
+  const hasPin = job.site.site_lat !== null && job.site.site_lng !== null;
+
+  // A successful save closes the edit form.
+  useEffect(() => {
+    if (result?.form === "details" && result.ok !== undefined) setEditing(false);
+  }, [result]);
+
+  const message = (form: Result["form"]) =>
+    result?.form !== form ? null : result.error !== undefined ? (
+      <FormMessage tone="error">{result.error}</FormMessage>
+    ) : result.ok !== undefined ? (
+      <FormMessage tone="info">{result.ok}</FormMessage>
+    ) : null;
+
+  return (
+    <JobPanelFrame
+      titleId={titleId}
+      title={job.name}
+      aside={
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <StatusBadge status={job.status} />
+          {address !== null && <span className="text-[15px] text-ink-muted">{address}</span>}
+        </div>
+      }
+    >
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <Panel
+          title="Job details"
+          aside={
+            !editing && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setEditing(true);
+                }}
+              >
+                Edit
+              </Button>
+            )
+          }
+        >
+          {editing ? (
+            <Form method="post" preventScrollReset className="flex flex-col gap-4">
+              <input type="hidden" name="intent" value="update" />
+              <SettingField id="job-name" label="Job name" htmlFor="name" isSet>
+                <Input id="name" name="name" defaultValue={job.name} required maxLength={160} />
+              </SettingField>
+              <SettingField id="job-status" label="Status" htmlFor="status" isSet>
+                <select id="status" name="status" defaultValue={job.status} className={cn(fieldClass, "h-11")}>
+                  {JOB_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {jobStatusLabel(status)}
+                    </option>
+                  ))}
+                </select>
+              </SettingField>
+              <JobSiteFields site={job.site} companyView={companyView} />
+              {message("details")}
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={busy}>
+                  {busy ? "Saving…" : "Save job"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setEditing(false);
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </Form>
+          ) : (
+            <dl className="m-0 flex flex-col gap-3">
+              <SettingValue id="job-status" label="Status" value={jobStatusLabel(job.status)} />
+              <SettingValue id="job-address" label="Address" value={address} />
+              <SettingValue id="job-location" label="Location" value={hasPin ? "Pin on the map" : null} />
+              <SettingValue
+                id="job-created"
+                label="Created"
+                value={new Date(job.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              />
+              {message("details")}
+            </dl>
+          )}
+          {job.canDelete && !editing && (
+            <div className="mt-5 border-t border-line pt-4">
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button type="button" variant="ghost" size="sm" className="text-danger">
+                    Delete job
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogTitle>Delete {job.name}?</DialogTitle>
+                  <DialogDescription>
+                    Nobody has been on this job yet, so it can be deleted. This can&apos;t be undone; the audit log keeps a record.
+                  </DialogDescription>
+                  <DialogFooter>
+                    <DialogClose asChild>
+                      <Button type="button" variant="ghost">
+                        Keep job
+                      </Button>
+                    </DialogClose>
+                    <Form method="post">
+                      <input type="hidden" name="intent" value="delete" />
+                      <Button type="submit" variant="danger" disabled={busy}>
+                        Delete job
+                      </Button>
+                    </Form>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+              {message("delete")}
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="On this job" bodyClassName="p-0">
+          {job.members.length === 0 ? (
+            <p className="m-0 p-4 text-[15px] text-ink-muted">Nobody is on this job yet.</p>
+          ) : (
+            <ul className="m-0 list-none divide-y divide-line p-0">
+              {job.members.map((member) => (
+                <li key={member.userId} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <span className="hud w-28 shrink-0 text-[11px] text-ink-muted">{JOB_ROLE_TITLES[member.jobRole]}</span>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-[16px]">
+                      {member.subCompanyName !== null && <span className="text-ink-muted">{member.subCompanyName} · </span>}
+                      {member.displayName}
+                    </span>
+                    {member.contact !== null && <span className="text-sm text-ink-muted">{member.contact}</span>}
+                  </div>
+                  <Form method="post" preventScrollReset>
+                    <input type="hidden" name="intent" value="remove-member" />
+                    <input type="hidden" name="userId" value={member.userId} />
+                    <Button type="submit" variant="ghost" size="sm" disabled={busy} aria-label={`Take ${member.displayName} off this job`}>
+                      Remove
+                    </Button>
+                  </Form>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Form method="post" preventScrollReset className="flex flex-col gap-3 border-t border-line p-4">
+            <input type="hidden" name="intent" value="add-member" />
+            <SettingField id="add-person" label="Add someone to this job" htmlFor="userId" isSet>
+              <select id="userId" name="userId" required defaultValue="" className={cn(fieldClass, "h-11")}>
+                <option value="" disabled>
+                  {candidates.length === 0 ? "Everyone who can join is already on it" : "Choose a person"}
+                </option>
+                {candidates.map((c) => (
+                  <option key={c.userId} value={c.userId}>
+                    {c.displayName} · {c.companyName ?? roleLabel(c.role)}
+                    {c.companyName !== null ? ` (${roleLabel(c.role)})` : ""}
+                  </option>
+                ))}
+              </select>
+            </SettingField>
+            {message("people")}
+            <Button type="submit" className="self-start" disabled={busy || candidates.length === 0}>
+              Add to job
+            </Button>
+          </Form>
+        </Panel>
+      </div>
+    </JobPanelFrame>
+  );
+}
+
+export function ErrorBoundary() {
+  const error = useRouteError();
+  const titleId = useId();
+  const gone = isRouteErrorResponse(error) && error.status === 404;
+  return (
+    <JobPanelFrame titleId={titleId} title={gone ? JOB_GONE : "This job couldn't load."}>
+      <p className="m-0 text-[15px] text-ink-muted">{gone ? "It may have been deleted." : "Close this and try again."}</p>
+    </JobPanelFrame>
+  );
+}

@@ -59,3 +59,6 @@ const TONE_COLORS: Record<Exclude<JobStatusTone, "progress">, string> = {
 export function toneColor(tone: JobStatusTone, accent: string): string {
   return tone === "progress" ? accent : TONE_COLORS[tone];
 }
+
+/** What a job panel or action says when the job has been deleted or was never there. */
+export const JOB_GONE = "This job no longer exists.";
