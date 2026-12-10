@@ -262,3 +262,43 @@ describe("org staff notifications (0018)", () => {
     expect(await notificationsFor(actorId, "trade_partner_added")).toHaveLength(0);
   });
 });
+
+describe("review fixes (0019)", () => {
+  it("a person taken off a job can be put back on it", async () => {
+    const office = await as(await person("office"));
+    const crewId = await person("crew");
+    const id = await job();
+    await office.query("select public.add_job_member($1, $2)", [id, crewId]);
+    await office.query("select public.remove_job_member($1, $2)", [id, crewId]);
+    await office.query("select public.add_job_member($1, $2)", [id, crewId]);
+    const { rows } = await database().admin.query<{ active: string }>(
+      "select count(*) filter (where removed_at is null) as active from public.job_members where job_id = $1 and user_id = $2",
+      [id, crewId],
+    );
+    expect(rows[0]?.active).toBe("1");
+  });
+
+  it("an unknown person is reported as not found", async () => {
+    const office = await as(await person("office"));
+    const id = await job();
+    expect(await errorCode(() => office.query("select public.add_job_member($1, $2)", [id, randomUUID()]))).toBe("P0002");
+  });
+
+  it("a job and a company with the longest allowed names still save and notify", async () => {
+    const actor = await as(await person("office"));
+    const watcher = await person("owner");
+    const longName = "N".repeat(160);
+    const created = await actor.query<{ id: string }>("insert into public.jobs (name) values ($1) returning id", [longName]);
+    expect(created.rows).toHaveLength(1);
+    const company = await actor.query<{ id: string }>("insert into public.sub_companies (name) values ($1) returning id", [longName]);
+    const companyId = company.rows[0]?.id;
+    await actor.query("update public.sub_companies set status = 'removed' where id = $1", [companyId]);
+    await actor.query("update public.sub_companies set status = 'active' where id = $1", [companyId]);
+    for (const kind of ["job_created", "trade_partner_added", "trade_partner_removed", "trade_partner_restored"]) {
+      const titles = (await notificationsFor(watcher, kind)).map((n) => n.title).filter((t) => t.includes("NNNN"));
+      expect(titles, kind).toHaveLength(1);
+      expect(titles[0]?.length ?? 0, kind).toBeLessThanOrEqual(160);
+      expect(titles[0], kind).toMatch(/…$/);
+    }
+  });
+});

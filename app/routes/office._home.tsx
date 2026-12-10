@@ -22,7 +22,6 @@ export function meta() {
 const RECENT_JOBS = 5;
 const LATEST_NOTIFICATIONS = 3;
 
-/** Exact job counts per status the user can see, in one request (0015 job_status_counts; no row limit applies). */
 /** Jobs with a map pin, except Complete ones (spec 2026-12-09 §5.1); RLS limits them to what the person can see. */
 async function mapJobs(session: RequiredSession): Promise<MapJob[]> {
   const { data: rows, error } = await session.supabase
@@ -39,6 +38,7 @@ async function mapJobs(session: RequiredSession): Promise<MapJob[]> {
     .map((row) => ({ id: row.id, name: row.name, status: row.status, lat: row.site_lat, lng: row.site_lng }));
 }
 
+/** Exact job counts per status the user can see, in one request (0015 job_status_counts; no row limit applies). */
 async function jobStatusCounts(session: RequiredSession): Promise<Map<string, number>> {
   const { data: rows, error } = await session.supabase.rpc("job_status_counts");
   if (error !== null) throw error;
@@ -79,61 +79,61 @@ export default function CommandCenterHome({ loaderData }: Route.ComponentProps) 
   const jobOpen = useMatch("/office/jobs/:jobId") !== null;
   return (
     <>
-    <div inert={jobOpen} className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-      {/* The title bar shows "Command Center"; this gives the page its heading for screen readers. */}
-      <h1 className="sr-only">Command Center</h1>
-      {/* Phone order follows the mockup: notifications, map, recent jobs, job status. */}
-      <div id="job-map" className="panel-cut order-2 min-w-0 scroll-mt-40 border border-line-strong bg-surface/60 lg:order-1">
-        <JobMapStage mapView={mapView} jobs={pinned} />
+      <div inert={jobOpen} className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        {/* The title bar shows "Command Center"; this gives the page its heading for screen readers. */}
+        <h1 className="sr-only">Command Center</h1>
+        {/* Phone order follows the mockup: notifications, map, recent jobs, job status. */}
+        <div id="job-map" className="panel-cut order-2 min-w-0 scroll-mt-40 border border-line-strong bg-surface/60 lg:order-1">
+          <JobMapStage mapView={mapView} jobs={pinned} />
+        </div>
+
+        <NotificationsPanel items={latest} viewAllTo="/office/notifications" className="order-1 lg:order-2" />
+
+        <div className="order-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 lg:col-span-2 lg:grid-cols-2">
+          <Panel title="Recent Jobs" icon={<LayersIcon />} bodyClassName="p-0">
+            {jobs.length === 0 ? (
+              <div className="p-4">
+                <EmptyState title="No jobs yet">Jobs you create will appear here.</EmptyState>
+              </div>
+            ) : (
+              <ul className="m-0 list-none divide-y divide-line p-0">
+                {jobs.map((job) => (
+                  <li key={job.id}>
+                    {/* Opens the job panel (spec 2026-12-09 §5.2); the town under the name arrives in Phase 7. */}
+                    <Link
+                      to={`/office/jobs/${job.id}`}
+                      preventScrollReset
+                      className="flex min-h-16 items-center gap-3 px-4 text-ink hover:bg-paper-deep"
+                    >
+                      <PinIcon />
+                      <span className="min-w-0 flex-1 truncate text-[17px] font-medium">{job.name}</span>
+                      <StatusBadge status={job.status} />
+                      <ChevronIcon />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel title="Job Status" icon={<HouseIcon />}>
+            {statusCounts.length === 0 ? (
+              <p className="m-0 text-[15px] text-ink-muted">No jobs yet</p>
+            ) : (
+              <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                {statusCounts.map((s) => (
+                  <li key={s.status} className="flex items-center gap-3 text-[17px]">
+                    <StatusDot status={s.status} />
+                    <span className="flex-1">{s.label}</span>
+                    <span className="hud tabular text-lg font-semibold">{s.count}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
       </div>
-
-      <NotificationsPanel items={latest} viewAllTo="/office/notifications" className="order-1 lg:order-2" />
-
-      <div className="order-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 lg:col-span-2 lg:grid-cols-2">
-        <Panel title="Recent Jobs" icon={<LayersIcon />} bodyClassName="p-0">
-          {jobs.length === 0 ? (
-            <div className="p-4">
-              <EmptyState title="No jobs yet">Jobs you create will appear here.</EmptyState>
-            </div>
-          ) : (
-            <ul className="m-0 list-none divide-y divide-line p-0">
-              {jobs.map((job) => (
-                <li key={job.id}>
-                  {/* Opens the job panel (spec 2026-12-09 §5.2); the town under the name arrives in Phase 7. */}
-                  <Link
-                    to={`/office/jobs/${job.id}`}
-                    preventScrollReset
-                    className="flex min-h-16 items-center gap-3 px-4 text-ink hover:bg-paper-deep"
-                  >
-                    <PinIcon />
-                    <span className="min-w-0 flex-1 truncate text-[17px] font-medium">{job.name}</span>
-                    <StatusBadge status={job.status} />
-                    <ChevronIcon />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel title="Job Status" icon={<HouseIcon />}>
-          {statusCounts.length === 0 ? (
-            <p className="m-0 text-[15px] text-ink-muted">No jobs yet</p>
-          ) : (
-            <ul className="m-0 flex list-none flex-col gap-3 p-0">
-              {statusCounts.map((s) => (
-                <li key={s.status} className="flex items-center gap-3 text-[17px]">
-                  <StatusDot status={s.status} />
-                  <span className="flex-1">{s.label}</span>
-                  <span className="hud tabular text-lg font-semibold">{s.count}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-      </div>
-    </div>
-    <Outlet />
+      <Outlet />
     </>
   );
 }

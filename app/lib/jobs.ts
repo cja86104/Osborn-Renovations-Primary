@@ -62,3 +62,6 @@ export function toneColor(tone: JobStatusTone, accent: string): string {
 
 /** What a job panel or action says when the job has been deleted or was never there. */
 export const JOB_GONE = "This job no longer exists.";
+
+/** The statuses a new job can start in (spec 2026-12-09 §5.5). */
+export const NEW_JOB_STATUSES = ["pre_construction", "scheduled"] as const;

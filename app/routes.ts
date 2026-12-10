@@ -16,6 +16,9 @@ export default [
       index("routes/office._index.tsx"),
       route("jobs/:jobId", "routes/office.jobs.$jobId.tsx"),
     ]),
+    route("projects", "routes/office.projects.tsx"),
+    route("trade-partners", "routes/office.trade-partners.tsx"),
+    route("people", "routes/office.people.tsx"),
     route("notifications", "routes/office.notifications.tsx"),
     route("account", "routes/office.account.tsx"),
     route("settings", "routes/office.settings.tsx", [

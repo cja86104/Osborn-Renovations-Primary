@@ -13,9 +13,19 @@ const LABEL = "text-[13px] leading-none font-medium";
 
 /**
  * The Command Center bottom bar on phones (locked mockup): Home, Job Map and More. Schedule and Team join it in
- * Phase 7. More opens the account menu's items and sign out.
+ * Phase 7. More opens the other rail screens (New projects, Trade partners, …), then the account menu and sign out.
  */
-export function CommandPhoneBar({ menu, user }: { menu: NavItem[]; user: { displayName: string; roleLabel: string } }) {
+export function CommandPhoneBar({
+  nav,
+  menu,
+  user,
+}: {
+  nav: NavItem[];
+  menu: NavItem[];
+  user: { displayName: string; roleLabel: string };
+}) {
+  // The home (Job map) has its own tabs; every other rail screen is listed in More.
+  const screens = nav.filter((item) => item.to !== "/office");
   const hasNew = menu.some((item) => item.badge === "new");
   const [open, setOpen] = useState(false);
   const location = useLocation();
@@ -52,7 +62,7 @@ export function CommandPhoneBar({ menu, user }: { menu: NavItem[]; user: { displ
           <SheetTitle className="m-0 text-xl">{user.displayName}</SheetTitle>
           <SheetDescription className="hud m-0 text-[11px] text-ink-muted">{user.roleLabel}</SheetDescription>
           <ul className="m-0 flex list-none flex-col p-0">
-            {menu.map((item) => (
+            {[...screens, ...menu].map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to}

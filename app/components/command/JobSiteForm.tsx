@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Component, lazy, type ReactNode, Suspense, useEffect, useState } from "react";
 import { SettingField } from "~/components/settings/SettingsParts";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Input } from "~/components/ui/input";
@@ -11,6 +11,30 @@ const MapPicker = lazy(() => import("~/components/settings/MapPicker.client"));
 /** Where the picker opens with neither a pin nor a company map location: the whole United States. */
 const UNSET_VIEW: MapView = { lat: 39.5, lng: -98.35, zoom: 4 };
 const PIN_ZOOM = 16;
+
+/** A pin picker that fails to load (its chunk, or WebGL-free Leaflet setup) leaves the rest of the form working. */
+class PickerErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: Error): void {
+    console.warn("Pin picker failed:", error.message);
+  }
+
+  override render(): ReactNode {
+    if (this.state.failed) {
+      return (
+        <p className="m-0 flex h-full items-center justify-center p-4 text-center text-[15px] text-ink-muted">
+          The map couldn&apos;t load. The job keeps its current pin; reload the page to move it.
+        </p>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 /**
  * Address fields and the map pin for the job forms (spec 2026-12-09 §3: typed address, pin placed by hand). The pin
@@ -25,6 +49,9 @@ export function JobSiteFields({ site, companyView }: { site: JobSite; companyVie
   useEffect(() => {
     setInBrowser(true);
   }, []);
+  // Until the picker reports its center (it loads separately), the job keeps the pin it already has, so saving
+  // early never drops it; with no pin at all the server refuses a ticked box (jobSiteSchema).
+  const pin = center ?? (site.site_lat !== null && site.site_lng !== null ? { lat: site.site_lat, lng: site.site_lng } : null);
   const start: MapView =
     site.site_lat !== null && site.site_lng !== null ? { lat: site.site_lat, lng: site.site_lng, zoom: PIN_ZOOM } : (companyView ?? UNSET_VIEW);
 
@@ -61,9 +88,11 @@ export function JobSiteFields({ site, companyView }: { site: JobSite; companyVie
         <>
           <section aria-label="Job pin picker" className="relative h-64 overflow-hidden rounded-md border border-line">
             {inBrowser && (
-              <Suspense fallback={null}>
-                <MapPicker initial={start} onViewChange={setCenter} />
-              </Suspense>
+              <PickerErrorBoundary>
+                <Suspense fallback={null}>
+                  <MapPicker initial={start} onViewChange={setCenter} />
+                </Suspense>
+              </PickerErrorBoundary>
             )}
             <svg
               viewBox="0 0 32 40"
@@ -78,8 +107,9 @@ export function JobSiteFields({ site, companyView }: { site: JobSite; companyVie
           <p className="m-0 text-sm text-ink-muted">Move the map until the pin sits on the job site.</p>
         </>
       )}
-      <input type="hidden" name="lat" value={onMap && center !== null ? center.lat : ""} />
-      <input type="hidden" name="lng" value={onMap && center !== null ? center.lng : ""} />
+      <input type="hidden" name="on_map" value={onMap ? "on" : ""} />
+      <input type="hidden" name="lat" value={onMap && pin !== null ? pin.lat : ""} />
+      <input type="hidden" name="lng" value={onMap && pin !== null ? pin.lng : ""} />
     </div>
   );
 }

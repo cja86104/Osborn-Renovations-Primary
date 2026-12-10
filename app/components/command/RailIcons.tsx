@@ -46,6 +46,22 @@ const GLYPHS: Record<NavIconKey, React.ReactNode> = {
       <circle cx="31" cy="28" r="3.4" fill="var(--color-paper)" stroke="var(--color-accent)" strokeWidth="2" />
     </>
   ),
+  // A house frame with a plus: a job about to start (drawn for this product).
+  projects: (
+    <>
+      <path d="M16 22V13l12-8 12 8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M19 12v14h9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M38 17v12M32 23h12" stroke="var(--color-accent)" strokeWidth="2.6" strokeLinecap="round" />
+    </>
+  ),
+  // Two hard hats, one behind the other: the trade partner companies (drawn for this product).
+  "trade-partners": (
+    <>
+      <path d="M33 15a7 7 0 0 1 12 5v3H32" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M15 26v-4a9 9 0 0 1 18 0v4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M12 27h24M24 13v5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </>
+  ),
   more: (
     <>
       <path d="M18 10h24M18 19h24M18 28h24" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />

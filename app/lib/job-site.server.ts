@@ -40,16 +40,24 @@ export const jobSiteSchema = z
     postal_code: optionalText(20),
     lat: coordinate(90),
     lng: coordinate(180),
+    // "Put this job on the map": "on" when ticked, "" when not; absent for callers that send only a pin.
+    on_map: z.string().optional(),
   })
   .refine((v) => (v.lat === null) === (v.lng === null), { error: "Place the pin on the map again.", path: ["lat"] })
-  .transform(
-    (v): JobSite => ({
+  // Ticked but no pin yet (the map hadn't loaded): refuse rather than save the job without its pin.
+  .refine((v) => v.on_map !== "on" || v.lat !== null, {
+    error: "The map hasn't placed the pin yet. Wait for it, then save again.",
+    path: ["lat"],
+  })
+  .transform((v): JobSite => {
+    const pinned = v.on_map === undefined || v.on_map === "on";
+    return {
       address_line1: v.address_line1,
       address_line2: v.address_line2,
       city: v.city,
       region: v.region,
       postal_code: v.postal_code,
-      site_lat: v.lat,
-      site_lng: v.lng,
-    }),
-  );
+      site_lat: pinned ? v.lat : null,
+      site_lng: pinned ? v.lng : null,
+    };
+  });

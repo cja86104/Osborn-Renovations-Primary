@@ -1,4 +1,5 @@
-// Screens for comparing with the locked mockups (docs/design/2026-12-08-locked-mockups). Not part of the normal
+// Screens for comparing with the locked mockups (docs/design/2026-12-08-locked-mockups, and for Task 11's screens
+// docs/design/2026-12-09-task-11-mockups). Not part of the normal
 // run: npx playwright test --grep @signoff. Screenshots land in test-results/signoff/.
 import { test } from "@playwright/test";
 import type { MapView } from "~/lib/map/map-view";
@@ -15,6 +16,7 @@ import {
 import { signIn } from "./support/auth";
 
 let savedView: MapView | null = null;
+let jobId = "";
 const people = new Map<string, TestIdentity>();
 function person(role: string): TestIdentity {
   const identity = people.get(role);
@@ -29,7 +31,20 @@ test.beforeAll(async () => {
     savedView = { lat: data.map_center_lat, lng: data.map_center_lng, zoom: data.map_zoom };
   }
   await setTestMapView({ lat: 40.2015, lng: -77.1889, zoom: 10 });
-  const job = await createJob("Maple Street renovation");
+  // Pinned jobs around Carlisle so the map shows columns (an in-progress kitchen, a short warranty column) and
+  // New projects has a not-started job.
+  const job = await createJob("Maple Street renovation", {
+    status: "in_progress",
+    address_line1: "214 Walnut St",
+    city: "Carlisle",
+    region: "PA",
+    postal_code: "17013",
+    site_lat: 40.2412,
+    site_lng: -77.2167,
+  });
+  await createJob("Boiling Springs bath", { status: "warranty", city: "Boiling Springs", region: "PA", site_lat: 40.1498, site_lng: -77.1283 });
+  await createJob("Camp Hill addition", { status: "scheduled", city: "Camp Hill", region: "PA", site_lat: 40.2398, site_lng: -76.9197 });
+  jobId = job;
   const plumbing = await createSubCompany("Sign-off Plumbing", "Plumbing");
   people.set("owner", await createIdentity({ role: "owner", displayName: "Olivia Owner" }));
   people.set("crew_lead", await createIdentity({ role: "crew_lead", displayName: "Lena Lead" }));
@@ -54,5 +69,21 @@ for (const role of ["owner", "homeowner", "sub", "crew_lead"] as const) {
     await signIn(page, person(role));
     await page.waitForTimeout(4_000);
     await page.screenshot({ path: `test-results/signoff/${testInfo.project.name}-${role}-home.png`, fullPage: true });
+  });
+}
+
+// Task 11 screens, as the owner sees them (compare with docs/design/2026-12-09-task-11-mockups).
+for (const [name, path] of [
+  ["job-panel", () => `/office/jobs/${jobId}`],
+  ["new-projects", () => "/office/projects"],
+  ["trade-partners", () => "/office/trade-partners"],
+  ["people", () => "/office/people"],
+] as const) {
+  test(`@signoff owner ${name}`, async ({ page }, testInfo) => {
+    if (testInfo.project.name === "desktop-chromium") await page.setViewportSize({ width: 1440, height: 1000 });
+    await signIn(page, person("owner"));
+    await page.goto(path());
+    await page.waitForTimeout(3_000);
+    await page.screenshot({ path: `test-results/signoff/${testInfo.project.name}-owner-${name}.png`, fullPage: true });
   });
 }

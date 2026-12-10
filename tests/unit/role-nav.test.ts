@@ -22,12 +22,12 @@ const routePaths = declaredPaths(routeConfig);
 const declared = (path: string) => routePaths.has(path);
 
 describe("navItemsFor (rail and phone bar: one tile per delivered phase screen)", () => {
-  it("owner and office: Job map, the Command Center home", () => {
+  it("owner and office: Job map, New projects, Trade partners (9 Dec 2026 rail)", () => {
     for (const role of ["owner", "office"] as const) {
       const items = navItemsFor(role);
-      expect(labels(items)).toEqual(["Job map"]);
-      expect(paths(items)).toEqual(["/office"]);
-      expect(items[0]?.icon).toBe("job-map");
+      expect(labels(items)).toEqual(["Job map", "New projects", "Trade partners"]);
+      expect(paths(items)).toEqual(["/office", "/office/projects", "/office/trade-partners"]);
+      expect(items.map((i) => i.icon)).toEqual(["job-map", "projects", "trade-partners"]);
     }
   });
   it("homeowner: Home in the portal", () => {
@@ -50,16 +50,21 @@ describe("navItemsFor (rail and phone bar: one tile per delivered phase screen)"
 });
 
 describe("menuItemsFor (account menu)", () => {
-  it("owner: Notifications, Account, Settings", () => {
-    expect(labels(menuItemsFor("owner", { hasUnread: false }))).toEqual(["Notifications", "Account", "Settings"]);
+  it("owner: Notifications, People, Account, Settings", () => {
+    expect(labels(menuItemsFor("owner", { hasUnread: false }))).toEqual(["Notifications", "People", "Account", "Settings"]);
     expect(paths(menuItemsFor("owner", { hasUnread: false }))).toEqual([
       "/office/notifications",
+      "/office/people",
       "/office/account",
       "/office/settings",
     ]);
   });
-  it("everyone else: Notifications and Account in their own area, no Settings", () => {
-    for (const role of ["office", "crew_lead", "crew", "sub", "homeowner"] as const) {
+  it("office: Notifications, People, Account (no Settings)", () => {
+    expect(labels(menuItemsFor("office", { hasUnread: false }))).toEqual(["Notifications", "People", "Account"]);
+    expect(menuItemsFor("office", { hasUnread: false }).find((i) => i.label === "People")?.to).toBe("/office/people");
+  });
+  it("field, trade partners and homeowners: Notifications and Account in their own area, no People or Settings", () => {
+    for (const role of ["crew_lead", "crew", "sub", "homeowner"] as const) {
       const items = menuItemsFor(role, { hasUnread: false });
       expect(labels(items)).toEqual(["Notifications", "Account"]);
       expect(paths(items)).toEqual([`${homePathFor(role)}/notifications`, `${homePathFor(role)}/account`]);

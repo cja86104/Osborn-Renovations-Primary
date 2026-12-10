@@ -1,0 +1,159 @@
+// Trade partners (Task 11, spec 2026-12-09 §5.3): add a company, mark it not on a project, remove it (its people
+// lose access) and add it back (their jobs come back). Changes made through the screen notify the other owners
+// and office (0018), so companies created here are tracked and cleanup removes those notifications too.
+import { expect, type Page, test } from "@playwright/test";
+import { adminClient } from "../integration/support/clients";
+import { ensureCompanySettings } from "../integration/support/company";
+import {
+  addMemberAsFixture,
+  createIdentity,
+  createJob,
+  createSubCompany,
+  disposeIdentities,
+  trackSubCompany,
+  type TestIdentity,
+} from "../integration/support/identities";
+import { signIn, signInThroughUi } from "./support/auth";
+
+const RUN = Math.random().toString(36).slice(2, 8);
+let owner: TestIdentity;
+let office: TestIdentity;
+let removableSub: TestIdentity;
+let idleSub: TestIdentity;
+let removable: string;
+let idle: string;
+let officeTarget: string;
+
+test.beforeAll(async () => {
+  await ensureCompanySettings();
+  owner = await createIdentity({ role: "owner", displayName: `Partners Owner ${RUN}` });
+  office = await createIdentity({ role: "office", displayName: `Partners Office ${RUN}` });
+  removable = await createSubCompany(`Keystone Plumbing ${RUN}`, "Plumbing");
+  idle = await createSubCompany(`Idle Electric ${RUN}`, "Electrical");
+  officeTarget = await createSubCompany(`Office Tile ${RUN}`, "Tile");
+  removableSub = await createIdentity({ role: "sub", subCompanyId: removable, displayName: `Ray Removable ${RUN}` });
+  idleSub = await createIdentity({ role: "sub", subCompanyId: idle, displayName: `Ida Idle ${RUN}` });
+  await addMemberAsFixture(await createJob(`Partners Kitchen ${RUN}`), removableSub.id);
+  await addMemberAsFixture(await createJob(`Partners Bath ${RUN}`), idleSub.id);
+});
+
+test.afterAll(async () => {
+  // Companies this run added through the screen are tracked even if a test stopped before tracking them.
+  const { data, error } = await adminClient().from("sub_companies").select("id").ilike("name", `%${RUN}%`);
+  const failures: string[] = [];
+  if (error !== null) failures.push(`find this run's companies: ${error.message}`);
+  for (const row of data ?? []) trackSubCompany(row.id);
+  try {
+    await disposeIdentities();
+  } catch (e) {
+    failures.push(`dispose identities: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  if (failures.length > 0) throw new Error(failures.join("; "));
+});
+
+/** The card for one company on the Trade partners screen. */
+const card = (page: Page, name: string) => page.locator("section", { has: page.getByRole("heading", { level: 2, name }) });
+
+async function openTradePartners(page: Page, phone: boolean, show?: string): Promise<void> {
+  if (show !== undefined) {
+    await page.goto(`/office/trade-partners?show=${show}`);
+  } else if (phone) {
+    await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "More" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Trade partners" }).click();
+  } else {
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Trade partners" }).click();
+  }
+  await expect(page.getByRole("heading", { level: 1, name: "Trade partners" })).toBeVisible();
+}
+
+test("adding a company lists it under Active", async ({ page }, testInfo) => {
+  await signInThroughUi(page, owner);
+  await openTradePartners(page, testInfo.project.name === "iphone-webkit");
+  await page.getByRole("button", { name: "Add company" }).click();
+  await page.getByLabel("Company name").fill(`New Roofing ${RUN}`);
+  await page.getByLabel("Trade").fill("Roofing");
+  await page.getByRole("button", { name: "Add company" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(`New Roofing ${RUN} added.`);
+  const { data } = await adminClient().from("sub_companies").select("id, trade, status").eq("name", `New Roofing ${RUN}`).single();
+  if (data !== null) trackSubCompany(data.id);
+  expect(data).toMatchObject({ trade: "Roofing", status: "active" });
+  await expect(card(page, `New Roofing ${RUN}`)).toContainText("Roofing");
+});
+
+test("removing a company signs its person out on their next request, and Add back restores their job", async ({ page, browser }) => {
+  const subContext = await browser.newContext();
+  const subPage = await subContext.newPage();
+  try {
+    await signIn(subPage, removableSub);
+    await expect(subPage.getByText(`Partners Kitchen ${RUN}`, { exact: true })).toBeVisible();
+
+    await signInThroughUi(page, owner);
+    await openTradePartners(page, false, "active");
+    const keystone = card(page, `Keystone Plumbing ${RUN}`);
+    await expect(keystone).toContainText(`Ray Removable ${RUN}`);
+    await expect(keystone).toContainText(`Partners Kitchen ${RUN}`);
+    await keystone.getByRole("button", { name: "Remove" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove company" }).click();
+    await expect(page.getByRole("main").getByRole("status")).toHaveText("Removed. Their people no longer have access.");
+
+    await subPage.reload();
+    await expect(subPage).toHaveURL(/\/auth\/sign-in/);
+    await expect(subPage.getByText("This account isn't active.")).toBeVisible();
+
+    await openTradePartners(page, false, "removed");
+    await card(page, `Keystone Plumbing ${RUN}`).getByRole("button", { name: "Add back" }).click();
+    await expect(page.getByRole("main").getByRole("status")).toHaveText("Added back. Their people have access again.");
+
+    await signIn(subPage, removableSub);
+    await expect(subPage.getByText(`Partners Kitchen ${RUN}`, { exact: true })).toBeVisible();
+  } finally {
+    await subContext.close();
+  }
+});
+
+test("Mark not on a project moves it to that filter and its person keeps access", async ({ page, browser }) => {
+  await signInThroughUi(page, owner);
+  await openTradePartners(page, false, "active");
+  await card(page, `Idle Electric ${RUN}`).getByRole("button", { name: "Mark not on a project" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("Marked not on a project.");
+  await openTradePartners(page, false, "inactive");
+  await expect(card(page, `Idle Electric ${RUN}`)).toContainText("Not on a project");
+
+  const subContext = await browser.newContext();
+  try {
+    const subPage = await subContext.newPage();
+    await signIn(subPage, idleSub);
+    await expect(subPage.getByText(`Partners Bath ${RUN}`, { exact: true })).toBeVisible();
+  } finally {
+    await subContext.close();
+  }
+  await card(page, `Idle Electric ${RUN}`).getByRole("button", { name: "Mark active" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("Added back. Their people have access again.");
+});
+
+test("office can remove and add back", async ({ page }) => {
+  await signInThroughUi(page, office);
+  await openTradePartners(page, false, "active");
+  await card(page, `Office Tile ${RUN}`).getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove company" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("Removed. Their people no longer have access.");
+  const removed = await adminClient().from("sub_companies").select("status").eq("id", officeTarget).single();
+  expect(removed.data?.status).toBe("removed");
+  await openTradePartners(page, false, "removed");
+  await card(page, `Office Tile ${RUN}`).getByRole("button", { name: "Add back" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("Added back. Their people have access again.");
+  const restored = await adminClient().from("sub_companies").select("status").eq("id", officeTarget).single();
+  expect(restored.data?.status).toBe("active");
+});
+
+test("a Remove that saves nothing says so inside the dialog", async ({ page }) => {
+  const doomed = await createSubCompany(`Vanishing Drywall ${RUN}`, "Drywall");
+  await signInThroughUi(page, owner);
+  await openTradePartners(page, false, "active");
+  await card(page, `Vanishing Drywall ${RUN}`).getByRole("button", { name: "Remove" }).click();
+  // Someone else deletes the company while this dialog is open.
+  const gone = await adminClient().from("sub_companies").delete().eq("id", doomed).select("id");
+  expect(gone.data).toHaveLength(1);
+  await page.getByRole("dialog").getByRole("button", { name: "Remove company" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("Nothing was saved. Try again.");
+});

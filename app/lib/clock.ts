@@ -32,3 +32,8 @@ export function todayIn(now: Date, timeZone: string): string {
 export function formatDay(now: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "long", day: "numeric" }).format(now);
 }
+
+/** "Dec 4, 2026": a calendar date in the company's time zone, the same on the server and in the browser. */
+export function formatDate(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", year: "numeric" }).format(at);
+}

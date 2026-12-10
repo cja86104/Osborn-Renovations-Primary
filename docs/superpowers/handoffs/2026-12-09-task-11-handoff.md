@@ -1,0 +1,36 @@
+# Handoff · Osborn Renovations · Task 11: people, job panel, trade partners
+
+**Date:** 9 December 2026, night · **Repo:** `cja86104/Osborn-Renovations-Primary` (local: `C:\Users\cjall\Desktop\Osborn-Renovations-Primary`)
+**Read first:** `CLAUDE.md`, this file, then `docs/superpowers/handoffs/2026-12-08-role-screens-handoff.md` for how the work is done (VM mirror, sync, who runs what).
+
+## Where things stand
+- Spec: `docs/superpowers/specs/2026-12-09-people-jobs-trade-partners-design.md` (approved 9 Dec). Plan: `docs/superpowers/plans/2026-12-09-people-jobs-trade-partners.md`. Ledger (gitignored): `.superpowers/sdd/2026-12-09-people-jobs-trade-partners/progress.md` holds every Ruling and the final-review fixes.
+- Tasks 1–8 done and their e2e specs passed on Chris's machine. Task 9: sign-off screenshots added; fresh final review done (no Critical, 5 Important, 13 Minor); every finding fixed (see the ledger's "Final" lines).
+- Migrations: **0018 applied** to Osborn Testing. **0019 (review fixes) not yet applied.** Next migration number: **0020**.
+- Chris commits. Commits so far: d8407b6, 6b18761, 84ef2cf; Tasks 6–9 and the review fixes are uncommitted.
+
+## What Task 11 delivered
+- Jobs have an address and a map pin; the Command Center map shows every job but Complete as columns (Warranty short and teal) with a filter (All / Active / Upcoming / Warranty, remembered per device; on phones the filter sits in a strip above the map).
+- Job panel `/office/jobs/:jobId` (layout B): details, edit with address and pin, Move pin, people on the job (add / remove), Invite, Delete (empty Pre-construction jobs only).
+- Rail: Job map, New projects, Trade partners (Schedule 7, Money 5, Crew 7, Leads 2, Suppliers 10 join with their phases; Plans moves inside New projects in Phase 7; Archive is off the rail).
+- New projects: New job form and the not-started list. Trade partners: Active / Not on a project / Removed, remove and add back, disable people, Invite person. People (account menu): staff roles and status, homeowners, open invitations with revoke, invite form.
+- Notifications to the other owners and office: job created, trade partner added / removed / added back. Nothing for changes made with no signed-in person.
+
+## Chris's next steps, in order
+1. `npm run db:push:test` (applies 0019)
+2. `npm run db:types`
+3. `npm run typecheck`
+4. `npm run db:test`
+5. Stop `npm run dev`, then `npx playwright test tests/e2e/job-panel.spec.ts tests/e2e/people.spec.ts tests/e2e/trade-partners.spec.ts tests/e2e/new-projects.spec.ts`
+6. `npx playwright test --grep @signoff` and compare `test-results\signoff\` with `docs\design\2026-12-09-task-11-mockups\`; every difference listed gets fixed.
+7. Commit.
+
+## Open notes
+- E2E invitations go to Resend's test inbox (`delivered+osborn-<run>-<label>@resend.dev`); they show in the Resend dashboard as delivered test emails.
+- Intermittent map→panel navigation seen once on desktop right after a sync into a running dev server; 5/5 reruns passed. Watch for it in full runs.
+- Map town labels stay Noto Sans (no confirmed serif glyph font on OpenFreeMap).
+
+## Next work (Phase 1 plan `docs/superpowers/plans/2026-12-07-phase-1-foundation.md`)
+- **Task 12:** PWA manifest and icons (`icon_file_id`, monogram fallback).
+- **Task 13:** permission proof, iPhone check, Phase 1 report.
+- Parked: direct-to-storage full-resolution photo uploads.

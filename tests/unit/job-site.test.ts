@@ -48,3 +48,18 @@ describe("jobSiteSchema", () => {
     expect(jobSiteSchema.safeParse({ ...base, postal_code: "1".repeat(21) }).success).toBe(false);
   });
 });
+
+describe("jobSiteSchema with 'Put this job on the map'", () => {
+  const base = { address_line1: "", address_line2: "", city: "", region: "", postal_code: "" };
+  it("refuses the box ticked without a pin, so a pin is never dropped silently", () => {
+    const result = jobSiteSchema.safeParse({ ...base, on_map: "on", lat: "", lng: "" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe("The map hasn't placed the pin yet. Wait for it, then save again.");
+  });
+  it("takes the pin when the box is ticked and the pin is there", () => {
+    expect(jobSiteSchema.parse({ ...base, on_map: "on", lat: "40.2", lng: "-77.1" })).toMatchObject({ site_lat: 40.2, site_lng: -77.1 });
+  });
+  it("box not ticked means no pin, whatever was sent", () => {
+    expect(jobSiteSchema.parse({ ...base, on_map: "", lat: "40.2", lng: "-77.1" })).toMatchObject({ site_lat: null, site_lng: null });
+  });
+});

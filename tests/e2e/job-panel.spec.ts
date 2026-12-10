@@ -19,6 +19,7 @@ let staffedJob: string;
 let emptyJob: string;
 let editJob: string;
 let removeJob: string;
+let pinnedJob: string;
 
 test.beforeAll(async () => {
   await ensureCompanySettings();
@@ -40,6 +41,7 @@ test.beforeAll(async () => {
   editJob = await createJob(`Panel Edit ${RUN}`);
   removeJob = await createJob(`Panel Remove ${RUN}`);
   await addMemberAsFixture(removeJob, crew.id);
+  pinnedJob = await createJob(`Panel Pinned ${RUN}`, { site_lat: 40.1498, site_lng: -77.1283 });
 });
 
 test.afterAll(async () => {
@@ -149,4 +151,51 @@ test("Escape and × close the panel back to the map", async ({ page }) => {
   await page.getByRole("link", { name: "Close job" }).click();
   await expect(page).toHaveURL(/\/office$/);
   await expect(page.getByRole("region", { name: "Job map" })).toBeVisible();
+});
+
+// ── Review fixes (Task 9) ──
+test("saving before the pin map loads keeps the job's pin", async ({ page }) => {
+  // The pin picker's code never arrives (a slow phone, or a failed download).
+  await page.route("**/MapPicker.client*", (route) => route.abort());
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${pinnedJob}`);
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(panel(page)).toContainText("The map couldn't load. The job keeps its current pin");
+  await page.getByLabel("Job name").fill(`Panel Pinned Renamed ${RUN}`);
+  await page.getByRole("button", { name: "Save job" }).click();
+  await expect(panel(page)).toContainText("Job saved.");
+  const { data } = await adminClient().from("jobs").select("name, site_lat, site_lng").eq("id", pinnedJob).single();
+  expect(data).toEqual({ name: `Panel Pinned Renamed ${RUN}`, site_lat: 40.1498, site_lng: -77.1283 });
+});
+
+test("Move pin opens the edit form", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${pinnedJob}`);
+  await page.getByRole("button", { name: "Move pin" }).click();
+  await expect(page.getByLabel("Put this job on the map")).toBeChecked();
+  await expect(page.getByRole("button", { name: "Save job" })).toBeVisible();
+});
+
+test("Escape in the Delete dialog closes only the dialog", async ({ page }) => {
+  const job = await createJob(`Panel Escape ${RUN}`);
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${job}`);
+  await page.getByRole("button", { name: "Delete job" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/office/jobs/${job}$`));
+  await expect(page.getByRole("heading", { level: 1, name: `Panel Escape ${RUN}` })).toBeVisible();
+});
+
+test("a delete refused because the job is already gone says so inside the dialog", async ({ page }) => {
+  const job = await createJob(`Panel Gone ${RUN}`);
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${job}`);
+  await page.getByRole("button", { name: "Delete job" }).click();
+  // Someone else deletes it while the dialog is open.
+  const gone = await adminClient().from("jobs").delete().eq("id", job).select("id");
+  expect(gone.data).toHaveLength(1);
+  await page.getByRole("dialog").getByRole("button", { name: "Delete job" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("This job no longer exists.");
 });

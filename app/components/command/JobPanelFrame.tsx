@@ -16,7 +16,8 @@ export function JobPanelFrame({ titleId, title, aside, children }: JobPanelFrame
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     heading.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") void navigate("/office", { preventScrollReset: true });
+      // A dialog open inside the panel (Delete job?) handles its own Escape first and marks it handled.
+      if (event.key === "Escape" && !event.defaultPrevented) void navigate("/office", { preventScrollReset: true });
     };
     window.addEventListener("keydown", onKey);
     return () => {

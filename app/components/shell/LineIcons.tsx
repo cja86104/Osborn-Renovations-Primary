@@ -17,6 +17,22 @@ const PATHS: Record<LineIconKey, ReactNode> = {
       <path d="M10 20v-5.5h4V20" />
     </>
   ),
+  projects: (
+    <>
+      <path d="M3 12l8-7 8 7" />
+      <path d="M5 10.5V20h9" />
+      <path d="M9 20v-5h4" />
+      <path d="M18 15v6M15 18h6" />
+    </>
+  ),
+  "trade-partners": (
+    <>
+      <path d="M4 15v-2.5a6 6 0 0 1 12 0V15" />
+      <path d="M2.5 15.5h15M10 6.5v3" />
+      <path d="M15.5 8.2a4.5 4.5 0 0 1 6 4.3v2.2h-3" />
+      <path d="M5 19.5h13" />
+    </>
+  ),
   "job-map": (
     <>
       <path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11Z" />

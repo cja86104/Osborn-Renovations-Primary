@@ -1,7 +1,7 @@
 import type { AppRole, JobRole } from "~/lib/auth/roles";
 import type { ServerCtx } from "~/lib/auth/session.server";
 import type { JobSite } from "~/lib/job-site";
-import { JOB_GONE } from "~/lib/jobs";
+import { JOB_GONE, NEW_JOB_STATUSES } from "~/lib/jobs";
 
 /** A job action the database refused, with the reason people see. */
 export class JobActionError extends Error {
@@ -38,11 +38,22 @@ export type MemberCandidate = { userId: string; displayName: string; role: AppRo
 const JOB_ROLE_ORDER: readonly JobRole[] = ["crew_lead", "crew", "sub", "homeowner"];
 const MEMBER_ROLES: readonly AppRole[] = ["crew_lead", "crew", "sub", "homeowner"];
 
-/** Turns a database refusal from the job functions into a JobActionError; anything else is rethrown. */
+/**
+ * What people see for a database error from the job functions, or null when it is not a refusal. A missing job,
+ * or one deleted while the change ran (foreign key 23503), reads as gone; a missing person is not a missing job.
+ */
+export function jobActionErrorFor(error: { code: string; message: string }): JobActionError | null {
+  if (error.code === "P0002" && error.message === "Person not found") {
+    return new JobActionError("refused", "That person can't be added. Reload and try again.");
+  }
+  if (error.code === "P0002" || error.code === "23503") return new JobActionError("not_found", JOB_GONE);
+  if (error.code === "22023" || error.code === "42501") return new JobActionError("refused", error.message);
+  return null;
+}
+
+/** Throws the JobActionError for a database refusal; anything else is rethrown as is. */
 function refusal(error: { code: string; message: string }): never {
-  if (error.code === "P0002") throw new JobActionError("not_found", JOB_GONE);
-  if (error.code === "22023" || error.code === "42501") throw new JobActionError("refused", error.message);
-  throw new Error(error.message);
+  throw jobActionErrorFor(error) ?? new Error(error.message);
 }
 
 export async function getJobDetail(ctx: ServerCtx, jobId: string): Promise<JobDetail | null> {
@@ -121,7 +132,7 @@ export async function getJobDetail(ctx: ServerCtx, jobId: string): Promise<JobDe
 /** Saves name, status, address and pin; reads the row back (CLAUDE.md: success only when the row changed). */
 export async function updateJob(ctx: ServerCtx, jobId: string, input: { name: string; status: string } & JobSite): Promise<void> {
   const { data, error } = await ctx.supabase.from("jobs").update(input).eq("id", jobId).select("id");
-  if (error !== null) throw new Error(error.message);
+  if (error !== null) refusal(error);
   if (data.length === 0) throw new JobActionError("not_found", JOB_GONE);
 }
 
@@ -168,4 +179,46 @@ export async function memberCandidates(ctx: ServerCtx, jobId: string): Promise<M
       companyName: p.sub_company_id === null ? null : (company.get(p.sub_company_id)?.name ?? null),
     }))
     .sort((a, b) => MEMBER_ROLES.indexOf(a.role) - MEMBER_ROLES.indexOf(b.role) || a.displayName.localeCompare(b.displayName));
+}
+
+/** Creates a job as the signed-in owner or office (0018 notifies the other org staff) and returns its id. */
+export async function createJob(
+  ctx: ServerCtx,
+  input: { name: string; status: (typeof NEW_JOB_STATUSES)[number] } & JobSite,
+): Promise<{ id: string }> {
+  const { data, error } = await ctx.supabase.from("jobs").insert(input).select("id");
+  if (error !== null) {
+    if (error.code === "42501") throw new JobActionError("refused", "Only owner or office can create jobs.");
+    throw new Error(error.message);
+  }
+  const created = data[0];
+  if (created === undefined) throw new JobActionError("refused", "Nothing was saved. Try again.");
+  return { id: created.id };
+}
+
+export type UpcomingJob = { id: string; name: string; status: string; site: JobSite; createdAt: string };
+
+/** Jobs not started yet (Pre-construction, Scheduled), newest first. */
+export async function upcomingJobs(ctx: ServerCtx): Promise<UpcomingJob[]> {
+  const { data, error } = await ctx.supabase
+    .from("jobs")
+    .select("id, name, status, created_at, address_line1, address_line2, city, region, postal_code, site_lat, site_lng")
+    .in("status", [...NEW_JOB_STATUSES])
+    .order("created_at", { ascending: false });
+  if (error !== null) throw error;
+  return data.map((j) => ({
+    id: j.id,
+    name: j.name,
+    status: j.status,
+    createdAt: j.created_at,
+    site: {
+      address_line1: j.address_line1,
+      address_line2: j.address_line2,
+      city: j.city,
+      region: j.region,
+      postal_code: j.postal_code,
+      site_lat: j.site_lat,
+      site_lng: j.site_lng,
+    },
+  }));
 }

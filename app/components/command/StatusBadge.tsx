@@ -5,7 +5,7 @@ import { cn } from "~/lib/utils";
  * Status colors from spec §5.3 and the locked Command Center mockup; always shown with the status's words. In
  * progress and scheduled follow the installation's accent and ink; the others are product status colors.
  */
-const TONE_CLASSES: Record<JobStatusTone, { badge: string; dot: string }> = {
+export const TONE_CLASSES: Record<JobStatusTone, { badge: string; dot: string }> = {
   progress: { badge: "border-accent text-accent bg-accent/15", dot: "bg-accent" },
   scheduled: { badge: "border-ink/70 text-ink bg-ink/10", dot: "bg-ink" },
   estimate: { badge: "border-[#6F8FB8] text-[#A9C0DE] bg-[#6F8FB8]/15", dot: "bg-[#6F8FB8]" },

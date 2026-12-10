@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { data, Form, isRouteErrorResponse, redirect, useActionData, useNavigation, useRouteError } from "react-router";
+import { data, Form, isRouteErrorResponse, Link, redirect, useActionData, useNavigation, useRouteError } from "react-router";
 import { z } from "zod";
 import { JobPanelFrame } from "~/components/command/JobPanelFrame";
 import { JobSiteFields } from "~/components/command/JobSiteForm";
@@ -12,7 +12,8 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { fieldClass, Input } from "~/components/ui/input";
 import { requireArea } from "~/lib/auth/area-guard.server";
 import { roleLabel } from "~/lib/auth/roles";
-import { getMapView } from "~/lib/company.server";
+import { formatDate } from "~/lib/clock";
+import { getCompanyPublic, getMapView } from "~/lib/company.server";
 import { formatJobAddress } from "~/lib/job-site";
 import { jobSiteSchema } from "~/lib/job-site.server";
 import { JOB_GONE, JOB_STATUSES, jobStatusLabel } from "~/lib/jobs";
@@ -42,13 +43,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const session = await requireArea(request, "office");
   const jobId = jobIdParam.safeParse(params.jobId);
   if (!jobId.success) notFound();
-  const [job, candidates, companyView] = await Promise.all([
+  const [job, candidates, companyView, company] = await Promise.all([
     getJobDetail(session, jobId.data),
     memberCandidates(session, jobId.data),
     getMapView(session.supabase),
+    getCompanyPublic(session.supabase),
   ]);
   if (job === null) notFound();
-  return data({ job, candidates, companyView }, { headers: session.headers });
+  // Written on the server in the company's time zone, so the browser shows the same text.
+  const createdLabel = formatDate(new Date(job.createdAt), company?.timezone ?? "UTC");
+  return data({ job, candidates, companyView, createdLabel }, { headers: session.headers });
 }
 
 const nameSchema = z.string().trim().min(1, { error: "Give the job a name." }).max(160, { error: "Use 160 characters or fewer." });
@@ -102,8 +106,16 @@ export async function action({ request, params }: Route.ActionArgs) {
 
 const JOB_ROLE_TITLES = { crew_lead: "Crew lead", crew: "Crew", sub: "Trade partner", homeowner: "Homeowner" } as const;
 
+/**
+ * The panel is keyed on the job: moving from one job to another starts fresh (no half-typed edit carried over,
+ * focus moves to the new job's heading).
+ */
 export default function JobPanel({ loaderData }: Route.ComponentProps) {
-  const { job, candidates, companyView } = loaderData;
+  return <JobPanelView key={loaderData.job.id} loaderData={loaderData} />;
+}
+
+function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loaderData"] }) {
+  const { job, candidates, companyView, createdLabel } = loaderData;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -186,17 +198,32 @@ export default function JobPanel({ loaderData }: Route.ComponentProps) {
               </div>
             </Form>
           ) : (
-            <dl className="m-0 flex flex-col gap-3">
-              <SettingValue id="job-status" label="Status" value={jobStatusLabel(job.status)} />
-              <SettingValue id="job-address" label="Address" value={address} />
-              <SettingValue id="job-location" label="Location" value={hasPin ? "Pin on the map" : null} />
-              <SettingValue
-                id="job-created"
-                label="Created"
-                value={new Date(job.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-              />
+            <div className="flex flex-col gap-3">
+              <dl className="m-0 flex flex-col gap-3">
+                <SettingValue id="job-status" label="Status" value={jobStatusLabel(job.status)} />
+                <SettingValue id="job-address" label="Address" value={address} />
+                <div data-testid="field-job-location" className="flex flex-col gap-0.5">
+                  <dt className="text-sm text-ink-muted">Location</dt>
+                  <dd className="m-0 flex flex-wrap items-center gap-x-2 text-[15px] text-ink">
+                    {hasPin ? "Pin on the map" : "Not set yet"}
+                    <span aria-hidden="true" className="text-ink-muted">
+                      ·
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditing(true);
+                      }}
+                      className="min-h-9 cursor-pointer text-ink underline decoration-line-strong underline-offset-4 hover:decoration-accent"
+                    >
+                      {hasPin ? "Move pin" : "Put on the map"}
+                    </button>
+                  </dd>
+                </div>
+                <SettingValue id="job-created" label="Created" value={createdLabel} />
+              </dl>
               {message("details")}
-            </dl>
+            </div>
           )}
           {job.canDelete && !editing && (
             <div className="mt-5 border-t border-line pt-4">
@@ -211,6 +238,8 @@ export default function JobPanel({ loaderData }: Route.ComponentProps) {
                   <DialogDescription>
                     Nobody has been on this job yet, so it can be deleted. This can&apos;t be undone; the audit log keeps a record.
                   </DialogDescription>
+                  {/* A refusal (someone was just added, or the job is already gone) shows here, not behind the dialog. */}
+                  {message("delete")}
                   <DialogFooter>
                     <DialogClose asChild>
                       <Button type="button" variant="ghost">
@@ -226,12 +255,22 @@ export default function JobPanel({ loaderData }: Route.ComponentProps) {
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
-              {message("delete")}
             </div>
           )}
         </Panel>
 
-        <Panel title="On this job" bodyClassName="p-0">
+        <Panel
+          title="On this job"
+          bodyClassName="p-0"
+          aside={
+            <Link
+              to={`/office/people?invite=1&job=${job.id}`}
+              className="inline-flex min-h-9 items-center border border-line-strong px-3 text-ink hover:border-accent"
+            >
+              Invite
+            </Link>
+          }
+        >
           {job.members.length === 0 ? (
             <p className="m-0 p-4 text-[15px] text-ink-muted">Nobody is on this job yet.</p>
           ) : (

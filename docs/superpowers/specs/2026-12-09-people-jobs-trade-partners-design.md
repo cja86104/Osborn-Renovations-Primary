@@ -97,7 +97,7 @@ The approved mockups (job map with filter, layout B, New projects, Trade partner
 
 ### 5.4 People (account menu, `/office/people`)
 - Tabs: Staff, Homeowners, Invitations.
-- Staff: name, role, status. Owner can change role and status; office can change status of crew lead and crew only (whatever `set_user_role` / `set_user_status` allow; the screen offers only what the database permits and shows the database's refusal otherwise).
+- Staff: name, role, status. Owner can change role and status. Office can change the status of everyone except owner and office accounts: crew leads and crew here, and homeowners and trade partners on their own lists (`set_user_status`, 0010; corrected 9 Dec after the final review). The screen offers only what the database permits and shows the database's refusal otherwise.
 - Homeowners: name, email, their jobs (links to the job panel), status.
 - Invitations: open invitations with person, role, job, sub company, sent and expiry; Revoke. Revoked and accepted ones are not listed (Claude's call, §9).
 - "Invite someone": email, name, role (options from `canInvite`), job (required for sub and homeowner), sub company (required for sub).

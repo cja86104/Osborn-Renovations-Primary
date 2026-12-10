@@ -26,7 +26,7 @@ export function CommandShell({ brand, user, nav, menu, children }: CommandShellP
         <IconRail nav={nav} phoneBar={false} variant="command" />
         <main className="mx-auto w-full max-w-[1600px] min-w-0 flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-6 lg:pb-8">{children}</main>
       </div>
-      <CommandPhoneBar menu={menu} user={user} />
+      <CommandPhoneBar nav={nav} menu={menu} user={user} />
     </div>
   );
 }
