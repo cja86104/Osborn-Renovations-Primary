@@ -111,7 +111,7 @@ test("the panel shows the job's details and people", async ({ page }) => {
 test("editing the address and pin saves and reads back", async ({ page }) => {
   await signInThroughUi(page, owner);
   await page.goto(`/office/jobs/${editJob}`);
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Street address").fill("100 N Loudoun St");
   await page.getByLabel("City or town").fill("Winchester");
   await page.getByLabel("State").fill("VA");
@@ -133,7 +133,7 @@ test("editing the address and pin saves and reads back", async ({ page }) => {
 test("an old pin far from its address moves to the address when the form opens and on save (Chris, 10 Dec)", async ({ page }) => {
   await signInThroughUi(page, owner);
   await page.goto(`/office/jobs/${oldPinJob}`);
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(panel(page).getByText(PIN_AT)).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Save job" }).click();
   await expect(panel(page)).toContainText("Job saved.");
@@ -148,20 +148,21 @@ test("an address answer that arrives after the person moved the map doesn't take
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/api/geocode", async (route) => {
+  // React Router fetchers post to `<route>.data` (seen in the 10 Dec trace: /api/geocode.data).
+  await page.route("**/api/geocode*", async (route) => {
     await held;
     await route.continue();
   });
   await signInThroughUi(page, owner);
   await page.goto(`/office/jobs/${lateJob}`);
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Put this job on the map").check();
   await expect(panel(page).getByText("Finding the address on the map…")).toBeVisible();
   await page.getByRole("region", { name: "Job pin picker" }).locator(".leaflet-container").focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator('input[name="pin_source"]')).toHaveValue("hand");
   const placed = await page.locator('input[name="lat"]').inputValue();
-  const answered = page.waitForResponse("**/api/geocode");
+  const answered = page.waitForResponse("**/api/geocode*");
   release();
   await answered;
   await expect(panel(page).getByRole("status").filter({ hasText: "Pin placed by hand." })).toBeVisible();
@@ -172,7 +173,7 @@ test("an address answer that arrives after the person moved the map doesn't take
 test("changing the address after dragging gives up the hand pin, even when Save is pressed straight away (review 1)", async ({ page }) => {
   await signInThroughUi(page, owner);
   await page.goto(`/office/jobs/${redragJob}`);
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Put this job on the map").check();
   await expect(panel(page).getByText(PIN_AT)).toBeVisible({ timeout: 15_000 });
   await page.getByRole("region", { name: "Job pin picker" }).locator(".leaflet-container").focus();
@@ -193,7 +194,7 @@ test("changing the address after dragging gives up the hand pin, even when Save 
 test("a pin moved by hand is saved as the person's, and a rename keeps it", async ({ page }) => {
   await signInThroughUi(page, owner);
   await page.goto(`/office/jobs/${dragJob}`);
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Put this job on the map").check();
   await expect(panel(page).getByText(PIN_AT)).toBeVisible({ timeout: 15_000 });
   // Pan the small map with the keyboard (works the same on the phone and desktop runs).
@@ -205,7 +206,7 @@ test("a pin moved by hand is saved as the person's, and a rename keeps it", asyn
   await expect(panel(page)).toContainText("Job saved.");
   expect(await savedPin(dragJob)).toEqual({ site_lat: placed.lat, site_lng: placed.lng, site_pin_source: "hand" });
 
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Job name").fill(`Panel Drag Renamed ${RUN}`);
   await page.getByRole("button", { name: "Save job" }).click();
   await expect(panel(page)).toContainText("Job saved.");
@@ -215,7 +216,7 @@ test("a pin moved by hand is saved as the person's, and a rename keeps it", asyn
 test("an address the lookup can't find saves the job without a pin and says so", async ({ page }) => {
   await signInThroughUi(page, owner);
   await page.goto(`/office/jobs/${unknownJob}`);
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Put this job on the map").check();
   await page.getByLabel("Street address").fill("1 Zzyzx Qqqq Ln");
   await page.getByLabel("City or town").fill("Carlisle");
@@ -251,10 +252,11 @@ test("the 'saved without a pin' note from New projects shows only while the job 
   await page.goto(`/office/jobs/${staffedJob}?pin=not_found`);
   await expect(panel(page)).toContainText("Saved. We couldn't find that address on the map.");
   await page.goto(`/office/jobs/${pinnedJob}?pin=not_found`);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // The page also has the screen-reader "Command Center" heading: name the job's own heading.
+  await expect(page.getByRole("heading", { level: 1, name: /^Panel Pinned / })).toBeVisible();
   await expect(panel(page)).not.toContainText("couldn't find that address");
   await page.goto(`/office/jobs/${staffedJob}?pin=<script>`);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: `Panel Kitchen ${RUN}` })).toBeVisible();
   await expect(panel(page)).not.toContainText("Saved.");
 });
 
@@ -325,7 +327,7 @@ test("saving before the pin map loads keeps the job's pin", async ({ page }) => 
   await page.route("**/MapPicker.client*", (route) => route.abort());
   await signInThroughUi(page, owner);
   await page.goto(`/office/jobs/${pinnedJob}`);
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(panel(page)).toContainText("The map couldn't load. The job keeps its current pin");
   await page.getByLabel("Job name").fill(`Panel Pinned Renamed ${RUN}`);
   await page.getByRole("button", { name: "Save job" }).click();
@@ -347,7 +349,7 @@ test("the pin map on a job that already has a pin is drawn once and stays put", 
   // was torn down and rebuilt over and over. Mark the map's inner pane, then check the same pane is still there.
   await signInThroughUi(page, owner);
   await page.goto(`/office/jobs/${pinnedJob}`);
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   const picker = page.getByRole("region", { name: "Job pin picker" });
   const pane = picker.locator(".leaflet-map-pane");
   await expect(pane).toHaveCount(1, { timeout: 15_000 });

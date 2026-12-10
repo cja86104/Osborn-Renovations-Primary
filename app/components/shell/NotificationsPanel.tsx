@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { Panel } from "~/components/command/Panel";
 import { BellIcon, ChevronIcon } from "~/components/command/PanelIcons";
+import { linkShowsCurrentPage } from "~/lib/notification-link";
 import type { NotificationSummary } from "~/lib/notifications.server";
 
 function Row({ title, body, when }: { title: string; body: string | null; when: string }) {
@@ -15,8 +16,21 @@ function Row({ title, body, when }: { title: string; body: string | null; when: 
   );
 }
 
-/** The latest notifications with a "View all" link (locked mockups). */
-export function NotificationsPanel({ items, viewAllTo, className }: { items: NotificationSummary[]; viewAllTo: string; className?: string }) {
+/**
+ * The latest notifications with a "View all" link (locked mockups). `here` is the page and project on screen: a row
+ * whose link would only show them again opens the Notifications page instead (Chris, 10 Dec 2026).
+ */
+export function NotificationsPanel({
+  items,
+  viewAllTo,
+  className,
+  here,
+}: {
+  items: NotificationSummary[];
+  viewAllTo: string;
+  className?: string;
+  here?: { pathname: string; jobId: string | null };
+}) {
   return (
     <Panel
       title="Notifications"
@@ -40,7 +54,10 @@ export function NotificationsPanel({ items, viewAllTo, className }: { items: Not
                   <Row title={n.title} body={n.body} when={n.when} />
                 </div>
               ) : (
-                <Link to={n.link} className="flex items-center gap-3 px-4 py-3 text-ink hover:bg-paper-deep">
+                <Link
+                  to={here !== undefined && linkShowsCurrentPage(n.link, here) ? viewAllTo : n.link}
+                  className="flex items-center gap-3 px-4 py-3 text-ink hover:bg-paper-deep"
+                >
                   <Row title={n.title} body={n.body} when={n.when} />
                   <ChevronIcon />
                 </Link>

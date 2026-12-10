@@ -32,6 +32,16 @@ test.afterAll(async () => {
   await disposeIdentities();
 });
 
+test("tapping the 'You were added' row on the homeowner home opens the notifications, not the same screen (Chris, 10 Dec)", async ({ page }) => {
+  // addMemberAsFixture raised "You were added to Portal Shell Kitchen", linking to the project already on screen.
+  await signIn(page, homeowner);
+  const row = page.getByRole("link", { name: /You were added to Portal Shell Kitchen/ });
+  await expect(row).toHaveAttribute("href", "/portal/notifications");
+  await row.click();
+  await expect(page).toHaveURL(/\/portal\/notifications$/);
+  await expect(page.getByText("You were added to Portal Shell Kitchen").first()).toBeVisible();
+});
+
 test("the homeowner portal title bar says Homeowner portal and has the account circle", async ({ page }) => {
   await signIn(page, homeowner);
   const banner = page.getByRole("banner");
