@@ -75,6 +75,52 @@ test("creating a job opens its panel and lists it under New projects", async ({ 
   await expect(page.getByRole("link", { name: new RegExp(`Created Bath ${RUN}`) })).toBeVisible();
 });
 
+// Spec 2026-12-10: the pin comes from the address (live US Census lookup), never from where the map happened to open.
+// A Virginia address, far from the test company's map location (Carlisle), so a pin left at the map's opening center
+// (Chris's Mt Holly Springs bug) can't pass. Census point for it, read 10 Dec 2026: 39.184682, -78.165321.
+const WINCHESTER = { street: "100 N Loudoun St", city: "Winchester", state: "VA", zip: "22601", lat: 39.184682, lng: -78.165321 };
+
+async function fillWinchester(page: Page): Promise<void> {
+  await page.getByLabel("Street address").fill(WINCHESTER.street);
+  await page.getByLabel("City or town").fill(WINCHESTER.city);
+  await page.getByLabel("State").fill(WINCHESTER.state);
+  await page.getByLabel("ZIP").fill(WINCHESTER.zip);
+}
+
+async function expectPinnedAtWinchester(id: string): Promise<void> {
+  const { data, error } = await adminClient().from("jobs").select("site_lat, site_lng, site_pin_source").eq("id", id).single();
+  if (error !== null) throw new Error(error.message);
+  expect(data.site_pin_source).toBe("address");
+  expect(Math.abs((data.site_lat ?? 0) - WINCHESTER.lat)).toBeLessThan(0.01);
+  expect(Math.abs((data.site_lng ?? 0) - WINCHESTER.lng)).toBeLessThan(0.01);
+}
+
+test("ticking 'Put this job on the map' pins a new job at its address, and the small map shows it first", async ({ page }) => {
+  await signInThroughUi(page, office);
+  await page.goto("/office/projects");
+  await page.getByRole("button", { name: "New job" }).click();
+  await page.getByLabel("Job name").fill(`Address Pin ${RUN}`);
+  await fillWinchester(page);
+  await page.getByLabel("Put this job on the map").check();
+  await expect(page.getByText(/^Pin at .+\. Drag the map if it's off\.$/)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Create job" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Address Pin ${RUN}` })).toBeVisible();
+  await expectPinnedAtWinchester(trackFromUrl(page));
+});
+
+test("the job is pinned at its address even when the small map never loads", async ({ page }) => {
+  await page.route("**/MapPicker.client*", (route) => route.abort());
+  await signInThroughUi(page, office);
+  await page.goto("/office/projects");
+  await page.getByRole("button", { name: "New job" }).click();
+  await page.getByLabel("Job name").fill(`Address No Map ${RUN}`);
+  await fillWinchester(page);
+  await page.getByLabel("Put this job on the map").check();
+  await page.getByRole("button", { name: "Create job" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Address No Map ${RUN}` })).toBeVisible({ timeout: 15_000 });
+  await expectPinnedAtWinchester(trackFromUrl(page));
+});
+
 test("a job without a pin is created and stays off the map", async ({ page }) => {
   await signInThroughUi(page, office);
   await page.goto("/office/projects");

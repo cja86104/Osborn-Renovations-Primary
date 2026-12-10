@@ -324,6 +324,8 @@ vercel.json  .env.example  CLAUDE.md  eslint.config.js  vitest.config.ts  playwr
 - [ ] **Step 3:** run → FAIL. **Step 4:** implement. **Step 5:** run → PASS.
 - [ ] **Checkpoint.**
 
+> **Added before Task 13 (10 Dec 2026):** job pins from the address, `docs/superpowers/plans/2026-12-10-job-address-pin.md` (spec `docs/superpowers/specs/2026-12-10-job-address-pin-design.md`, migration 0021). Phase 1 sign-off includes it.
+
 ### Task 13: Permission proof run and Phase 1 report
 
 **Files:**

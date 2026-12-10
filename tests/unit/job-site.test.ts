@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatJobAddress } from "~/lib/job-site";
+import { addressKey, formatJobAddress } from "~/lib/job-site";
 import { jobSiteSchema } from "~/lib/job-site.server";
 
 const EMPTY = { address_line1: null, address_line2: null, city: null, region: null, postal_code: null };
@@ -19,6 +19,16 @@ describe("formatJobAddress", () => {
   });
 });
 
+describe("addressKey", () => {
+  const walnut = { address_line1: "214 Walnut St", address_line2: null, city: "Carlisle", region: "PA", postal_code: "17013" };
+  it("ignores case, spacing and the unit or directions line", () => {
+    expect(addressKey({ ...walnut, address_line1: " 214  WALNUT st", address_line2: "Rear entrance" })).toBe(addressKey(walnut));
+  });
+  it("is empty when there is not enough address to look up", () => {
+    expect(addressKey({ ...walnut, address_line1: null })).toBe("");
+  });
+});
+
 describe("jobSiteSchema", () => {
   const base = { address_line1: "214 Walnut St", address_line2: "", city: "Carlisle", region: "PA", postal_code: "17013", lat: "", lng: "" };
   it("trims text and turns blanks into null", () => {
@@ -28,20 +38,22 @@ describe("jobSiteSchema", () => {
       city: "Carlisle",
       region: "PA",
       postal_code: "17013",
-      site_lat: null,
-      site_lng: null,
+      onMap: false,
+      handPin: null,
     });
   });
-  it("takes a pin as both coordinates", () => {
-    expect(jobSiteSchema.parse({ ...base, lat: "40.2015", lng: "-77.1889" })).toMatchObject({ site_lat: 40.2015, site_lng: -77.1889 });
+  it("a pin sent without 'Put this job on the map' is not saved", () => {
+    expect(jobSiteSchema.parse({ ...base, lat: "40.2015", lng: "-77.1889" })).toMatchObject({ onMap: false, handPin: null });
   });
   it("refuses half a pin and coordinates out of range", () => {
     expect(jobSiteSchema.safeParse({ ...base, lat: "40.2", lng: "" }).success).toBe(false);
     expect(jobSiteSchema.safeParse({ ...base, lat: "91", lng: "0" }).success).toBe(false);
     expect(jobSiteSchema.safeParse({ ...base, lat: "0", lng: "181" }).success).toBe(false);
   });
-  it("accepts a pin at 0, 0", () => {
-    expect(jobSiteSchema.parse({ ...base, lat: "0", lng: "0" })).toMatchObject({ site_lat: 0, site_lng: 0 });
+  it("accepts a hand-placed pin at 0, 0", () => {
+    expect(jobSiteSchema.parse({ ...base, on_map: "on", pin_source: "hand", pin_line: "214 Walnut St, Carlisle, PA 17013", lat: "0", lng: "0" })).toMatchObject({
+      handPin: { lat: 0, lng: 0 },
+    });
   });
   it("refuses text longer than the database allows", () => {
     expect(jobSiteSchema.safeParse({ ...base, city: "x".repeat(121) }).success).toBe(false);
@@ -49,17 +61,42 @@ describe("jobSiteSchema", () => {
   });
 });
 
-describe("jobSiteSchema with 'Put this job on the map'", () => {
+describe("jobSiteSchema with 'Put this job on the map' (spec 2026-12-10)", () => {
   const base = { address_line1: "", address_line2: "", city: "", region: "", postal_code: "" };
-  it("refuses the box ticked without a pin, so a pin is never dropped silently", () => {
-    const result = jobSiteSchema.safeParse({ ...base, on_map: "on", lat: "", lng: "" });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.message).toBe("The map hasn't placed the pin yet. Wait for it, then save again.");
+  it("accepts the box ticked without a pin: the server finds it from the address", () => {
+    expect(jobSiteSchema.parse({ ...base, on_map: "on", lat: "", lng: "" })).toMatchObject({ onMap: true, handPin: null });
   });
-  it("takes the pin when the box is ticked and the pin is there", () => {
-    expect(jobSiteSchema.parse({ ...base, on_map: "on", lat: "40.2", lng: "-77.1" })).toMatchObject({ site_lat: 40.2, site_lng: -77.1 });
+  it("a pin the person moved by hand is kept as theirs", () => {
+    expect(jobSiteSchema.parse({ ...base, on_map: "on", pin_source: "hand", lat: "40.2", lng: "-77.1" })).toMatchObject({
+      onMap: true,
+      handPin: { lat: 40.2, lng: -77.1 },
+    });
+  });
+  it("the map's center is not a pin unless the person moved it (the Mt Holly Springs bug)", () => {
+    expect(jobSiteSchema.parse({ ...base, on_map: "on", lat: "40.2", lng: "-77.1" })).toMatchObject({ onMap: true, handPin: null });
+    expect(jobSiteSchema.parse({ ...base, on_map: "on", pin_source: "address", lat: "40.2", lng: "-77.1" })).toMatchObject({
+      handPin: null,
+    });
   });
   it("box not ticked means no pin, whatever was sent", () => {
-    expect(jobSiteSchema.parse({ ...base, on_map: "", lat: "40.2", lng: "-77.1" })).toMatchObject({ site_lat: null, site_lng: null });
+    expect(jobSiteSchema.parse({ ...base, on_map: "", pin_source: "hand", lat: "40.2", lng: "-77.1" })).toMatchObject({
+      onMap: false,
+      handPin: null,
+    });
+  });
+  it("a hand pin placed for another address is not taken: the address changed after the drag (review 1)", () => {
+    const walnut = { address_line1: "214 Walnut St", address_line2: "", city: "Carlisle", region: "PA", postal_code: "17013" };
+    const sent = { ...walnut, on_map: "on", pin_source: "hand", lat: "40.2", lng: "-77.1" };
+    expect(jobSiteSchema.parse({ ...sent, pin_line: "50 W High St, Carlisle, PA 17013" })).toMatchObject({ handPin: null });
+    expect(jobSiteSchema.parse({ ...sent })).toMatchObject({ handPin: null });
+    expect(jobSiteSchema.parse({ ...sent, pin_line: "  214 walnut st,  CARLISLE, pa 17013 " })).toMatchObject({
+      handPin: { lat: 40.2, lng: -77.1 },
+    });
+    expect(jobSiteSchema.parse({ ...sent, address_line2: "Rear entrance", pin_line: "214 Walnut St, Carlisle, PA 17013" })).toMatchObject({
+      handPin: { lat: 40.2, lng: -77.1 },
+    });
+  });
+  it("refuses an unknown pin source", () => {
+    expect(jobSiteSchema.safeParse({ ...base, on_map: "on", pin_source: "gps", lat: "40.2", lng: "-77.1" }).success).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import type { AppRole, JobRole } from "~/lib/auth/roles";
 import type { ServerCtx } from "~/lib/auth/session.server";
-import type { JobSite } from "~/lib/job-site";
+import type { JobSite, PinSource } from "~/lib/job-site";
 import { JOB_GONE, NEW_JOB_STATUSES } from "~/lib/jobs";
 
 /** A job action the database refused, with the reason people see. */
@@ -28,6 +28,8 @@ export type JobDetail = {
   status: string;
   createdAt: string;
   site: JobSite;
+  /** How the pin was set (0021); null for no pin or a pin saved before 10 Dec. */
+  pinSource: PinSource | null;
   members: JobMemberRow[];
   /** delete_job's rule, so Delete is offered only when it would work (0018): the database still decides. */
   canDelete: boolean;
@@ -56,11 +58,29 @@ function refusal(error: { code: string; message: string }): never {
   throw jobActionErrorFor(error) ?? new Error(error.message);
 }
 
+/** A stored pin source, read as the type the app uses: anything unexpected counts as unknown (looked up again). */
+function pinSourceOf(value: string | null): PinSource | null {
+  return value === "address" || value === "hand" ? value : null;
+}
+
+/** The job's stored address, pin and pin source, for deciding the pin on save (spec 2026-12-10 §4). */
+export async function getJobPin(ctx: ServerCtx, jobId: string): Promise<{ site: JobSite; source: PinSource | null } | null> {
+  const { data, error } = await ctx.supabase
+    .from("jobs")
+    .select("address_line1, address_line2, city, region, postal_code, site_lat, site_lng, site_pin_source")
+    .eq("id", jobId)
+    .maybeSingle();
+  if (error !== null) throw error;
+  if (data === null) return null;
+  const { site_pin_source, ...site } = data;
+  return { site, source: pinSourceOf(site_pin_source) };
+}
+
 export async function getJobDetail(ctx: ServerCtx, jobId: string): Promise<JobDetail | null> {
   const { supabase } = ctx;
   const job = await supabase
     .from("jobs")
-    .select("id, name, status, created_at, address_line1, address_line2, city, region, postal_code, site_lat, site_lng")
+    .select("id, name, status, created_at, address_line1, address_line2, city, region, postal_code, site_lat, site_lng, site_pin_source")
     .eq("id", jobId)
     .maybeSingle();
   if (job.error !== null) throw job.error;
@@ -124,13 +144,17 @@ export async function getJobDetail(ctx: ServerCtx, jobId: string): Promise<JobDe
       site_lat: j.site_lat,
       site_lng: j.site_lng,
     },
+    pinSource: pinSourceOf(j.site_pin_source),
     members,
     canDelete: j.status === "pre_construction" && memberships.data.length === 0 && files.count === 0 && invitations.count === 0,
   };
 }
 
+/** A job's address and pin as saved, with how the pin was set (0021). */
+export type SavedJobSite = JobSite & { site_pin_source: PinSource | null };
+
 /** Saves name, status, address and pin; reads the row back (CLAUDE.md: success only when the row changed). */
-export async function updateJob(ctx: ServerCtx, jobId: string, input: { name: string; status: string } & JobSite): Promise<void> {
+export async function updateJob(ctx: ServerCtx, jobId: string, input: { name: string; status: string } & SavedJobSite): Promise<void> {
   const { data, error } = await ctx.supabase.from("jobs").update(input).eq("id", jobId).select("id");
   if (error !== null) refusal(error);
   if (data.length === 0) throw new JobActionError("not_found", JOB_GONE);
@@ -184,7 +208,7 @@ export async function memberCandidates(ctx: ServerCtx, jobId: string): Promise<M
 /** Creates a job as the signed-in owner or office (0018 notifies the other org staff) and returns its id. */
 export async function createJob(
   ctx: ServerCtx,
-  input: { name: string; status: (typeof NEW_JOB_STATUSES)[number] } & JobSite,
+  input: { name: string; status: (typeof NEW_JOB_STATUSES)[number] } & SavedJobSite,
 ): Promise<{ id: string }> {
   const { data, error } = await ctx.supabase.from("jobs").insert(input).select("id");
   if (error !== null) {

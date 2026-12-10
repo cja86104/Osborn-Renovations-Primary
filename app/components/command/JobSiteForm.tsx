@@ -1,16 +1,42 @@
-import { Component, lazy, type ReactNode, Suspense, useEffect, useState } from "react";
+import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useFetcher } from "react-router";
 import { SettingField } from "~/components/settings/SettingsParts";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
-import type { JobSite } from "~/lib/job-site";
+import { addressKey, geocodeLine, normalizeLine, type JobAddressColumns, type JobSite, type PinSource } from "~/lib/job-site";
 import type { MapView } from "~/lib/map/map-view";
+import type { action as geocodeAction } from "~/routes/api.geocode";
 
 const MapPicker = lazy(() => import("~/components/settings/MapPicker.client"));
 
 /** Where the picker opens with neither a pin nor a company map location: the whole United States. */
 const UNSET_VIEW: MapView = { lat: 39.5, lng: -98.35, zoom: 4 };
 const PIN_ZOOM = 16;
+
+const ADDRESS_KEYS = ["address_line1", "address_line2", "city", "region", "postal_code"] as const;
+
+/** What the small map says after asking where the address is (spec 2026-12-10 §4). */
+const LOOKUP_NOTES = {
+  not_found: "We couldn't find that address on the map. Check it, or drag the map to place the pin.",
+  not_enough: "Add the street and the town or ZIP to find it on the map.",
+  unavailable: "The map lookup didn't answer. Saving will try again, or drag the map to place the pin.",
+} as const;
+
+function readAddress(form: HTMLFormElement): JobAddressColumns {
+  const fields = new FormData(form);
+  const value = (key: (typeof ADDRESS_KEYS)[number]) => {
+    const raw = fields.get(key);
+    return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : null;
+  };
+  return {
+    address_line1: value("address_line1"),
+    address_line2: value("address_line2"),
+    city: value("city"),
+    region: value("region"),
+    postal_code: value("postal_code"),
+  };
+}
 
 /** A pin picker that fails to load (its chunk, or WebGL-free Leaflet setup) leaves the rest of the form working. */
 class PickerErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -37,13 +63,64 @@ class PickerErrorBoundary extends Component<{ children: ReactNode }, { failed: b
 }
 
 /**
- * Address fields and the map pin for the job forms (spec 2026-12-09 §3: typed address, pin placed by hand). The pin
- * is the center of the small map, marked by a fixed pin; "Put this job on the map" off sends no pin.
+ * Address fields and the map pin for the job forms (spec 2026-12-10 §4). With "Put this job on the map" ticked, the
+ * small map moves to the typed address (asked of `/api/geocode` when an address field is left) and the server pins the
+ * job there on save. Moving the map marks the pin as placed by hand (`pin_source=hand`), which the server keeps.
+ * `pinSource` is how the job's stored pin was set (null: no pin, or a pin saved before 10 Dec, looked up again).
  */
-export function JobSiteFields({ site, companyView }: { site: JobSite; companyView: MapView | null }) {
+export function JobSiteFields({ site, companyView, pinSource: storedSource }: { site: JobSite; companyView: MapView | null; pinSource: PinSource | null }) {
   const hasPin = site.site_lat !== null && site.site_lng !== null;
   const [onMap, setOnMap] = useState(hasPin);
   const [center, setCenter] = useState<MapView | null>(null);
+  // Where the address lookup put the map; it reopens there (MapPicker rebuilds when its start numbers change).
+  const [target, setTarget] = useState<MapView | null>(null);
+  const [pinSource, setPinSource] = useState<"" | PinSource>("");
+  // The lookup line the hand pin was placed for; the server takes a hand pin only for that same address.
+  const [pinLine, setPinLine] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const wrapper = useRef<HTMLDivElement>(null);
+  // A pin whose source is known already matches its address; only a change of address asks again.
+  const lastLine = useRef<string>(hasPin && storedSource !== null ? addressKey(site) : "");
+  // Set when the person moves the map; an answer to a lookup asked before that move doesn't override it.
+  const movedSinceLookup = useRef(false);
+  const lookup = useFetcher<typeof geocodeAction>();
+  const { submit } = lookup;
+
+  const currentAddress = useCallback((): JobAddressColumns | null => {
+    const form = wrapper.current?.closest("form");
+    return form === null || form === undefined ? null : readAddress(form);
+  }, []);
+
+  const lookUp = useCallback(() => {
+    const address = currentAddress();
+    if (address === null) return;
+    const line = geocodeLine(address);
+    if (line === null || normalizeLine(line) === lastLine.current) return;
+    lastLine.current = normalizeLine(line);
+    movedSinceLookup.current = false;
+    const body = new FormData();
+    for (const key of ADDRESS_KEYS) body.set(key, address[key] ?? "");
+    void submit(body, { method: "post", action: "/api/geocode" });
+  }, [submit, currentAddress]);
+
+  // Ticking the box (or opening a form with it ticked and a pin of unknown source) looks the address up.
+  useEffect(() => {
+    if (onMap) lookUp();
+  }, [onMap, lookUp]);
+
+  useEffect(() => {
+    const answer = lookup.data;
+    if (answer === undefined || !("status" in answer)) return;
+    if (answer.status === "found") {
+      // The person moved the map while this answer was on its way: their pin stands.
+      if (movedSinceLookup.current) return;
+      setTarget({ lat: answer.lat, lng: answer.lng, zoom: PIN_ZOOM });
+      setPinSource("address");
+      setNote(`Pin at ${answer.matched}. Drag the map if it's off.`);
+    } else {
+      setNote(LOOKUP_NOTES[answer.status]);
+    }
+  }, [lookup.data]);
   // The picker is browser-only (MapPicker.client): render it once the page runs in the browser.
   const [inBrowser, setInBrowser] = useState(false);
   useEffect(() => {
@@ -53,10 +130,29 @@ export function JobSiteFields({ site, companyView }: { site: JobSite; companyVie
   // early never drops it; with no pin at all the server refuses a ticked box (jobSiteSchema).
   const pin = center ?? (site.site_lat !== null && site.site_lng !== null ? { lat: site.site_lat, lng: site.site_lng } : null);
   const start: MapView =
-    site.site_lat !== null && site.site_lng !== null ? { lat: site.site_lat, lng: site.site_lng, zoom: PIN_ZOOM } : (companyView ?? UNSET_VIEW);
+    target ??
+    (site.site_lat !== null && site.site_lng !== null ? { lat: site.site_lat, lng: site.site_lng, zoom: PIN_ZOOM } : (companyView ?? UNSET_VIEW));
 
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      ref={wrapper}
+      className="flex flex-col gap-4"
+      onChange={(event) => {
+        // A different address gives up a pin placed or found for the old one (the server checks this too).
+        if (!(event.target instanceof HTMLInputElement) || !(ADDRESS_KEYS as readonly string[]).includes(event.target.name)) return;
+        const address = currentAddress();
+        if (address === null || pinSource === "") return;
+        const pinnedFor = pinSource === "hand" ? normalizeLine(pinLine) : lastLine.current;
+        if (addressKey(address) !== pinnedFor) {
+          setPinSource("");
+          setNote(null);
+        }
+      }}
+      onBlur={(event) => {
+        // Leaving an address field (not the box or the map) with the box ticked looks the address up.
+        if (onMap && event.target instanceof HTMLInputElement && (ADDRESS_KEYS as readonly string[]).includes(event.target.name)) lookUp();
+      }}
+    >
       <SettingField id="job-address1" label="Street address" htmlFor="address_line1" isSet>
         <Input id="address_line1" name="address_line1" defaultValue={site.address_line1 ?? ""} maxLength={120} autoComplete="address-line1" />
       </SettingField>
@@ -90,7 +186,17 @@ export function JobSiteFields({ site, companyView }: { site: JobSite; companyVie
             {inBrowser && (
               <PickerErrorBoundary>
                 <Suspense fallback={null}>
-                  <MapPicker initial={start} onViewChange={setCenter} />
+                  <MapPicker
+                    initial={start}
+                    onViewChange={setCenter}
+                    onMovedByHand={() => {
+                      movedSinceLookup.current = true;
+                      const address = currentAddress();
+                      setPinLine(address === null ? "" : (geocodeLine(address) ?? ""));
+                      setPinSource("hand");
+                      setNote(null);
+                    }}
+                  />
                 </Suspense>
               </PickerErrorBoundary>
             )}
@@ -104,12 +210,21 @@ export function JobSiteFields({ site, companyView }: { site: JobSite; companyVie
               <circle cx="16" cy="16" r="4.5" fill="var(--cc-deep)" />
             </svg>
           </section>
-          <p className="m-0 text-sm text-ink-muted">Move the map until the pin sits on the job site.</p>
+          <p role="status" className="m-0 text-sm text-ink-muted">
+            {lookup.state !== "idle"
+              ? "Finding the address on the map…"
+              : (note ??
+                (pinSource === "hand" || (pinSource === "" && hasPin && storedSource === "hand")
+                  ? "Pin placed by hand."
+                  : "The pin follows the address. Drag the map to move it."))}
+          </p>
         </>
       )}
       <input type="hidden" name="on_map" value={onMap ? "on" : ""} />
       <input type="hidden" name="lat" value={onMap && pin !== null ? pin.lat : ""} />
       <input type="hidden" name="lng" value={onMap && pin !== null ? pin.lng : ""} />
+      <input type="hidden" name="pin_source" value={onMap ? pinSource : ""} />
+      <input type="hidden" name="pin_line" value={onMap && pinSource === "hand" ? pinLine : ""} />
     </div>
   );
 }

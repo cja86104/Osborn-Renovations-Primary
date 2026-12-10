@@ -6,6 +6,7 @@ import type { MapView } from "~/lib/map/map-view";
 import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings, setTestMapView } from "../integration/support/company";
 import { addMemberAsFixture, createIdentity, createJob, createSubCompany, disposeIdentities, type TestIdentity } from "../integration/support/identities";
+// (the address lookup tests below call the live US Census service)
 import { signIn, signInThroughUi } from "./support/auth";
 
 const RUN = Math.random().toString(36).slice(2, 8);
@@ -20,6 +21,33 @@ let emptyJob: string;
 let editJob: string;
 let removeJob: string;
 let pinnedJob: string;
+let oldPinJob: string;
+let dragJob: string;
+let unknownJob: string;
+let redragJob: string;
+let lateJob: string;
+let lookupCompany: string;
+let lookupSub: TestIdentity;
+let lookupHomeowner: TestIdentity;
+
+// Real addresses for the live US Census lookup (spec 2026-12-10), with the points Census gave for them on 10 Dec 2026.
+// Winchester is far from the test company's map location (Carlisle), so a pin left at the map's opening center fails.
+const WINCHESTER_COLUMNS = { address_line1: "100 N Loudoun St", city: "Winchester", region: "VA", postal_code: "22601" };
+const WINCHESTER_POINT = { lat: 39.184682, lng: -78.165321 };
+const HIGH_ST_POINT = { lat: 40.201506, lng: -77.190309 };
+
+async function savedPin(id: string) {
+  const { data, error } = await adminClient().from("jobs").select("site_lat, site_lng, site_pin_source").eq("id", id).single();
+  if (error !== null) throw new Error(error.message);
+  return data;
+}
+
+function expectNear(pin: { site_lat: number | null; site_lng: number | null }, point: { lat: number; lng: number }): void {
+  expect(Math.abs((pin.site_lat ?? 0) - point.lat)).toBeLessThan(0.01);
+  expect(Math.abs((pin.site_lng ?? 0) - point.lng)).toBeLessThan(0.01);
+}
+
+const PIN_AT = /^Pin at .+\. Drag the map if it's off\.$/;
 
 test.beforeAll(async () => {
   await ensureCompanySettings();
@@ -41,7 +69,17 @@ test.beforeAll(async () => {
   editJob = await createJob(`Panel Edit ${RUN}`);
   removeJob = await createJob(`Panel Remove ${RUN}`);
   await addMemberAsFixture(removeJob, crew.id);
-  pinnedJob = await createJob(`Panel Pinned ${RUN}`, { site_lat: 40.1498, site_lng: -77.1283 });
+  // Placed by hand (0021), so a rename keeps it (spec 2026-12-10 §4 rule 2).
+  pinnedJob = await createJob(`Panel Pinned ${RUN}`, { site_lat: 40.1498, site_lng: -77.1283, site_pin_source: "hand" });
+  // Chris's bug, 10 Dec: a Virginia address with a pin saved before 10 Dec at Mt Holly Springs, PA (no recorded source).
+  oldPinJob = await createJob(`Panel Old Pin ${RUN}`, { ...WINCHESTER_COLUMNS, site_lat: 40.1187, site_lng: -77.1891 });
+  dragJob = await createJob(`Panel Drag ${RUN}`, WINCHESTER_COLUMNS);
+  redragJob = await createJob(`Panel Redrag ${RUN}`, WINCHESTER_COLUMNS);
+  lateJob = await createJob(`Panel Late ${RUN}`, WINCHESTER_COLUMNS);
+  unknownJob = await createJob(`Panel Unknown ${RUN}`);
+  lookupCompany = await createSubCompany(`Lookup Plumbing ${RUN}`, "Plumbing");
+  lookupSub = await createIdentity({ role: "sub", subCompanyId: lookupCompany, displayName: `Lookup Sub ${RUN}` });
+  lookupHomeowner = await createIdentity({ role: "homeowner", displayName: `Lookup Homeowner ${RUN}` });
 });
 
 test.afterAll(async () => {
@@ -74,22 +112,150 @@ test("editing the address and pin saves and reads back", async ({ page }) => {
   await signInThroughUi(page, owner);
   await page.goto(`/office/jobs/${editJob}`);
   await page.getByRole("button", { name: "Edit" }).click();
-  await page.getByLabel("Street address").fill("214 Walnut St");
+  await page.getByLabel("Street address").fill("100 N Loudoun St");
+  await page.getByLabel("City or town").fill("Winchester");
+  await page.getByLabel("State").fill("VA");
+  await page.getByLabel("ZIP").fill("22601");
+  await page.getByLabel("Put this job on the map").check();
+  // Spec 2026-12-10: the pin is looked up from the address (live US Census lookup), never the map's opening center.
+  await expect(panel(page).getByText(PIN_AT)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Save job" }).click();
+  await expect(panel(page)).toContainText("Job saved.");
+  await expect(panel(page)).toContainText("100 N Loudoun St, Winchester, VA 22601");
+  await expect(panel(page)).toContainText("Pin on the map");
+  const { data } = await adminClient().from("jobs").select("city, postal_code").eq("id", editJob).single();
+  expect(data).toEqual({ city: "Winchester", postal_code: "22601" });
+  const pin = await savedPin(editJob);
+  expect(pin.site_pin_source).toBe("address");
+  expectNear(pin, WINCHESTER_POINT);
+});
+
+test("an old pin far from its address moves to the address when the form opens and on save (Chris, 10 Dec)", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${oldPinJob}`);
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(panel(page).getByText(PIN_AT)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Save job" }).click();
+  await expect(panel(page)).toContainText("Job saved.");
+  const pin = await savedPin(oldPinJob);
+  expect(pin.site_pin_source).toBe("address");
+  expectNear(pin, WINCHESTER_POINT);
+});
+
+test("an address answer that arrives after the person moved the map doesn't take their pin away (review 4)", async ({ page }) => {
+  // Hold the small map's lookup until the person has moved the map.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/geocode", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${lateJob}`);
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Put this job on the map").check();
+  await expect(panel(page).getByText("Finding the address on the map…")).toBeVisible();
+  await page.getByRole("region", { name: "Job pin picker" }).locator(".leaflet-container").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('input[name="pin_source"]')).toHaveValue("hand");
+  const placed = await page.locator('input[name="lat"]').inputValue();
+  const answered = page.waitForResponse("**/api/geocode");
+  release();
+  await answered;
+  await expect(panel(page).getByRole("status").filter({ hasText: "Pin placed by hand." })).toBeVisible();
+  await expect(page.locator('input[name="pin_source"]')).toHaveValue("hand");
+  await expect(page.locator('input[name="lat"]')).toHaveValue(placed);
+});
+
+test("changing the address after dragging gives up the hand pin, even when Save is pressed straight away (review 1)", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${redragJob}`);
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Put this job on the map").check();
+  await expect(panel(page).getByText(PIN_AT)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("region", { name: "Job pin picker" }).locator(".leaflet-container").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('input[name="pin_source"]')).toHaveValue("hand");
+  await page.getByLabel("Street address").fill("50 W High St");
   await page.getByLabel("City or town").fill("Carlisle");
   await page.getByLabel("State").fill("PA");
   await page.getByLabel("ZIP").fill("17013");
+  await expect(page.locator('input[name="pin_source"]')).toHaveValue("");
+  await page.getByRole("button", { name: "Save job" }).click();
+  await expect(panel(page)).toContainText("Job saved.", { timeout: 15_000 });
+  const pin = await savedPin(redragJob);
+  expect(pin.site_pin_source).toBe("address");
+  expectNear(pin, HIGH_ST_POINT);
+});
+
+test("a pin moved by hand is saved as the person's, and a rename keeps it", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${dragJob}`);
+  await page.getByRole("button", { name: "Edit" }).click();
   await page.getByLabel("Put this job on the map").check();
-  // The pin is the picker's center: it opens at the company's map location (Carlisle) and reports it once drawn.
-  await expect(page.locator('input[name="lat"]')).not.toHaveValue("", { timeout: 15_000 });
+  await expect(panel(page).getByText(PIN_AT)).toBeVisible({ timeout: 15_000 });
+  // Pan the small map with the keyboard (works the same on the phone and desktop runs).
+  await page.getByRole("region", { name: "Job pin picker" }).locator(".leaflet-container").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('input[name="pin_source"]')).toHaveValue("hand");
+  const placed = { lat: Number(await page.locator('input[name="lat"]').inputValue()), lng: Number(await page.locator('input[name="lng"]').inputValue()) };
   await page.getByRole("button", { name: "Save job" }).click();
   await expect(panel(page)).toContainText("Job saved.");
-  await expect(panel(page)).toContainText("214 Walnut St, Carlisle, PA 17013");
-  await expect(panel(page)).toContainText("Pin on the map");
-  const { data } = await adminClient().from("jobs").select("city, postal_code, site_lat, site_lng").eq("id", editJob).single();
-  expect(data?.city).toBe("Carlisle");
-  expect(data?.postal_code).toBe("17013");
-  expect(data?.site_lat).toBeCloseTo(CARLISLE.lat, 3);
-  expect(data?.site_lng).toBeCloseTo(CARLISLE.lng, 3);
+  expect(await savedPin(dragJob)).toEqual({ site_lat: placed.lat, site_lng: placed.lng, site_pin_source: "hand" });
+
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Job name").fill(`Panel Drag Renamed ${RUN}`);
+  await page.getByRole("button", { name: "Save job" }).click();
+  await expect(panel(page)).toContainText("Job saved.");
+  expect(await savedPin(dragJob)).toEqual({ site_lat: placed.lat, site_lng: placed.lng, site_pin_source: "hand" });
+});
+
+test("an address the lookup can't find saves the job without a pin and says so", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${unknownJob}`);
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Put this job on the map").check();
+  await page.getByLabel("Street address").fill("1 Zzyzx Qqqq Ln");
+  await page.getByLabel("City or town").fill("Carlisle");
+  await page.getByLabel("State").fill("PA");
+  await page.getByLabel("ZIP").fill("17013");
+  await page.getByLabel("ZIP").press("Tab");
+  await expect(panel(page)).toContainText("We couldn't find that address on the map. Check it, or drag the map to place the pin.", {
+    timeout: 15_000,
+  });
+  await page.getByRole("button", { name: "Save job" }).click();
+  await expect(panel(page)).toContainText(
+    "Saved. We couldn't find that address on the map. Check it, or drag the map to place the pin.",
+  );
+  expect(await savedPin(unknownJob)).toEqual({ site_lat: null, site_lng: null, site_pin_source: null });
+});
+
+test("only owner and office can use the address lookup: crew, trade partners and homeowners are refused", async ({ browser }) => {
+  for (const person of [crew, lookupSub, lookupHomeowner]) {
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await signIn(page, person);
+      const response = await page.request.post("/api/geocode", { form: { address_line1: "50 W High St", postal_code: "17013" } });
+      expect(response.status(), person.role).toBe(403);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test("the 'saved without a pin' note from New projects shows only while the job has no pin (review 9)", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${staffedJob}?pin=not_found`);
+  await expect(panel(page)).toContainText("Saved. We couldn't find that address on the map.");
+  await page.goto(`/office/jobs/${pinnedJob}?pin=not_found`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(panel(page)).not.toContainText("couldn't find that address");
+  await page.goto(`/office/jobs/${staffedJob}?pin=<script>`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(panel(page)).not.toContainText("Saved.");
 });
 
 test("removing a crew member hides the job from them on reload", async ({ page, browser }) => {
@@ -193,6 +359,8 @@ test("the pin map on a job that already has a pin is drawn once and stays put", 
   await expect(picker.locator('.leaflet-map-pane[data-probe="first"]')).toHaveCount(1);
   await expect(page.locator('input[name="lat"]')).toHaveValue("40.1498");
   await expect(page.locator('input[name="lng"]')).toHaveValue("-77.1283");
+  // Its pin was placed by hand (0021), and the line says so (review 10).
+  await expect(panel(page).getByRole("status").filter({ hasText: "Pin placed by hand." })).toBeVisible();
 });
 
 test("Escape in the Delete dialog closes only the dialog", async ({ page }) => {

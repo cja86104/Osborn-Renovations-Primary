@@ -25,7 +25,7 @@ Chris's direction (9 Dec):
 
 **Non-goals (later phases add these as panel sections, never shown empty first)**
 - Schedule and what's next (7), money (5), photos and daily log (8), selections (9), files and messages (6), scope and estimate (3–4), job type in the map callout (when job type exists).
-- Address lookup (geocoding). The pin is placed by hand.
+- Address lookup (geocoding). The pin is placed by hand. **Superseded 10 Dec 2026:** pins come from the address; see `2026-12-10-job-address-pin-design.md`.
 - Archive's new home (Phase 12).
 
 **Anti-goals (a failure even if it works)**

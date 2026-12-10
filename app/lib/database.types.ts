@@ -217,14 +217,14 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "address_line1": string | null,"address_line2": string | null,"city": string | null,"created_at": string,"created_by": string | null,"id": string,"name": string,"postal_code": string | null,"region": string | null,"site_lat": number | null,"site_lng": number | null,"status": string,"updated_at": string
+                    "address_line1": string | null,"address_line2": string | null,"city": string | null,"created_at": string,"created_by": string | null,"id": string,"name": string,"postal_code": string | null,"region": string | null,"site_lat": number | null,"site_lng": number | null,"site_pin_source": string | null,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_line1"?: string | null,"address_line2"?: string | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"postal_code"?: string | null,"region"?: string | null,"site_lat"?: number | null,"site_lng"?: number | null,"status"?: string,"updated_at"?: string
+                    "address_line1"?: string | null,"address_line2"?: string | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"postal_code"?: string | null,"region"?: string | null,"site_lat"?: number | null,"site_lng"?: number | null,"site_pin_source"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "address_line1"?: string | null,"address_line2"?: string | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"postal_code"?: string | null,"region"?: string | null,"site_lat"?: number | null,"site_lng"?: number | null,"status"?: string,"updated_at"?: string
+                    "address_line1"?: string | null,"address_line2"?: string | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"postal_code"?: string | null,"region"?: string | null,"site_lat"?: number | null,"site_lng"?: number | null,"site_pin_source"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     

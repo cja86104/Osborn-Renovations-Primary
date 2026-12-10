@@ -14,7 +14,8 @@ import { requireArea } from "~/lib/auth/area-guard.server";
 import { formatDate } from "~/lib/clock";
 import { getCompanyPublic, getMapView } from "~/lib/company.server";
 import { formatJobAddress } from "~/lib/job-site";
-import { jobSiteSchema } from "~/lib/job-site.server";
+import { geocodeAddress } from "~/lib/geocode.server";
+import { jobSiteSchema, resolveJobPin } from "~/lib/job-site.server";
 import { jobStatusLabel, NEW_JOB_STATUSES } from "~/lib/jobs";
 import { createJob, JobActionError, upcomingJobs } from "~/lib/jobs.server";
 import { cn } from "~/lib/utils";
@@ -50,9 +51,12 @@ export async function action({ request }: Route.ActionArgs) {
   if (!job.success) return reply(job.error.issues[0]?.message ?? "Check the form.", 400);
   const site = jobSiteSchema.safeParse(form);
   if (!site.success) return reply(site.error.issues[0]?.message ?? "Check the address.", 400);
+  // The pin comes from the address unless the person placed it by hand (spec 2026-12-10 §4).
+  const pin = await resolveJobPin(site.data, null, (address) => geocodeAddress(address));
   try {
-    const { id } = await createJob(session, { ...job.data, ...site.data });
-    throw redirect(`/office/jobs/${id}`, { headers: session.headers });
+    const { id } = await createJob(session, { ...job.data, ...pin.site, site_pin_source: pin.source });
+    // A job saved without a pin opens with the reason (the panel reads `?pin=`).
+    throw redirect(pin.notice === null ? `/office/jobs/${id}` : `/office/jobs/${id}?pin=${pin.notice}`, { headers: session.headers });
   } catch (error) {
     if (error instanceof JobActionError) return reply(error.message, 409);
     throw error;
@@ -100,7 +104,7 @@ export default function NewProjects({ loaderData }: Route.ComponentProps) {
                 ))}
               </select>
             </SettingField>
-            <JobSiteFields site={site} companyView={companyView} />
+            <JobSiteFields site={site} companyView={companyView} pinSource={null} />
             {result?.error !== undefined && <FormMessage tone="error">{result.error}</FormMessage>}
             <div className="flex flex-wrap gap-2">
               <Button type="submit" disabled={busy}>

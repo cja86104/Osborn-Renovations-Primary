@@ -804,6 +804,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 10 Dec 2026 | Osborn's public website palette is built around greys ("Osborn grey", from his employees), set through company brand colors | Chris | Phase 2B · Public website |
 | 10 Dec 2026 | Command Center phone bar: Home, New projects, More; Job map moves into More (the Job Map tab opened the same home page) | Chris | Requested 10 Dec |
 | 10 Dec 2026 | Phones show no Job map item at all (removed from More too); the desktop rail keeps it | Chris | Requested 10 Dec |
+| 10 Dec 2026 | Job map pins come from the job's address (US Census Geocoder, free, no key, server only); dragging the small map is a correction kept as `hand`; migration 0021 `jobs.site_pin_source` | Chris | Phase 1 · Foundation (spec 2026-12-10 job address pin) |
 
 ## Optional client work after the core
 

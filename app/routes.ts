@@ -41,5 +41,6 @@ export default [
   route("icons/:file", "routes/icons.$file.ts"),
   route("api/files/upload", "routes/api.files.upload.ts"),
   route("api/files/:id/url", "routes/api.files.$id.url.ts"),
+  route("api/geocode", "routes/api.geocode.ts"),
   route("api/cron/outbound", "routes/api.cron.outbound.ts"),
 ] satisfies RouteConfig;

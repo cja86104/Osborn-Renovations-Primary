@@ -4,7 +4,7 @@ Read `CLAUDE.md` first. This handoff supersedes `2026-12-09-task-11-handoff.md` 
 
 ## Where things stand
 - Phase 1 Tasks 1–12 are done and committed. Last commits: `024a32c` (Task 11 notifications), `b66aa9f` (Task 12 installed app, show/hide password, phone settings scroll bar).
-- Migrations 0001–0020 are applied to Osborn Testing. Next migration number: **0021**.
+- Migrations 0001–0020 are applied to Osborn Testing. 0021 (job pin source) is written 10 Dec and awaits `db:push:test`. Next migration number: **0022**.
 - The work below (phone speed) is **not yet committed**. Chris runs the checks listed under "Chris's steps", then commits.
 
 ## Phone lag (10 Dec): what was found

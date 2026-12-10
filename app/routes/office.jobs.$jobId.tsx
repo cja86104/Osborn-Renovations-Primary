@@ -15,12 +15,14 @@ import { roleLabel } from "~/lib/auth/roles";
 import { formatDate } from "~/lib/clock";
 import { getCompanyPublic, getMapView } from "~/lib/company.server";
 import { formatJobAddress } from "~/lib/job-site";
-import { jobSiteSchema } from "~/lib/job-site.server";
+import { geocodeAddress } from "~/lib/geocode.server";
+import { jobSiteSchema, PIN_NOTICES, pinNoticeSchema, resolveJobPin } from "~/lib/job-site.server";
 import { JOB_GONE, JOB_STATUSES, jobStatusLabel } from "~/lib/jobs";
 import {
   addMember,
   deleteJob,
   getJobDetail,
+  getJobPin,
   JobActionError,
   memberCandidates,
   removeMember,
@@ -52,7 +54,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (job === null) notFound();
   // Written on the server in the company's time zone, so the browser shows the same text.
   const createdLabel = formatDate(new Date(job.createdAt), company?.timezone ?? "UTC");
-  return data({ job, candidates, companyView, createdLabel }, { headers: session.headers });
+  // New projects sends `?pin=<reason>` when the new job was saved without a pin (spec 2026-12-10 §4).
+  const pin = pinNoticeSchema.safeParse(new URL(request.url).searchParams.get("pin"));
+  const pinNotice = pin.success ? PIN_NOTICES[pin.data] : null;
+  return data({ job, candidates, companyView, createdLabel, pinNotice }, { headers: session.headers });
 }
 
 const nameSchema = z.string().trim().min(1, { error: "Give the job a name." }).max(160, { error: "Use 160 characters or fewer." });
@@ -85,8 +90,12 @@ export async function action({ request, params }: Route.ActionArgs) {
       case "update": {
         const site = jobSiteSchema.safeParse(Object.fromEntries(form));
         if (!site.success) return reply({ form: formName, error: site.error.issues[0]?.message ?? "Check the address." }, 400);
-        await updateJob(session, jobId.data, { name: input.name, status: input.status, ...site.data });
-        return reply({ form: formName, ok: "Job saved." });
+        const stored = await getJobPin(session, jobId.data);
+        if (stored === null) return reply({ form: formName, error: JOB_GONE }, 404);
+        // The pin comes from the address unless the person placed it by hand (spec 2026-12-10 §4).
+        const pin = await resolveJobPin(site.data, stored, (address) => geocodeAddress(address));
+        await updateJob(session, jobId.data, { name: input.name, status: input.status, ...pin.site, site_pin_source: pin.source });
+        return reply({ form: formName, ok: pin.notice === null ? "Job saved." : PIN_NOTICES[pin.notice] });
       }
       case "add-member":
         await addMember(session, jobId.data, input.userId);
@@ -115,7 +124,7 @@ export default function JobPanel({ loaderData }: Route.ComponentProps) {
 }
 
 function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loaderData"] }) {
-  const { job, candidates, companyView, createdLabel } = loaderData;
+  const { job, candidates, companyView, createdLabel, pinNotice } = loaderData;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -130,7 +139,11 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
   }, [result]);
 
   const message = (form: Result["form"]) =>
-    result?.form !== form ? null : result.error !== undefined ? (
+    // Arriving from New projects with a job saved without a pin: say why, while it still has none and until the
+    // next save answers instead.
+    result === undefined && form === "details" && pinNotice !== null && !hasPin ? (
+      <FormMessage tone="info">{pinNotice}</FormMessage>
+    ) : result?.form !== form ? null : result.error !== undefined ? (
       <FormMessage tone="error">{result.error}</FormMessage>
     ) : result.ok !== undefined ? (
       <FormMessage tone="info">{result.ok}</FormMessage>
@@ -180,7 +193,7 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
                   ))}
                 </select>
               </SettingField>
-              <JobSiteFields site={job.site} companyView={companyView} />
+              <JobSiteFields site={job.site} companyView={companyView} pinSource={job.pinSource} />
               {message("details")}
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" disabled={busy}>
