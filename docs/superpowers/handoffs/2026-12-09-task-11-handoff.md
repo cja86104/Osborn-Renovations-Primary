@@ -16,7 +16,7 @@
 - New projects: New job form and the not-started list. Trade partners: Active / Not on a project / Removed, remove and add back, disable people, Invite person. People (account menu): staff roles and status, homeowners, open invitations with revoke, invite form.
 - Notifications to the other owners and office: job created, trade partner added / removed / added back. Nothing for changes made with no signed-in person.
 
-## Chris's next steps, in order
+## Chris's steps for Task 11 (all done 9 Dec: 0019 and 0020 applied, db:test and e2e green, committed)
 1. `npm run db:push:test` (applies 0019)
 2. `npm run db:types`
 3. `npm run typecheck`
@@ -31,6 +31,6 @@
 - Map town labels stay Noto Sans (no confirmed serif glyph font on OpenFreeMap).
 
 ## Next work (Phase 1 plan `docs/superpowers/plans/2026-12-07-phase-1-foundation.md`)
-- **Task 12:** PWA manifest and icons (`icon_file_id`, monogram fallback).
-- **Task 13:** permission proof, iPhone check, Phase 1 report.
+- **Task 12: done** (commit b66aa9f, 9 Dec). Installed app from company settings; icons only from the uploaded App icon (no monogram, Chris's call); opens at `/`. Same commit: show/hide password button (`PasswordInput`) and an always-visible scroll bar on the phone settings sections (`ScrollIndicator`). All checks and e2e green.
+- **Task 13 (start here, 10 Dec):** permission proof (`tests/integration/permission-proof.test.ts`), full verification run, iPhone check with Chris on a Vercel preview against Osborn Testing, Phase 1 report. Then stop for Chris's Phase 1 sign-off.
 - Parked: direct-to-storage full-resolution photo uploads.
