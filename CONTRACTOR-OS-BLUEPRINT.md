@@ -803,6 +803,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 10 Dec 2026 | Phone lag: Vercel functions run beside the database's region (testing: Oregon `pdx1`; production: N. Virginia `us-east-1` with `iad1`); one sign-in check per request; a progress line shows while a tap waits on the server | Chris | Phone-speed handoff 10 Dec |
 | 10 Dec 2026 | Osborn's public website palette is built around greys ("Osborn grey", from his employees), set through company brand colors | Chris | Phase 2B · Public website |
 | 10 Dec 2026 | Command Center phone bar: Home, New projects, More; Job map moves into More (the Job Map tab opened the same home page) | Chris | Requested 10 Dec |
+| 10 Dec 2026 | Phones show no Job map item at all (removed from More too); the desktop rail keeps it | Chris | Requested 10 Dec |
 
 ## Optional client work after the core
 

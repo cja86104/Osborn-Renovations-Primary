@@ -13,9 +13,9 @@ const LABEL = "text-[13px] leading-none font-medium";
 const NEW_PROJECTS = "/office/projects";
 
 /**
- * The Command Center bottom bar on phones: Home, New projects and More (Chris, 10 Dec 2026, replacing the locked
- * mockup's Job Map tab, which opened the same home page). Schedule and Team join it in Phase 7. More opens Job map
- * (the home's map), the other rail screens (Trade partners, …), then the account menu and sign out.
+ * The Command Center bottom bar on phones: Home, New projects and More (Chris, 10 Dec 2026). The locked mockup's Job
+ * Map tab is gone on phones: the map is on the home page, so it only reopened Home. Schedule and Team join the bar in
+ * Phase 7. More opens the other rail screens (Trade partners, …), then the account menu and sign out.
  */
 export function CommandPhoneBar({
   nav,
@@ -26,14 +26,10 @@ export function CommandPhoneBar({
   menu: NavItem[];
   user: { displayName: string; roleLabel: string };
 }) {
-  // New projects sits in the bar beside Home; Job map (the home's own map) and every other rail screen are in More.
+  // New projects sits in the bar beside Home. Job map (the home page itself) is not offered on phones; every other
+  // rail screen is in More.
   const newProjects = nav.find((item) => item.to === NEW_PROJECTS);
-  const jobMap = nav.find((item) => item.to === "/office");
-  const sheetItems = [
-    ...(jobMap === undefined ? [] : [{ ...jobMap, to: "/office#job-map" }]),
-    ...nav.filter((item) => item.to !== "/office" && item.to !== NEW_PROJECTS),
-    ...menu,
-  ];
+  const sheetItems = [...nav.filter((item) => item.to !== "/office" && item.to !== NEW_PROJECTS), ...menu];
   const hasNew = menu.some((item) => item.badge === "new");
   const [open, setOpen] = useState(false);
   const location = useLocation();

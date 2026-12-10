@@ -11,7 +11,7 @@ type PanelProps = {
   aside?: ReactNode;
   className?: string;
   bodyClassName?: string;
-  /** Anchor for in-page links (Job map in the phone's More sheet, a notification's job card). */
+  /** Anchor for in-page links (a notification's job card). */
   id?: string;
   /** The panel the page was opened for (a notification's `?job=`): announced as the current item. */
   current?: boolean;
