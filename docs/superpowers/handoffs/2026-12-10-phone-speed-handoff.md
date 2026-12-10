@@ -37,6 +37,9 @@ Mirror checks: typecheck 0, lint 0, `npm test` 429/429, build 0. Synced to the r
 
 Docs updated: `CLAUDE.md` (regions, the sign-in check rule, progress line, latest handoff), `CONTRACTOR-OS-BLUEPRINT.md` decision history (10 Dec row).
 
+## Results (10 Dec, Chris)
+- Full e2e: 291 passed, 1 failed (job-panel crew removal timed out closing a browser window under load; its checks had passed). Re-run alone: passed.
+
 ## Chris's steps, in order
 1. `npm run typecheck && npm run lint && npm test && npm run build` (all exit 0).
 2. `npm run db:test`.
