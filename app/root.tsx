@@ -11,6 +11,7 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { NavigationProgress } from "./components/NavigationProgress";
 import { Toaster } from "./components/ui/toast";
 import { companyDisplayName, getCompanyPublic } from "./lib/company.server";
 import { iconHref, iconVersion, shortNameFor } from "./lib/pwa/manifest";
@@ -76,7 +77,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />;
+  return (
+    <>
+      <NavigationProgress />
+      <Outlet />
+    </>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

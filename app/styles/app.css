@@ -201,3 +201,23 @@ html[data-page-surface="light"] body {
 [data-theme="command"] .leaflet-control-attribution a {
   color: var(--color-ink);
 }
+
+/* The top progress line (NavigationProgress): a segment sweeping across while a tap waits on the server. With
+   reduced motion the sweep stops (base rule above) and the whole line shows instead. */
+.navigation-progress-bar {
+  width: 35%;
+  animation: navigation-progress 1.1s ease-in-out infinite;
+}
+@keyframes navigation-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navigation-progress-bar {
+    width: 100%;
+  }
+}

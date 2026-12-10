@@ -32,5 +32,6 @@
 
 ## Next work (Phase 1 plan `docs/superpowers/plans/2026-12-07-phase-1-foundation.md`)
 - **Task 12: done** (commit b66aa9f, 9 Dec). Installed app from company settings; icons only from the uploaded App icon (no monogram, Chris's call); opens at `/`. Same commit: show/hide password button (`PasswordInput`) and an always-visible scroll bar on the phone settings sections (`ScrollIndicator`). All checks and e2e green.
+- **Phone lag (10 Dec):** cause found: Vercel functions in Washington, D.C. (`iad1`), Osborn Testing Supabase in Oregon (`us-west-2`), several cross-country trips per tap. Chris moved Vercel's Function Region to Portland (`pdx1`) and is checking it through the day. At go-live: production Supabase in `us-east-1`, Vercel back to `iad1`. Still to propose with before/after timing: an instant progress line on tap, and one sign-in check per request instead of one per screen layer.
 - **Task 13 (start here, 10 Dec):** permission proof (`tests/integration/permission-proof.test.ts`), full verification run, iPhone check with Chris on a Vercel preview against Osborn Testing, Phase 1 report. Then stop for Chris's Phase 1 sign-off.
 - Parked: direct-to-storage full-resolution photo uploads.

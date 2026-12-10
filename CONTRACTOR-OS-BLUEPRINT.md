@@ -799,6 +799,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 9 Dec 2026 | Crew "Today" job cards use the title bar's navy instead of the mockup's cream; "added to a job" notifications open that job (`?job=`) | Chris | Locked Visual system; spec 2026-12-09 |
 | 9 Dec 2026 | Installed app icon comes from the App icon in company settings; with none uploaded the app shows no icon (no initials fallback); the installed app opens at `/`, so every role lands in its own area | Chris | Phase 1 plan Task 12 revision |
 | 9 Dec 2026 | Password fields get a show/hide button; the settings sections strip shows its scroll bar on phones from the start (customers' top complaints) | Chris | Requested 9 Dec |
+| 10 Dec 2026 | Phone lag: Vercel functions run beside the database's region (testing: Oregon `pdx1`; production: N. Virginia `us-east-1` with `iad1`); one sign-in check per request; a progress line shows while a tap waits on the server | Chris | Phone-speed handoff 10 Dec |
 
 ## Optional client work after the core
 
