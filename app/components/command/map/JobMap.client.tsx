@@ -70,8 +70,8 @@ export default function JobMap({ mapView, jobs, onSelectJob, reducedMotion, touc
         longitude={mapView.lng}
         frameloop={reducedMotion ? "demand" : "always"}
       >
-        <CompanyBeacon color={color} reducedMotion={reducedMotion} onFirstFrame={onBeaconReady} />
-        <JobColumns jobs={jobs} accent={color} onSelect={onSelectJob} />
+        <CompanyBeacon color={color} latitude={mapView.lat} reducedMotion={reducedMotion} onFirstFrame={onBeaconReady} />
+        <JobColumns jobs={jobs} accent={color} reducedMotion={reducedMotion} onSelect={onSelectJob} />
       </Canvas>
       {jobs.map((job) => (
         // The callout sits up and to the right of its column, as in the locked mockup.
