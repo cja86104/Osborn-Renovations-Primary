@@ -6,6 +6,7 @@ import { FormMessage } from "~/components/shell/AuthFrame";
 import { PageHeader } from "~/components/shell/PageHeader";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { PasswordInput } from "~/components/ui/password-input";
 import { Label } from "~/components/ui/label";
 import { Switch } from "~/components/ui/switch";
 import { roleLabel, STAFF_ROLES } from "~/lib/auth/roles";
@@ -151,11 +152,11 @@ export default function Account({ loaderData }: Route.ComponentProps) {
               <input type="hidden" name="intent" value="password" />
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="password">New password</Label>
-                <Input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
+                <PasswordInput id="password" name="password" autoComplete="new-password" minLength={10} required />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="confirm">Type it again</Label>
-                <Input id="confirm" name="confirm" type="password" autoComplete="new-password" minLength={10} required />
+                <PasswordInput id="confirm" name="confirm" autoComplete="new-password" minLength={10} required />
               </div>
               {messageFor("password", "Password saved.")}
               <Button type="submit" className="self-start" disabled={busy("password")}>

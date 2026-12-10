@@ -318,7 +318,9 @@ vercel.json  .env.example  CLAUDE.md  eslint.config.js  vitest.config.ts  playwr
 - `monogramLetters(companyName: string): string` — first letters of the first two words that start with a letter, uppercase (`'Osborn Renovations' → 'OR'`, `'Acme' → 'A'`, `'  the 3 builders '` → `'TB'`).
 - Icons: sizes `192`, `512`, `180` (Apple); from the published logo when set, else a monogram in Instrument Serif, `--brand-secondary-ink` on brand primary, rendered with sharp from SVG. Manifest `name` and `short_name` from `company_public`, `display: standalone`, `start_url: /office`.
 
-- [ ] **Step 1:** failing unit tests for `monogramLetters` (cases above). **Step 2:** failing e2e: manifest returns JSON with the company name; `/icons/192.png` returns a 192×192 PNG.
+> **Revised 9 Dec 2026 (Chris):** the icon comes from the **App icon** slot in company settings (added by the role-screens redesign), not the logo. With no App icon uploaded the app has no icon: no `apple-touch-icon`, no manifest `icons`, `/icons/*` answers 404 (missing company data is hidden). No monogram, so `monogram.ts` is not built. `start_url` and `scope` are `/` (each role lands in its own area). Files instead: `app/lib/pwa/manifest.ts` (`ICON_SIZES`, `shortNameFor`, `iconVersion`, `iconHref`, `buildManifest`), `app/lib/pwa/icon.server.ts` (`renderIcon`), `app/routes/manifest[.]webmanifest.ts`, `app/routes/icons.$file.ts`; tests `tests/unit/pwa-manifest.test.ts`, `tests/unit/pwa-icon.test.ts`, `tests/e2e/pwa.spec.ts`. Icons are PNG at 180, 192 and 512, cover-fit and laid on the brand primary (iPhones turn transparency black). `short_name` is the display name when it fits 12 characters, else its first word.
+
+- [ ] **Step 1 (superseded, see revision above):** failing unit tests for `monogramLetters` (cases above). **Step 2:** failing e2e: manifest returns JSON with the company name; `/icons/192.png` returns a 192×192 PNG.
 - [ ] **Step 3:** run → FAIL. **Step 4:** implement. **Step 5:** run → PASS.
 - [ ] **Checkpoint.**
 

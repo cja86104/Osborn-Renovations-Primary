@@ -397,6 +397,28 @@ for (const art of [
   });
 }
 
+test("on a phone the settings sections show their sideways scroll bar before any scrolling (9 Dec 2026)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "iphone-webkit", "phone layout only");
+  await signInThroughUi(page, owner);
+  await page.goto("/office/settings");
+  const sections = page.getByRole("navigation", { name: "Settings sections" });
+  const bar = page.locator("[data-scroll-indicator]");
+  const thumb = bar.locator("[data-scroll-thumb]");
+  await expect(bar).toBeVisible();
+  const track = await bar.boundingBox();
+  const atStart = await thumb.boundingBox();
+  expect(track).not.toBeNull();
+  expect(atStart).not.toBeNull();
+  if (track === null || atStart === null) return;
+  // The thumb shows the share in view, so there is visibly more to the right.
+  expect(atStart.width).toBeLessThan(track.width - 8);
+  expect(Math.abs(atStart.x - track.x)).toBeLessThan(2);
+  await sections.evaluate((el) => {
+    el.scrollLeft = el.scrollWidth;
+  });
+  await expect.poll(async () => (await thumb.boundingBox())?.x ?? 0).toBeGreaterThan(atStart.x + 8);
+});
+
 test("office sees the brand art but no upload controls", async ({ page }) => {
   await signInThroughUi(page, office);
   await page.goto("/office/settings");

@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import type { NavIconKey } from "~/lib/auth/nav";
 import { cn } from "~/lib/utils";
 
-/** Navigation icons plus the trade partner title bar's hard hat. */
-export type LineIconKey = NavIconKey | "hardhat";
+/** Navigation icons plus the trade partner title bar's hard hat and the password field's show/hide eye. */
+export type LineIconKey = NavIconKey | "hardhat" | "eye" | "eye-off";
 
 /**
  * Flat line icons for the phone bars and portal rails (locked mockups, 9 Dec 2026 fidelity pass). Drawn for this
@@ -82,6 +82,19 @@ const PATHS: Record<LineIconKey, ReactNode> = {
       <path d="M5 17.5V15a7 7 0 0 1 14 0v2.5" />
       <path d="M10 8.3V6.5h4v1.8" />
       <path d="M12 8v4" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  "eye-off": (
+    <>
+      <path d="M9.9 6a9.6 9.6 0 0 1 2.1-.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4M14.1 14.2A3 3 0 0 1 9.8 9.9" />
+      <path d="M6.6 7.4C4 9.1 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1.1" />
+      <path d="M3.5 3.5l17 17" />
     </>
   ),
 };

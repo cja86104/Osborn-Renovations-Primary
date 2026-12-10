@@ -12,7 +12,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export async function signInThroughUi(page: Page, identity: TestIdentity): Promise<void> {
   await page.goto("/auth/sign-in?method=password");
   await page.getByLabel("Email", { exact: true }).fill(identity.email);
-  await page.getByLabel("Password").fill(identity.password);
+  await page.getByLabel("Password", { exact: true }).fill(identity.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(new RegExp(`${escape(homePathFor(identity.role))}$`), { timeout: SIGN_IN_TIMEOUT_MS });
 }

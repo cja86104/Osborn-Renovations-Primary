@@ -4,6 +4,7 @@ import { Wordmark } from "~/components/brand/Wordmark";
 import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { PasswordInput } from "~/components/ui/password-input";
 import { Label } from "~/components/ui/label";
 import { safeRedirectPath } from "~/lib/auth/redirects";
 import { signOutThisDevice } from "~/lib/auth/session.server";
@@ -174,7 +175,7 @@ export default function SignIn({ loaderData }: Route.ComponentProps) {
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="password">Password</Label>
-                <Input id="password" name="password" type="password" autoComplete="current-password" required />
+                <PasswordInput id="password" name="password" autoComplete="current-password" required />
               </div>
               {result?.form === "password" && result.error !== undefined && <FormMessage tone="error">{result.error}</FormMessage>}
               <Button type="submit" size="lg" disabled={busyIntent === "password"}>

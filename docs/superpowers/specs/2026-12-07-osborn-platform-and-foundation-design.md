@@ -185,7 +185,7 @@ An in-app notification center with an unread badge in navigation. Every new item
 Phase 1 delivers the signed-in shells per the locked mockups (§5.3) in four areas (§5.4): navigation for each role (rail tiles per delivered phase; notifications, account, settings and sign out in the account circle or More), company settings screens (owner), user and invitation management, the notification center, and the honest "Not set yet" states. No screen for a later phase appears until that phase delivers it.
 
 ### 6.6 PWA
-Web app manifest and install icons generated from the company logo; until a logo is uploaded, icons use a monogram derived from the company name. The service worker that queues field captures is Phase 8.
+Web app manifest and install icons generated from the App icon in company settings; until one is uploaded the app has no icon (revised 9 Dec 2026, Chris: missing company data is hidden, no monogram). The installed app opens at `/`, which sends each role to its own area. The service worker that queues field captures is Phase 8.
 
 ### 6.7 Permission proof (blueprint, adapted to Phase 1 data)
 Integration tests sign in as owner, office, an assigned crew member, an unassigned crew member, two subs on one job, and a homeowner on two jobs, then query tables and request storage objects directly:

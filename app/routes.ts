@@ -37,6 +37,8 @@ export default [
   route("auth/callback", "routes/auth.callback.tsx"),
   route("auth/sign-out", "routes/auth.sign-out.tsx"),
   route("invite/:token", "routes/invite.$token.tsx"),
+  route("manifest.webmanifest", "routes/manifest[.]webmanifest.ts"),
+  route("icons/:file", "routes/icons.$file.ts"),
   route("api/files/upload", "routes/api.files.upload.ts"),
   route("api/files/:id/url", "routes/api.files.$id.url.ts"),
   route("api/cron/outbound", "routes/api.cron.outbound.ts"),

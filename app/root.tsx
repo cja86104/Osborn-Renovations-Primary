@@ -12,7 +12,8 @@ import {
 
 import type { Route } from "./+types/root";
 import { Toaster } from "./components/ui/toast";
-import { getCompanyPublic } from "./lib/company.server";
+import { companyDisplayName, getCompanyPublic } from "./lib/company.server";
+import { iconHref, iconVersion, shortNameFor } from "./lib/pwa/manifest";
 import { createSupabaseAnonClient } from "./lib/supabase/server.server";
 import { brandCssVariables } from "./lib/theme/brand";
 import { shouldRevalidateBrand } from "./lib/theme/brand-revalidate";
@@ -21,12 +22,22 @@ import "./styles/app.css";
 
 export type RootBrand = { primary: string; secondary: string };
 
-export type RootLoaderData = { brand: RootBrand | null };
+/** What the installed app (home-screen icon and name) needs; iconVersion is null until an App icon is uploaded. */
+export type RootApp = { shortName: string; iconVersion: string | null };
 
-/** The installation's brand colors from the public company projection; null before the company is set up. */
+export type RootLoaderData = { brand: RootBrand | null; app: RootApp | null };
+
+/** The installation's brand colors and app name from the public company projection; null before the company is set up. */
 export async function loader(): Promise<RootLoaderData> {
   const company = await getCompanyPublic(createSupabaseAnonClient());
-  return { brand: company === null ? null : { primary: company.brand_primary, secondary: company.brand_secondary } };
+  if (company === null) return { brand: null, app: null };
+  return {
+    brand: { primary: company.brand_primary, secondary: company.brand_secondary },
+    app: {
+      shortName: shortNameFor(companyDisplayName(company)),
+      iconVersion: company.icon_path === null ? null : iconVersion(company.icon_path),
+    },
+  };
 }
 
 export function shouldRevalidate({ formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
@@ -44,6 +55,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <Meta />
         <Links />
+        {data?.brand && <meta name="theme-color" content={data.brand.primary} />}
+        {data?.app && (
+          <>
+            <link rel="manifest" href="/manifest.webmanifest" />
+            <meta name="apple-mobile-web-app-title" content={data.app.shortName} />
+            {data.app.iconVersion !== null && <link rel="apple-touch-icon" href={iconHref(180, data.app.iconVersion)} />}
+          </>
+        )}
         {brandCss !== null && <style>{brandCss}</style>}
       </head>
       <body>

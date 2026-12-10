@@ -18,6 +18,13 @@ describe("LineIcon", () => {
     expect(svg).toMatch(/<(path|circle|rect)\b/);
   });
 
+  it.each(["eye", "eye-off"] as const)("draws the password %s icon in lines only", (icon) => {
+    const svg = renderToStaticMarkup(createElement(LineIcon, { icon }));
+    expect(svg).toContain('viewBox="0 0 24 24"');
+    expect(svg).toMatch(/<(path|circle)\b/);
+    expect(svg).not.toMatch(/fill="(?!none)/);
+  });
+
   it("draws the trade's hard hat", () => {
     const svg = renderToStaticMarkup(createElement(LineIcon, { icon: "hardhat" }));
     expect(svg).toContain('viewBox="0 0 24 24"');

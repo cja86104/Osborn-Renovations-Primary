@@ -20,7 +20,7 @@ for (const who of ["homeowner", "sub"] as const) {
     const identity = who === "homeowner" ? homeowner : sub;
     await page.goto("/auth/sign-in?method=password");
     await page.getByLabel("Email", { exact: true }).fill(identity.email);
-    await page.getByLabel("Password").fill(identity.password);
+    await page.getByLabel("Password", { exact: true }).fill(identity.password);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByText("Homeowners and trade partners sign in with an email link.")).toBeVisible();
     await page.goto("/office");
@@ -33,15 +33,30 @@ test("the sign-in page leads with the email link, as in the locked mockup", asyn
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
   await expect(page.getByText("For homeowners, trade partners, and staff.")).toBeVisible();
-  await expect(page.getByLabel("Password")).toHaveCount(0);
+  await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
 });
 
 test("Staff password sign-in opens the password form, and back again", async ({ page }) => {
   await page.goto("/auth/sign-in");
   await page.getByRole("link", { name: /Staff password sign-in/ }).click();
-  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Use an email link instead" }).click();
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
+});
+
+test("staff can show the password they typed and hide it again (9 Dec 2026)", async ({ page }) => {
+  await page.goto("/auth/sign-in?method=password");
+  const field = page.getByLabel("Password", { exact: true });
+  await field.fill("typed-secret");
+  await expect(field).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(field).toHaveAttribute("type", "text");
+  await expect(field).toHaveValue("typed-secret");
+  const hide = page.getByRole("button", { name: "Hide password" });
+  await expect(hide).toHaveAttribute("aria-pressed", "true");
+  await hide.click();
+  await expect(field).toHaveAttribute("type", "password");
+  await expect(page.getByRole("button", { name: "Show password" })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("an expired link explains itself above the form", async ({ page }) => {
