@@ -1,0 +1,371 @@
+/**
+ * Phase 1 permission proof (spec §6.7). Fresh identities for every role sign in and query tables and storage
+ * directly. Every refusal is paired with a control that shows the same query returning data for someone who
+ * should see it, so a refusal can't pass because the query itself was broken.
+ */
+import sharp from "sharp";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { AppRole } from "~/lib/auth/roles";
+import { createInvitationToken } from "~/lib/auth/tokens.server";
+import { getFileUrl, uploadFile } from "~/lib/files/upload.server";
+import { adminClient } from "./support/clients";
+import { ensureCompanySettings } from "./support/company";
+import { ctxFor } from "./support/ctx";
+import { getTestEnv } from "./support/env";
+import { removeTestFiles } from "./support/files";
+import {
+  addMemberAsFixture,
+  createAuthOnlyUser,
+  createIdentity,
+  createJob,
+  createSubCompany,
+  disposeIdentities,
+  signInAs,
+  type TestIdentity,
+} from "./support/identities";
+
+const PDF = Buffer.from("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");
+
+let owner: TestIdentity;
+let office: TestIdentity;
+let crewLead: TestIdentity;
+let crew: TestIdentity;
+let unassignedCrew: TestIdentity;
+let sub1: TestIdentity;
+let sub2: TestIdentity;
+let homeowner: TestIdentity;
+let roleTarget: TestIdentity;
+let sub1Company: string;
+let sub2Company: string;
+let jobA: string;
+let jobB: string;
+let jobC: string;
+let laborRateId: string | null = null;
+
+const jobs: string[] = [];
+const invitedEmails: string[] = [];
+
+type JobFiles = { photo: Awaited<ReturnType<typeof uploadFile>>; sharedPdf: string; teamPdf: string; staffPdf: string };
+const filesOn = new Map<string, JobFiles>();
+let sub1Bid: string;
+let otherJobSharedPdf: string;
+
+function subCompanyOf(identity: TestIdentity): string | null {
+  if (identity.id === sub1.id) return sub1Company;
+  if (identity.id === sub2.id) return sub2Company;
+  return null;
+}
+
+function job(jobId: string): JobFiles {
+  const found = filesOn.get(jobId);
+  if (found === undefined) throw new Error(`No fixture files for job ${jobId}`);
+  return found;
+}
+
+/** The app's own read path: a signed link, or null when the person may not read the file. */
+async function appLink(identity: TestIdentity, fileId: string): Promise<string | null> {
+  return getFileUrl(await ctxFor(identity, subCompanyOf(identity)), fileId);
+}
+
+/** A direct storage request for the file's stored object, made with the person's own session. */
+async function downloads(identity: TestIdentity, fileId: string): Promise<boolean> {
+  const row = await adminClient().from("files").select("bucket, path").eq("id", fileId).single();
+  if (row.error !== null) throw new Error(`file ${fileId}: ${row.error.message}`);
+  const client = await signInAs(identity);
+  return (await client.storage.from(row.data.bucket).download(row.data.path)).error === null;
+}
+
+/** File rows the person can select directly on the given jobs. */
+async function visibleFileIds(identity: TestIdentity, jobIds: string[]): Promise<string[]> {
+  const client = await signInAs(identity);
+  const { data, error } = await client.from("files").select("id").in("job_id", jobIds);
+  if (error !== null) throw new Error(`files for ${identity.role}: ${error.message}`);
+  return data.map((f) => f.id).sort();
+}
+
+async function expectNoAccess(identity: TestIdentity, fileId: string): Promise<void> {
+  expect(await appLink(identity, fileId)).toBeNull();
+  expect(await downloads(identity, fileId)).toBe(false);
+}
+
+async function expectAccess(identity: TestIdentity, fileId: string): Promise<void> {
+  expect(await appLink(identity, fileId)).not.toBeNull();
+  expect(await downloads(identity, fileId)).toBe(true);
+}
+
+async function invite(
+  by: TestIdentity,
+  role: AppRole,
+  options: { email?: string; jobId?: string } = {},
+): Promise<{ tokenHash: string; errorCode: string | null }> {
+  const email = options.email ?? `p-${crypto.randomUUID()}@example.test`;
+  invitedEmails.push(email.toLowerCase());
+  const { tokenHash } = createInvitationToken();
+  const client = await signInAs(by);
+  const { error } = await client.rpc("create_invitation", {
+    p_email: email,
+    p_display_name: "Permission Proof Invitee",
+    p_role: role,
+    p_token_hash: tokenHash,
+    p_expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    ...(options.jobId !== undefined ? { p_job: options.jobId } : {}),
+  });
+  return { tokenHash, errorCode: error === null ? null : error.code };
+}
+
+async function profileRole(userId: string): Promise<string | null> {
+  const { data, error } = await adminClient().from("profiles").select("role").eq("id", userId).maybeSingle();
+  if (error !== null) throw new Error(`profile ${userId}: ${error.message}`);
+  return data?.role ?? null;
+}
+
+beforeAll(async () => {
+  getTestEnv();
+  await ensureCompanySettings();
+  owner = await createIdentity({ role: "owner" });
+  office = await createIdentity({ role: "office" });
+  crewLead = await createIdentity({ role: "crew_lead" });
+  crew = await createIdentity({ role: "crew" });
+  unassignedCrew = await createIdentity({ role: "crew" });
+  roleTarget = await createIdentity({ role: "crew" });
+  sub1Company = await createSubCompany("Proof Plumbing Co", "Plumbing");
+  sub2Company = await createSubCompany("Proof Electric Co", "Electrical");
+  sub1 = await createIdentity({ role: "sub", subCompanyId: sub1Company });
+  sub2 = await createIdentity({ role: "sub", subCompanyId: sub2Company });
+  homeowner = await createIdentity({ role: "homeowner" });
+
+  jobA = await createJob("Permission Proof Job A");
+  jobs.push(jobA);
+  jobB = await createJob("Permission Proof Job B");
+  jobs.push(jobB);
+  jobC = await createJob("Permission Proof Job C");
+  jobs.push(jobC);
+  for (const person of [crewLead, crew, sub1, sub2, homeowner]) await addMemberAsFixture(jobA, person.id);
+  await addMemberAsFixture(jobB, homeowner.id);
+
+  const day = String(1 + Math.floor(Math.random() * 27)).padStart(2, "0");
+  const rate = await adminClient()
+    .from("labor_rates")
+    .insert({ role: "crew", rate_cents_per_hour: 3700, effective_from: `1903-03-${day}` })
+    .select("id")
+    .single();
+  if (rate.error !== null) throw new Error(`labor rate fixture: ${rate.error.message}`);
+  laborRateId = rate.data.id;
+
+  const photo = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#7a6a50" } }).jpeg().toBuffer();
+  const officeCtx = await ctxFor(office);
+  for (const jobId of [jobA, jobB]) {
+    filesOn.set(jobId, {
+      photo: await uploadFile(officeCtx, { bytes: photo, originalName: "site.jpg", jobId, audience: "job_shared_homeowner" }),
+      sharedPdf: (await uploadFile(officeCtx, { bytes: PDF, originalName: "care.pdf", jobId, audience: "job_shared_homeowner" })).fileId,
+      teamPdf: (await uploadFile(officeCtx, { bytes: PDF, originalName: "plans.pdf", jobId, audience: "job_team" })).fileId,
+      staffPdf: (await uploadFile(officeCtx, { bytes: PDF, originalName: "costs.pdf", jobId, audience: "staff" })).fileId,
+    });
+  }
+  sub1Bid = (await uploadFile(officeCtx, {
+    bytes: PDF, originalName: "plumbing-bid.pdf", jobId: jobA, audience: "named_users",
+    grants: [{ subCompanyId: sub1Company }], documentKind: "bid",
+  })).fileId;
+  otherJobSharedPdf = (await uploadFile(officeCtx, {
+    bytes: PDF, originalName: "other.pdf", jobId: jobC, audience: "job_shared_homeowner",
+  })).fileId;
+});
+
+afterAll(async () => {
+  const failures: string[] = [];
+  const step = async (name: string, run: () => Promise<void>): Promise<void> => {
+    try {
+      await run();
+    } catch (error) {
+      failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+  await step("invitations", async () => {
+    if (invitedEmails.length === 0) return;
+    const { error } = await adminClient().from("invitations").delete().in("email", invitedEmails);
+    if (error !== null) throw new Error(error.message);
+  });
+  await step("labor rate", async () => {
+    if (laborRateId === null) return;
+    const { data, error } = await adminClient().from("labor_rates").delete().eq("id", laborRateId).select("id");
+    if (error !== null) throw new Error(error.message);
+    if (data.length !== 1) throw new Error(`expected 1 labor rate removed, got ${String(data.length)}`);
+  });
+  await step("files", async () => {
+    if (jobs.length > 0) await removeTestFiles(jobs);
+  });
+  await step("identities", disposeIdentities);
+  if (failures.length > 0) throw new Error(`Cleanup failed:\n${failures.join("\n")}`);
+});
+
+describe("unassigned crew cannot read the job, its members or its files", () => {
+  it("control: assigned crew read all three", async () => {
+    const client = await signInAs(crew);
+    expect((await client.from("jobs").select("id").eq("id", jobA)).data).toHaveLength(1);
+    expect(((await client.from("job_members").select("id").eq("job_id", jobA)).data ?? []).length).toBeGreaterThan(0);
+    expect(await visibleFileIds(crew, [jobA])).toContain(job(jobA).teamPdf);
+    await expectAccess(crew, job(jobA).teamPdf);
+  });
+  it("unassigned crew get no job row and no members", async () => {
+    const client = await signInAs(unassignedCrew);
+    const jobRows = await client.from("jobs").select("id").eq("id", jobA);
+    expect(jobRows.error).toBeNull();
+    expect(jobRows.data).toHaveLength(0);
+    const members = await client.from("job_members").select("id").eq("job_id", jobA);
+    expect(members.error).toBeNull();
+    expect(members.data).toHaveLength(0);
+  });
+  it("unassigned crew get no file rows and no file, by app or by direct storage request", async () => {
+    expect(await visibleFileIds(unassignedCrew, [jobA, jobB, jobC])).toEqual([]);
+    for (const fileId of [job(jobA).teamPdf, job(jobA).staffPdf, job(jobA).sharedPdf]) await expectNoAccess(unassignedCrew, fileId);
+  });
+});
+
+describe("two subs on one job: only the granted one opens the file", () => {
+  it("sub 1 sees the row and opens the file shared with their company", async () => {
+    expect(await visibleFileIds(sub1, [jobA])).toContain(sub1Bid);
+    await expectAccess(sub1, sub1Bid);
+  });
+  it("sub 2 on the same job gets no row and no file, by app or by direct storage request", async () => {
+    expect(await visibleFileIds(sub2, [jobA])).not.toContain(sub1Bid);
+    await expectNoAccess(sub2, sub1Bid);
+  });
+});
+
+describe("a homeowner on two jobs sees only shared derivatives and PDFs on their own jobs", () => {
+  it("the file rows they can select are exactly the shared derivatives and shared PDFs of jobs A and B", async () => {
+    const expected = [jobA, jobB]
+      .flatMap((jobId) => [...job(jobId).photo.derivatives.map((d) => d.id), job(jobId).sharedPdf])
+      .sort();
+    expect(expected.length).toBeGreaterThan(2);
+    expect(await visibleFileIds(homeowner, [jobA, jobB, jobC])).toEqual(expected);
+  });
+  it("they open every shared derivative and shared PDF on each of their jobs", async () => {
+    for (const jobId of [jobA, jobB]) {
+      for (const derivative of job(jobId).photo.derivatives) await expectAccess(homeowner, derivative.id);
+      await expectAccess(homeowner, job(jobId).sharedPdf);
+    }
+  });
+  it("they never get an original photo, a team, staff or priced file, or the other job's shared file", async () => {
+    for (const jobId of [jobA, jobB]) {
+      await expectNoAccess(homeowner, job(jobId).photo.fileId);
+      await expectNoAccess(homeowner, job(jobId).teamPdf);
+      await expectNoAccess(homeowner, job(jobId).staffPdf);
+    }
+    await expectNoAccess(homeowner, sub1Bid);
+    await expectNoAccess(homeowner, otherJobSharedPdf);
+  });
+});
+
+describe("field roles cannot select company_financial_settings or labor_rates", () => {
+  it("control: the owner reads both", async () => {
+    const client = await signInAs(owner);
+    expect(((await client.from("company_financial_settings").select("id")).data ?? []).length).toBe(1);
+    expect((await client.from("labor_rates").select("id").eq("id", laborRateId ?? "")).data).toHaveLength(1);
+  });
+  it("crew lead, crew, sub and homeowner get nothing from either table", async () => {
+    for (const person of [crewLead, crew, sub1, homeowner]) {
+      const client = await signInAs(person);
+      const financial = await client.from("company_financial_settings").select("id");
+      expect(financial.data ?? [], `${person.role} company_financial_settings`).toHaveLength(0);
+      const rates = await client.from("labor_rates").select("id");
+      expect(rates.data ?? [], `${person.role} labor_rates`).toHaveLength(0);
+    }
+  });
+});
+
+describe("only the owner changes roles or invites owner and office", () => {
+  it("the owner changes a staff role", async () => {
+    const client = await signInAs(owner);
+    expect((await client.rpc("set_user_role", { p_user: roleTarget.id, p_role: "crew_lead" })).error).toBeNull();
+    expect(await profileRole(roleTarget.id)).toBe("crew_lead");
+  });
+  it("every other role is refused and the role stays as the owner set it", async () => {
+    for (const person of [office, crewLead, crew, sub1, homeowner]) {
+      const client = await signInAs(person);
+      const { error } = await client.rpc("set_user_role", { p_user: roleTarget.id, p_role: "crew" });
+      expect(error?.code, `${person.role} set_user_role`).toBe("42501");
+    }
+    expect(await profileRole(roleTarget.id)).toBe("crew_lead");
+  });
+  it("the owner invites owner and office", async () => {
+    expect((await invite(owner, "owner")).errorCode).toBeNull();
+    expect((await invite(owner, "office")).errorCode).toBeNull();
+  });
+  it("office cannot invite owner or office, but can invite crew (control)", async () => {
+    expect((await invite(office, "owner")).errorCode).toBe("42501");
+    expect((await invite(office, "office")).errorCode).toBe("42501");
+    expect((await invite(office, "crew")).errorCode).toBeNull();
+  });
+  it("field roles cannot invite anyone", async () => {
+    for (const person of [crewLead, crew, sub1, homeowner]) {
+      for (const role of ["owner", "office", "crew"] as const) {
+        expect((await invite(person, role)).errorCode, `${person.role} inviting ${role}`).toBe("42501");
+      }
+    }
+  });
+});
+
+describe("invitations fail after expiry, after use and after revocation", () => {
+  it("an expired invitation is refused and makes no account", async () => {
+    const invitee = await createAuthOnlyUser();
+    const { tokenHash, errorCode } = await invite(office, "crew", { email: invitee.email, jobId: jobA });
+    expect(errorCode).toBeNull();
+    const expired = await adminClient()
+      .from("invitations")
+      .update({ expires_at: new Date(Date.now() - 60_000).toISOString() })
+      .eq("token_hash", tokenHash)
+      .select("id");
+    expect(expired.data).toHaveLength(1);
+    const client = await signInAs(invitee);
+    expect((await client.rpc("redeem_invitation", { p_token_hash: tokenHash })).error?.code).toBe("22023");
+    expect(await profileRole(invitee.id)).toBeNull();
+  });
+  it("a used invitation cannot be used again", async () => {
+    const invitee = await createAuthOnlyUser();
+    const { tokenHash, errorCode } = await invite(office, "crew", { email: invitee.email, jobId: jobA });
+    expect(errorCode).toBeNull();
+    const client = await signInAs(invitee);
+    expect((await client.rpc("redeem_invitation", { p_token_hash: tokenHash })).error).toBeNull();
+    expect(await profileRole(invitee.id)).toBe("crew");
+    expect((await client.rpc("redeem_invitation", { p_token_hash: tokenHash })).error?.code).toBe("22023");
+  });
+  it("a revoked invitation is refused and makes no account", async () => {
+    const invitee = await createAuthOnlyUser();
+    const { tokenHash, errorCode } = await invite(office, "crew", { email: invitee.email, jobId: jobA });
+    expect(errorCode).toBeNull();
+    const row = await adminClient().from("invitations").select("id").eq("token_hash", tokenHash).single();
+    if (row.error !== null) throw new Error(row.error.message);
+    expect((await (await signInAs(office)).rpc("revoke_invitation", { p_id: row.data.id })).error).toBeNull();
+    const client = await signInAs(invitee);
+    expect((await client.rpc("redeem_invitation", { p_token_hash: tokenHash })).error?.code).toBe("22023");
+    expect(await profileRole(invitee.id)).toBeNull();
+  });
+});
+
+describe("audit_log rejects update and delete from every role", () => {
+  it("every signed-in role is refused", async () => {
+    for (const person of [owner, office, crewLead, crew, sub1, homeowner]) {
+      const client = await signInAs(person);
+      const updated = await client.from("audit_log").update({ action: "delete" }).eq("row_id", roleTarget.id);
+      expect(updated.error?.code, `${person.role} update`).toBe("42501");
+      const deleted = await client.from("audit_log").delete().eq("row_id", roleTarget.id);
+      expect(deleted.error?.code, `${person.role} delete`).toBe("42501");
+    }
+  });
+  it("the secret key is refused too", async () => {
+    const admin = adminClient();
+    expect((await admin.from("audit_log").update({ action: "delete" }).eq("row_id", roleTarget.id)).error?.code).toBe("42501");
+    expect((await admin.from("audit_log").delete().eq("row_id", roleTarget.id)).error?.code).toBe("42501");
+  });
+  it("control: the role change above is still on record", async () => {
+    const { data, error } = await adminClient()
+      .from("audit_log")
+      .select("id")
+      .eq("table_name", "profiles")
+      .eq("row_id", roleTarget.id)
+      .eq("action", "update");
+    expect(error).toBeNull();
+    expect((data ?? []).length).toBeGreaterThan(0);
+  });
+});

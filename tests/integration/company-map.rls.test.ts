@@ -3,14 +3,21 @@ import { adminClient } from "./support/clients";
 import { ensureCompanySettings, setTestMapView } from "./support/company";
 import { getTestEnv } from "./support/env";
 import { createIdentity, disposeIdentities, signInAs, type TestIdentity } from "./support/identities";
+import type { MapView } from "~/lib/map/map-view";
 
 let owner: TestIdentity;
 let office: TestIdentity;
 let crew: TestIdentity;
+// The installation's own map view, put back afterwards: Osborn Testing is shared with the Vercel deployment.
+let savedView: MapView | null = null;
 
 beforeAll(async () => {
   getTestEnv();
   await ensureCompanySettings();
+  const saved = await readView();
+  if (saved.map_center_lat !== null && saved.map_center_lng !== null && saved.map_zoom !== null) {
+    savedView = { lat: saved.map_center_lat, lng: saved.map_center_lng, zoom: saved.map_zoom };
+  }
   await setTestMapView(null);
   owner = await createIdentity({ role: "owner" });
   office = await createIdentity({ role: "office" });
@@ -18,8 +25,19 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await setTestMapView(null);
-  await disposeIdentities();
+  // Every step runs even if one fails, and all failures are reported.
+  const failures: string[] = [];
+  for (const [name, run] of [
+    ["restore map view", () => setTestMapView(savedView)],
+    ["dispose identities", () => disposeIdentities()],
+  ] as const) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (failures.length > 0) throw new Error(`Cleanup failed:\n${failures.join("\n")}`);
 });
 
 async function readView() {

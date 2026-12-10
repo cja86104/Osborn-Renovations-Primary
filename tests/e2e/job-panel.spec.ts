@@ -176,6 +176,25 @@ test("Move pin opens the edit form", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Save job" })).toBeVisible();
 });
 
+test("the pin map on a job that already has a pin is drawn once and stays put", async ({ page }) => {
+  // Chris, 10 Dec 2026: on the phone this map never settled. Each render handed the picker a new start object, so it
+  // was torn down and rebuilt over and over. Mark the map's inner pane, then check the same pane is still there.
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${pinnedJob}`);
+  await page.getByRole("button", { name: "Edit" }).click();
+  const picker = page.getByRole("region", { name: "Job pin picker" });
+  const pane = picker.locator(".leaflet-map-pane");
+  await expect(pane).toHaveCount(1, { timeout: 15_000 });
+  await pane.evaluate((el) => {
+    el.setAttribute("data-probe", "first");
+  });
+  // A rebuilt map replaces the pane within a frame or two; 1.5 s covers many rebuilds on a slow runner.
+  await page.waitForTimeout(1500);
+  await expect(picker.locator('.leaflet-map-pane[data-probe="first"]')).toHaveCount(1);
+  await expect(page.locator('input[name="lat"]')).toHaveValue("40.1498");
+  await expect(page.locator('input[name="lng"]')).toHaveValue("-77.1283");
+});
+
 test("Escape in the Delete dialog closes only the dialog", async ({ page }) => {
   const job = await createJob(`Panel Escape ${RUN}`);
   await signInThroughUi(page, owner);

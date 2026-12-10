@@ -181,14 +181,17 @@ test("the owner home shows the mockup's Phase 1 panels with real data", async ({
   expect(text).not.toMatch(/\bnull\b|\bundefined\b|\bNaN\b/);
 });
 
-test("on a phone the Command Center bar has Home, Job Map and More; More holds Settings", async ({ page }, testInfo) => {
+test("on a phone the Command Center bar has Home, New projects and More; More holds Job map and Settings", async ({ page }, testInfo) => {
+  // Chris, 10 Dec 2026: Job map in the bar opened the same home page, so New projects takes its place.
   test.skip(testInfo.project.name !== "iphone-webkit", "phone layout only");
   await signInThroughUi(page, owner);
   const bar = page.getByRole("navigation", { name: "Main" });
-  await expect(bar.getByRole("link", { name: "Home" })).toBeVisible();
-  await expect(bar.getByRole("link", { name: "Job Map" })).toBeVisible();
+  await expect(bar.getByRole("link")).toHaveText(["Home", "New projects"]);
   await bar.getByRole("button", { name: "More" }).click();
-  await expect(page.getByRole("dialog").getByRole("link", { name: "Settings" })).toBeVisible();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("link", { name: "Job map" })).toHaveAttribute("href", "/office#job-map");
+  await expect(sheet.getByRole("link", { name: "New projects" })).toHaveCount(0);
+  await expect(sheet.getByRole("link", { name: "Settings" })).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Sign out" })).toBeVisible();
 });
 

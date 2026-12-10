@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import { SignOutButton } from "~/components/shell/SignOutButton";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "~/components/ui/sheet";
 import type { NavItem } from "~/lib/auth/nav";
@@ -10,10 +10,12 @@ import { LineIcon } from "~/components/shell/LineIcons";
 const TAB = "relative m-1 flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 rounded-sm border border-transparent px-1 text-ink-muted hover:text-ink";
 const ACTIVE = "border-line-strong bg-(--cc-raised) text-ink";
 const LABEL = "text-[13px] leading-none font-medium";
+const NEW_PROJECTS = "/office/projects";
 
 /**
- * The Command Center bottom bar on phones (locked mockup): Home, Job Map and More. Schedule and Team join it in
- * Phase 7. More opens the other rail screens (New projects, Trade partners, …), then the account menu and sign out.
+ * The Command Center bottom bar on phones: Home, New projects and More (Chris, 10 Dec 2026, replacing the locked
+ * mockup's Job Map tab, which opened the same home page). Schedule and Team join it in Phase 7. More opens Job map
+ * (the home's map), the other rail screens (Trade partners, …), then the account menu and sign out.
  */
 export function CommandPhoneBar({
   nav,
@@ -24,8 +26,14 @@ export function CommandPhoneBar({
   menu: NavItem[];
   user: { displayName: string; roleLabel: string };
 }) {
-  // The home (Job map) has its own tabs; every other rail screen is listed in More.
-  const screens = nav.filter((item) => item.to !== "/office");
+  // New projects sits in the bar beside Home; Job map (the home's own map) and every other rail screen are in More.
+  const newProjects = nav.find((item) => item.to === NEW_PROJECTS);
+  const jobMap = nav.find((item) => item.to === "/office");
+  const sheetItems = [
+    ...(jobMap === undefined ? [] : [{ ...jobMap, to: "/office#job-map" }]),
+    ...nav.filter((item) => item.to !== "/office" && item.to !== NEW_PROJECTS),
+    ...menu,
+  ];
   const hasNew = menu.some((item) => item.badge === "new");
   const [open, setOpen] = useState(false);
   const location = useLocation();
@@ -46,10 +54,16 @@ export function CommandPhoneBar({
           </>
         )}
       </NavLink>
-      <Link to="/office#job-map" className={TAB}>
-        <LineIcon icon="job-map" className="size-7" />
-        <span className={LABEL}>Job Map</span>
-      </Link>
+      {newProjects !== undefined && (
+        <NavLink to={newProjects.to} className={({ isActive }) => cn(TAB, isActive && ACTIVE)}>
+          {({ isActive }) => (
+            <>
+              <LineIcon icon={newProjects.icon} className={cn("size-7", isActive && "text-accent")} />
+              <span className={LABEL}>{newProjects.label}</span>
+            </>
+          )}
+        </NavLink>
+      )}
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger className={TAB}>
           <LineIcon icon="more" className="size-7" />
@@ -62,7 +76,7 @@ export function CommandPhoneBar({
           <SheetTitle className="m-0 text-xl">{user.displayName}</SheetTitle>
           <SheetDescription className="hud m-0 text-[11px] text-ink-muted">{user.roleLabel}</SheetDescription>
           <ul className="m-0 flex list-none flex-col p-0">
-            {[...screens, ...menu].map((item) => (
+            {sheetItems.map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to}

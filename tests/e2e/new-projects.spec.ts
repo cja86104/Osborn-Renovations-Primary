@@ -35,15 +35,11 @@ test.afterAll(async () => {
   if (failures.length > 0) throw new Error(failures.join("; "));
 });
 
-/** Opens New projects the way the person would: the rail on desktop, More on a phone. */
+/** Opens New projects the way the person would: the rail on desktop, the bar beside Home on a phone (10 Dec 2026). */
 async function openNewProjects(page: Page, phone: boolean): Promise<void> {
   const nav = page.getByRole("navigation", { name: "Main" });
-  if (phone) {
-    await nav.getByRole("button", { name: "More" }).click();
-    await page.getByRole("dialog").getByRole("link", { name: "New projects" }).click();
-  } else {
-    await nav.getByRole("link", { name: "New projects" }).click();
-  }
+  await nav.getByRole("link", { name: "New projects" }).click();
+  if (phone) await expect(nav.getByRole("link", { name: "New projects" })).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveURL(/\/office\/projects$/);
   await expect(page.getByRole("heading", { level: 1, name: "New projects" })).toBeVisible();
 }

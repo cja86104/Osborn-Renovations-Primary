@@ -266,6 +266,7 @@ The company's public website, built into the same app so the estimate form and t
 
 - Pages: Home; Services (an index and one page per trade offered); Our work (gallery and project pages); About; Request an estimate (the Phase 2 intake form, native on the site); Contact; Privacy policy and Terms.
 - Everything company-specific comes from the installation: name, phone, address, registration identifiers marked for the website, trades and brand colors from company settings. Headlines, service descriptions, About copy and showcase projects are edited by owner or office in a Website area of the office app. Nothing about a company is hard-coded, so each installation gets its own site from the same code.
+- Osborn Renovations design input (Chris, 10 Dec 2026): John Osborn's employees call him "Osborn grey", so the Osborn site's palette is built around greys. It is set through Osborn's brand colors in company settings, never in code.
 - Showcase projects: owner or office can add past projects (title, town, trade, before/after photos, description) after recording the homeowner's consent. They live in `portfolio_items`, introduced here; Phase 12 later publishes closed-out jobs into the same table.
 - Search and speed: server-rendered pages, per-page title and description, sitemap, robots file and LocalBusiness/GeneralContractor structured data from company settings. Published images are resized into several widths with EXIF removed and served from a public bucket that holds only consented, published images.
 - Honesty: no invented testimonials, reviews, awards, years in business or project counts. Reviews appear only when Phase 12 links real ones. A section with no real content is hidden.
@@ -800,6 +801,8 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 9 Dec 2026 | Installed app icon comes from the App icon in company settings; with none uploaded the app shows no icon (no initials fallback); the installed app opens at `/`, so every role lands in its own area | Chris | Phase 1 plan Task 12 revision |
 | 9 Dec 2026 | Password fields get a show/hide button; the settings sections strip shows its scroll bar on phones from the start (customers' top complaints) | Chris | Requested 9 Dec |
 | 10 Dec 2026 | Phone lag: Vercel functions run beside the database's region (testing: Oregon `pdx1`; production: N. Virginia `us-east-1` with `iad1`); one sign-in check per request; a progress line shows while a tap waits on the server | Chris | Phone-speed handoff 10 Dec |
+| 10 Dec 2026 | Osborn's public website palette is built around greys ("Osborn grey", from his employees), set through company brand colors | Chris | Phase 2B · Public website |
+| 10 Dec 2026 | Command Center phone bar: Home, New projects, More; Job map moves into More (the Job Map tab opened the same home page) | Chris | Requested 10 Dec |
 
 ## Optional client work after the core
 
