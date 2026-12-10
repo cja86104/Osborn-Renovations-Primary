@@ -70,7 +70,8 @@ export function IconRail({ nav, phoneBar = true, variant }: { nav: NavItem[]; ph
   );
 }
 
-function NewBadge() {
+/** The gold "New" tag on a rail or bar tile with something unread. */
+export function NewBadge() {
   return (
     <span className="hud absolute top-1 right-[18%] rounded-sm bg-accent px-1 text-[9px] leading-4 font-bold text-accent-ink lg:top-1.5 lg:right-2">
       New

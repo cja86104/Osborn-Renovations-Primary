@@ -40,3 +40,19 @@ test("a trade partner with no jobs is told the office will add them", async ({ p
   await signIn(page, idleSub);
   await expect(page.getByText("No jobs yet. The office will add you to a job here.")).toBeVisible();
 });
+
+test("tapping 'You were added to …' opens that job (it used to go nowhere)", async ({ page }) => {
+  await signIn(page, sub);
+  await page.getByRole("link", { name: /You were added to Sub Home Maple Street/ }).click();
+  await expect(page).toHaveURL(/\/sub\?job=[0-9a-f-]{36}$/);
+  const job = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: "Sub Home Maple Street" }) });
+  await expect(job).toHaveAttribute("aria-current", "true");
+});
+
+test("trade partners have Notifications in their bar, marked New when unread", async ({ page }) => {
+  await signIn(page, sub);
+  const tile = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /Notifications/ });
+  await expect(tile).toContainText("New");
+  await tile.click();
+  await expect(page).toHaveURL(/\/sub\/notifications$/);
+});

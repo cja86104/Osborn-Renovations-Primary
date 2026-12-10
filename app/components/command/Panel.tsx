@@ -11,8 +11,10 @@ type PanelProps = {
   aside?: ReactNode;
   className?: string;
   bodyClassName?: string;
-  /** Anchor for in-page links (the phone bar's Job Map). */
+  /** Anchor for in-page links (the phone bar's Job Map, a notification's job card). */
   id?: string;
+  /** The panel the page was opened for (a notification's `?job=`): announced as the current item. */
+  current?: boolean;
   children: ReactNode;
 };
 
@@ -20,11 +22,12 @@ type PanelProps = {
  * Cut-corner panel with a serif title over a tan rule (locked mockups, 8 Dec 2026). The cut corners are part of
  * the approved look and stay as they are. Works in both themes through the theme tokens.
  */
-export function Panel({ title, headingLevel = 2, icon, aside, className, bodyClassName, id, children }: PanelProps) {
+export function Panel({ title, headingLevel = 2, icon, aside, className, bodyClassName, id, current = false, children }: PanelProps) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
   return (
     <section
       id={id}
+      aria-current={current ? "true" : undefined}
       className={cn(
         "panel-cut relative border border-line-strong bg-surface/90 in-data-[theme=daylight]:border-accent/70 in-data-[theme=daylight]:bg-surface",
         className,

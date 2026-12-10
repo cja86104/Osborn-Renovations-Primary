@@ -481,6 +481,9 @@ isOneToOne: false
 "notification_channel_enabled":
 { Args: { "p_channel": string,"p_kind": string,"p_user": string }; Returns: boolean
                            },
+"notification_title":
+{ Args: { "p_name": string,"p_prefix": string }; Returns: string
+                           },
 "notify":
 { Args: { "p_body": string,"p_entity_id": string,"p_entity_type": string,"p_kind": string,"p_link": string,"p_recipient": string,"p_title": string }; Returns: string
                            },

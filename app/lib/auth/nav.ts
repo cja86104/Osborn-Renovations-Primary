@@ -12,7 +12,15 @@ export type NavItem = { label: string; to: string; icon: NavIconKey; badge?: "ne
  * Leads 2, New projects 1 (Plans inside it from Phase 7), Suppliers 10, Trade partners 1; Archive is off the rail.
  * Homeowners: Calendar 7, Photos 8, Files 6, Messages 6; and so on. Nothing appears before its screen does.
  */
-export function navItemsFor(role: AppRole): NavItem[] {
+export function navItemsFor(role: AppRole, flags: { hasUnread: boolean } = { hasUnread: false }): NavItem[] {
+  // Crew, trade partners and homeowners have no notifications panel to glance at in a bar, so the bar carries a
+  // Notifications tile that says New when something is unread (Chris, 9 Dec 2026). It stays in the account menu too.
+  const notificationsTile = (home: string): NavItem => ({
+    label: "Notifications",
+    to: `${home}/notifications`,
+    icon: "notifications",
+    ...(flags.hasUnread ? { badge: "new" as const } : {}),
+  });
   switch (role) {
     case "owner":
     case "office":
@@ -22,12 +30,12 @@ export function navItemsFor(role: AppRole): NavItem[] {
         { label: "Trade partners", to: "/office/trade-partners", icon: "trade-partners" },
       ];
     case "homeowner":
-      return [{ label: "Home", to: "/portal", icon: "home" }];
+      return [{ label: "Home", to: "/portal", icon: "home" }, notificationsTile("/portal")];
     case "sub":
-      return [{ label: "Home", to: "/sub", icon: "home" }];
+      return [{ label: "Home", to: "/sub", icon: "home" }, notificationsTile("/sub")];
     case "crew_lead":
     case "crew":
-      return [{ label: "Today", to: "/field", icon: "today" }];
+      return [{ label: "Today", to: "/field", icon: "today" }, notificationsTile("/field")];
   }
 }
 

@@ -30,18 +30,29 @@ describe("navItemsFor (rail and phone bar: one tile per delivered phase screen)"
       expect(items.map((i) => i.icon)).toEqual(["job-map", "projects", "trade-partners"]);
     }
   });
-  it("homeowner: Home in the portal", () => {
-    expect(labels(navItemsFor("homeowner"))).toEqual(["Home"]);
-    expect(paths(navItemsFor("homeowner"))).toEqual(["/portal"]);
+  it("homeowner: Home, then Notifications in the portal (9 Dec 2026)", () => {
+    expect(labels(navItemsFor("homeowner"))).toEqual(["Home", "Notifications"]);
+    expect(paths(navItemsFor("homeowner"))).toEqual(["/portal", "/portal/notifications"]);
   });
-  it("sub: Home in the trade partner portal", () => {
-    expect(labels(navItemsFor("sub"))).toEqual(["Home"]);
-    expect(paths(navItemsFor("sub"))).toEqual(["/sub"]);
+  it("sub: Home, then Notifications in the trade partner portal", () => {
+    expect(labels(navItemsFor("sub"))).toEqual(["Home", "Notifications"]);
+    expect(paths(navItemsFor("sub"))).toEqual(["/sub", "/sub/notifications"]);
   });
-  it("crew lead and crew: Today in the field", () => {
+  it("crew lead and crew: Today, then Notifications in the field", () => {
     for (const role of ["crew_lead", "crew"] as const) {
-      expect(labels(navItemsFor(role))).toEqual(["Today"]);
-      expect(paths(navItemsFor(role))).toEqual(["/field"]);
+      expect(labels(navItemsFor(role))).toEqual(["Today", "Notifications"]);
+      expect(paths(navItemsFor(role))).toEqual(["/field", "/field/notifications"]);
+    }
+  });
+  it("the bar's Notifications tile says New when something is unread (crew, trade partners, homeowners)", () => {
+    for (const role of ["homeowner", "sub", "crew_lead", "crew"] as const) {
+      expect(navItemsFor(role, { hasUnread: true }).find((i) => i.label === "Notifications")?.badge).toBe("new");
+      expect(navItemsFor(role, { hasUnread: false }).some((i) => i.badge !== undefined)).toBe(false);
+    }
+  });
+  it("owner and office keep Notifications on the home and in the menu, not the rail", () => {
+    for (const role of ["owner", "office"] as const) {
+      expect(labels(navItemsFor(role, { hasUnread: true }))).not.toContain("Notifications");
     }
   });
   it("the first item is always the role's home", () => {
@@ -81,7 +92,7 @@ describe("menuItemsFor (account menu)", () => {
 describe("every link has a screen", () => {
   it("each nav and menu path is a route in app/routes.ts", () => {
     for (const role of APP_ROLES) {
-      for (const item of [...navItemsFor(role), ...menuItemsFor(role, { hasUnread: true })]) {
+      for (const item of [...navItemsFor(role, { hasUnread: true }), ...menuItemsFor(role, { hasUnread: true })]) {
         expect(declared(item.to), `${role}: ${item.to}`).toBe(true);
       }
     }

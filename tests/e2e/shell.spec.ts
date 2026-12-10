@@ -25,11 +25,12 @@ test.afterAll(async () => {
 
 const mainNav = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "Main" });
 
-test("crew see Today in the bar and the rest in the account menu", async ({ page }) => {
+test("crew see Today and Notifications in the bar and the rest in the account menu", async ({ page }) => {
   await signInThroughUi(page, crew);
   const links = mainNav(page).getByRole("link");
-  await expect(links).toHaveCount(1);
+  await expect(links).toHaveCount(2);
   await expect(links.nth(0)).toHaveText(/Today/);
+  await expect(links.nth(1)).toHaveText(/Notifications/);
   await page.getByRole("banner").getByRole("button", { name: /account menu/i }).click();
   await expect(page.getByRole("menuitem", { name: /Notifications/ })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Account" })).toBeVisible();
@@ -69,4 +70,17 @@ test("signing out returns to the sign-in page and protects the office", async ({
   await expect(page).toHaveURL(/\/auth\/sign-in/);
   await page.goto("/office");
   await expect(page).toHaveURL(/\/auth\/sign-in\?next=%2Foffice/);
+});
+
+test("the crew bar's Notifications tile says New until they are read (9 Dec 2026)", async ({ page }) => {
+  // A fresh unread notification of its own (an earlier test in this file reads the beforeAll one).
+  await addMemberAsFixture(await createJob("Shell Bar Notice Job"), crew.id);
+  await signInThroughUi(page, crew);
+  const tile = mainNav(page).getByRole("link", { name: /Notifications/ });
+  await expect(tile).toContainText("New");
+  await tile.click();
+  await expect(page).toHaveURL(/\/field\/notifications$/);
+  await expect(page.getByText(/You were added to Shell Bar Notice Job/)).toBeVisible();
+  await mainNav(page).getByRole("link", { name: /Today/ }).click();
+  await expect(mainNav(page).getByRole("link", { name: /Notifications/ })).not.toContainText("New");
 });

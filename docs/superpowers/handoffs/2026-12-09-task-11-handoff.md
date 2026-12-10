@@ -6,7 +6,7 @@
 ## Where things stand
 - Spec: `docs/superpowers/specs/2026-12-09-people-jobs-trade-partners-design.md` (approved 9 Dec). Plan: `docs/superpowers/plans/2026-12-09-people-jobs-trade-partners.md`. Ledger (gitignored): `.superpowers/sdd/2026-12-09-people-jobs-trade-partners/progress.md` holds every Ruling and the final-review fixes.
 - Tasks 1–8 done and their e2e specs passed on Chris's machine. Task 9: sign-off screenshots added; fresh final review done (no Critical, 5 Important, 13 Minor); every finding fixed (see the ledger's "Final" lines).
-- Migrations: **0018 applied** to Osborn Testing. **0019 (review fixes) not yet applied.** Next migration number: **0020**.
+- Migrations: **0018 applied** to Osborn Testing. **0019 applied** (9 Dec, 21:32). **0020 (job notification links) applied** (9 Dec, confirmed 22:18). Next migration number: **0021**.
 - Chris commits. Commits so far: d8407b6, 6b18761, 84ef2cf; Tasks 6–9 and the review fixes are uncommitted.
 
 ## What Task 11 delivered

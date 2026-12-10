@@ -796,6 +796,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 9 Dec 2026 | Rail: Plans and Archive come off; New projects (Phase 1, holds Plans from Phase 7) and Trade partners (Phase 1) go on; People goes in the account menu | Chris | Same spec §4; locked Visual system |
 | 9 Dec 2026 | Map shows every job but Complete; Warranty jobs as short teal columns; map filter All / Active / Upcoming / Warranty, remembered per device | Chris | Same spec §5.1 |
 | 9 Dec 2026 | Owner and office can delete a job only while it is Pre-construction and has never had anyone on it; audited | Chris | Same spec §6 |
+| 9 Dec 2026 | Crew "Today" job cards use the title bar's navy instead of the mockup's cream; "added to a job" notifications open that job (`?job=`) | Chris | Locked Visual system; spec 2026-12-09 |
 
 ## Optional client work after the core
 

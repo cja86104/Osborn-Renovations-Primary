@@ -98,7 +98,7 @@ test("crew navigation targets are at least 48px tall on a phone", async ({ page 
   test.skip(testInfo.project.name !== "iphone-webkit", "phone layout only");
   await signInThroughUi(page, crew);
   const links = page.getByRole("navigation", { name: "Main" }).getByRole("link");
-  await expect(links).toHaveCount(1);
+  await expect(links).toHaveCount(2); // Today, Notifications
   for (const link of await links.all()) {
     const box = await link.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(48);

@@ -61,7 +61,7 @@ describe("brand art paths (0016)", () => {
   });
 });
 
-describe("job notifications link to the member's own area (0016)", () => {
+describe("job notifications open that job in the member's own area (0016, 0020)", () => {
   it.each([
     ["homeowner", "/portal"],
     ["sub", "/sub"],
@@ -87,7 +87,8 @@ describe("job notifications link to the member's own area (0016)", () => {
       "select link_path from public.notifications where recipient_id = $1 and kind = 'job_assigned'",
       [user],
     );
-    expect(rows.map((r) => r.link_path)).toEqual([path]);
+    // The job itself, not just the home: the home already shows it, so a bare home link went nowhere (9 Dec).
+    expect(rows.map((r) => r.link_path)).toEqual([`${path}?job=${jobs[0]?.id ?? ""}`]);
   });
 });
 

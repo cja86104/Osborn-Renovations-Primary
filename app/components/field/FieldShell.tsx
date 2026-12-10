@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 import { Wordmark } from "~/components/brand/Wordmark";
+import { NewBadge } from "~/components/command/IconRail";
 import { LineIcon } from "~/components/shell/LineIcons";
 import { AccountMenu } from "~/components/shell/AccountMenu";
 import type { NavItem } from "~/lib/auth/nav";
@@ -51,6 +52,7 @@ export function FieldShell({ brand, user, nav, menu, children }: FieldShellProps
               {({ isActive }) => (
                 <>
                   <LineIcon icon={item.icon} className={cn("size-7", isActive && "text-accent")} />
+                  {item.badge === "new" && <NewBadge />}
                   {/* Mockup: plain label with a tan underline on the current tab. On the cream phone bar the label
                       stays navy (tan text on cream is too faint for the field); on the navy rail it turns tan. */}
                   <span

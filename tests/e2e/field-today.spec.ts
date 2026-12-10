@@ -80,7 +80,8 @@ test("crew sign out from the account menu", async ({ page }) => {
   await expect(page).toHaveURL(/\/auth\/sign-in/);
 });
 
-// Mockup fidelity pass (9 Dec 2026): cream cards with a thin tan border, tan active tab, readable wordmark.
+// Mockup fidelity pass (9 Dec 2026): thin tan card border, tan active tab, readable wordmark. Cards are navy like the
+// title bar since Chris's change the same night (the cream card read too light).
 test("the job card has a thin tan border as drawn", async ({ page }) => {
   await signIn(page, crew);
   const card = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: "Field Maple Street" }) });
@@ -109,4 +110,28 @@ test("on desktop the field wordmark is at least 40px tall", async ({ page }, tes
   const banner = page.getByRole("banner");
   const mark = await banner.locator("[data-wordmark]").first().boundingBox();
   expect(mark?.height ?? 0).toBeGreaterThanOrEqual(40);
+});
+
+test("the job card is the title bar's navy", async ({ page }) => {
+  await signIn(page, crew);
+  const card = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: "Field Maple Street" }) });
+  const cardColor = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const barColor = await page.getByRole("banner").evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(cardColor).toBe(barColor);
+});
+
+test("the 'added to a job' notification opens that job's card", async ({ page }) => {
+  // addMemberAsFixture raised "You were added to Field Maple Street" (0020: link /field?job=<id>).
+  const { data } = await adminClient()
+    .from("notifications")
+    .select("link_path")
+    .eq("recipient_id", crew.id)
+    .eq("kind", "job_assigned")
+    .like("title", "%Field Maple Street%")
+    .single();
+  expect(data?.link_path).toMatch(/^\/field\?job=[0-9a-f-]{36}$/);
+  await signIn(page, crew);
+  await page.goto(data?.link_path ?? "/field");
+  const card = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: "Field Maple Street" }) });
+  await expect(card).toHaveAttribute("aria-current", "true");
 });

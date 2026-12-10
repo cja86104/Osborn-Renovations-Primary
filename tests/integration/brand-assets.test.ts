@@ -93,8 +93,8 @@ describe("brand art (0016)", () => {
   });
 });
 
-describe("area-aware job notifications (0016)", () => {
-  it("each member's 'added to a job' notification links to their own area", async () => {
+describe("area-aware job notifications (0016, 0020)", () => {
+  it("each member's 'added to a job' notification opens that job in their own area", async () => {
     const job = await createJob("Brand Areas Job");
     const plumbing = await createSubCompany("Brand Areas Plumbing", "Plumbing");
     const homeowner = await createIdentity({ role: "homeowner" });
@@ -108,8 +108,8 @@ describe("area-aware job notifications (0016)", () => {
       .eq("entity_id", job);
     expect(error).toBeNull();
     const pathFor = (id: string) => data?.find((n) => n.recipient_id === id)?.link_path;
-    expect(pathFor(homeowner.id)).toBe("/portal");
-    expect(pathFor(sub.id)).toBe("/sub");
-    expect(pathFor(crew.id)).toBe("/field");
+    expect(pathFor(homeowner.id)).toBe(`/portal?job=${job}`);
+    expect(pathFor(sub.id)).toBe(`/sub?job=${job}`);
+    expect(pathFor(crew.id)).toBe(`/field?job=${job}`);
   });
 });
