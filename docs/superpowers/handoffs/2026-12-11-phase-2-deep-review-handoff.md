@@ -2,6 +2,33 @@
 
 Read `CLAUDE.md` first. This handoff supersedes `2026-12-10-phase-2-build-handoff.md`.
 
+## Start here tomorrow
+1. **Commit and push** (Chris). Nothing from the deep review is committed yet: migrations 0029–0031, their three
+   isolated test files, the archive/delete spec, this handoff and the changed app, test and doc files
+   (`git status` lists them).
+2. **Phone check on the Vercel preview** after the push. Try each of these on the phone:
+   - add a lead from the home's New lead button;
+   - open it from Next steps today (now only your own leads);
+   - book a site visit, then move it with Move;
+   - Win, and check that the job panel says "From a lead" and the job sits on the map at the address;
+   - archive a customer whose leads are closed, find them under Leads · Archived and restore them.
+3. **Phase 2 sign-off** (Chris), once the phone check is clean.
+4. **Then pick the next piece of work** (Chris decides; don't start either without his go-ahead):
+   - convert the Phase 1 tables' row rules to the once-per-query form (a reviewed migration of its own); or
+   - Phase 2B, the public website: design choices are made with Chris before any build (blueprint decision
+     history, 10 Dec).
+
+**How the work runs:** named sections with a stop after each for Chris's go-ahead; a failing test before every fix;
+read every changed file back; never commit or push (`CLAUDE.md`).
+
+**Working environment notes:**
+- The shell on Chris's computer ran out of disk space on 10 Dec while installing packages. If it is still full, Chris
+  can free space in the Claude app under Help > Troubleshooting > Free Up Cowork Disk Space.
+- The unit, isolated, lint, typecheck and build runs were done in a Linux copy of the repo, with the isolated tests
+  run as an ordinary user, never root (see `CLAUDE.md`). Chris runs `db:push:test`, `db:types`, `db:test` and
+  Playwright, which need Osborn Testing.
+- Before copying a file back to Chris's repo, check that his copy hasn't changed since it was read.
+
 ## Where things stand
 - Phase 2 (Leads) was reviewed section by section (seven sections: migrations 0022–0024, 0025, 0026–0028, server
   code, screens, the Phase 1 files Phase 2 changed, tests) and every finding was fixed, each with a test written first.
