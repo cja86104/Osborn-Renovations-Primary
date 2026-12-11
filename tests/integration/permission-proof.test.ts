@@ -1,14 +1,16 @@
 /**
- * Phase 1 permission proof (spec §6.7). Fresh identities for every role sign in and query tables and storage
+ * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos. Fresh identities for every role sign in and query tables and storage
  * directly. Every refusal is paired with a control that shows the same query returning data for someone who
  * should see it, so a refusal can't pass because the query itself was broken.
  */
+import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AppRole } from "~/lib/auth/roles";
 import { createInvitationToken } from "~/lib/auth/tokens.server";
 import { getFileUrl, uploadFile } from "~/lib/files/upload.server";
 import { adminClient } from "./support/clients";
+import { createLeadFixture, disposeLeads } from "./support/leads";
 import { ensureCompanySettings } from "./support/company";
 import { ctxFor } from "./support/ctx";
 import { getTestEnv } from "./support/env";
@@ -194,6 +196,7 @@ afterAll(async () => {
   await step("files", async () => {
     if (jobs.length > 0) await removeTestFiles(jobs);
   });
+  await step("leads", disposeLeads);
   await step("identities", disposeIdentities);
   if (failures.length > 0) throw new Error(`Cleanup failed:\n${failures.join("\n")}`);
 });
@@ -254,6 +257,48 @@ describe("a homeowner on two jobs sees only shared derivatives and PDFs on their
     }
     await expectNoAccess(homeowner, sub1Bid);
     await expectNoAccess(homeowner, otherJobSharedPdf);
+  });
+});
+
+describe("leads and customers are owner and office only (Phase 2 spec §2, §9)", () => {
+  const TABLES = ["customers", "properties", "leads", "lead_activities", "site_visits", "company_lead_settings"] as const;
+  let leadFile = "";
+  beforeAll(async () => {
+    const { leadId } = await createLeadFixture({ name: "Permission Proof Lead", ownerId: office.id });
+    await adminClient().from("lead_activities").insert({ lead_id: leadId, kind: "note", body: "A note only office may read" });
+    await adminClient().from("site_visits").insert({ lead_id: leadId, starts_at: new Date(Date.now() + 86_400_000).toISOString() });
+    // A lead photo record ('office' audience) and its object, as the direct upload leaves them.
+    const id = crypto.randomUUID();
+    const path = `${id}/original`;
+    const photo = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#777777" } }).jpeg().toBuffer();
+    const stored = await adminClient().storage.from("private-files").upload(path, photo, { contentType: "image/jpeg" });
+    if (stored.error !== null) throw new Error(stored.error.message);
+    const row = await adminClient().from("files").insert({
+      id,
+      bucket: "private-files",
+      path,
+      lead_id: leadId,
+      audience: "office",
+      status: "ready",
+      mime_type: "image/jpeg",
+      byte_size: photo.length,
+      sha256: createHash("sha256").update(photo).digest("hex"),
+      uploaded_by: office.id,
+    });
+    if (row.error !== null) throw new Error(row.error.message);
+    leadFile = id;
+  });
+  it("control: office reads every lead table and the lead photo", async () => {
+    const client = await signInAs(office);
+    for (const table of TABLES) expect(((await client.from(table).select("*").limit(1)).data ?? []).length, table).toBe(1);
+    expect(await getFileUrl(await ctxFor(office), leadFile)).not.toBeNull();
+  });
+  it("crew lead, crew, sub and homeowner read none of them, and cannot open the lead photo by app or by storage path", async () => {
+    for (const person of [crewLead, crew, sub1, homeowner]) {
+      const client = await signInAs(person);
+      for (const table of TABLES) expect((await client.from(table).select("*")).data ?? [], `${person.role} ${table}`).toHaveLength(0);
+      await expectNoAccess(person, leadFile);
+    }
   });
 });
 

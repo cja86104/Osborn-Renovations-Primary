@@ -170,6 +170,10 @@ describe("notificationDefaultsSchema", () => {
       trade_partner_added: { inApp: false, email: false },
       trade_partner_removed: { inApp: false, email: false },
       trade_partner_restored: { inApp: false, email: false },
+      lead_created: { inApp: false, email: false },
+      lead_assigned: { inApp: false, email: false },
+      lead_stalled: { inApp: false, email: false },
+      lead_overdue: { inApp: false, email: false },
     });
   });
 });

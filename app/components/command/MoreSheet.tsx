@@ -11,6 +11,8 @@ const TAB = "relative m-1 flex min-h-[60px] flex-1 flex-col items-center justify
 const ACTIVE = "border-line-strong bg-(--cc-raised) text-ink";
 const LABEL = "text-[13px] leading-none font-medium";
 const NEW_PROJECTS = "/office/projects";
+const LEADS = "/office/leads";
+const SITE_VISITS: NavItem = { label: "Site visits", to: "/office/site-visits", icon: "site-visits" };
 
 /**
  * The Command Center bottom bar on phones: Home, New projects and More (Chris, 10 Dec 2026). The locked mockup's Job
@@ -29,7 +31,13 @@ export function CommandPhoneBar({
   // New projects sits in the bar beside Home. Job map (the home page itself) is not offered on phones; every other
   // rail screen is in More.
   const newProjects = nav.find((item) => item.to === NEW_PROJECTS);
-  const sheetItems = [...nav.filter((item) => item.to !== "/office" && item.to !== NEW_PROJECTS), ...menu];
+  // Site visits sits under Leads in More (spec 2026-12-10 §7.1); on the desktop it opens from the Leads board.
+  const sheetItems = [
+    ...nav
+      .filter((item) => item.to !== "/office" && item.to !== NEW_PROJECTS)
+      .flatMap((item) => (item.to === LEADS ? [item, SITE_VISITS] : [item])),
+    ...menu,
+  ];
   const hasNew = menu.some((item) => item.badge === "new");
   const [open, setOpen] = useState(false);
   const location = useLocation();

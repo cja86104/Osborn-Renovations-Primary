@@ -324,6 +324,8 @@ vercel.json  .env.example  CLAUDE.md  eslint.config.js  vitest.config.ts  playwr
 - [ ] **Step 3:** run → FAIL. **Step 4:** implement. **Step 5:** run → PASS.
 - [ ] **Checkpoint.**
 
+> **Phase 1 signed off (Chris, 10 Dec 2026, 18:23)** at `1ac88b9`; report `docs/superpowers/reports/2026-12-phase-1-report.md`. Open by Chris's decision: real-email sign-in (Resend as Supabase Auth's sender), on hold for John's sender address.
+
 > **Added before Task 13 (10 Dec 2026):** job pins from the address, `docs/superpowers/plans/2026-12-10-job-address-pin.md` (spec `docs/superpowers/specs/2026-12-10-job-address-pin-design.md`, migration 0021). Phase 1 sign-off includes it.
 
 ### Task 13: Permission proof run and Phase 1 report

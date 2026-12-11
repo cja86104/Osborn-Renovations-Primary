@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings: leads</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&display=swap">
+<style>
+body{margin:0;background:#0A1220}
+.cut{clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.r{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #3B3424;font-size:15px}
+.n{width:64px;min-height:38px;box-sizing:border-box;padding:0 10px;border:1px solid #6E5B3B;background:#0A1220;color:#EEE7D8;font:600 15px 'Chakra Petch',sans-serif;text-align:right}
+</style>
+</helmet>
+<div style="width:960px;height:640px;box-sizing:border-box;padding:24px;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif;display:flex;flex-direction:column;gap:16px">
+  <h1 style="margin:0;font-family:'Playfair Display',serif;font-size:30px;font-weight:600">Settings · Leads</h1>
+  <div style="display:flex;gap:20px;flex:1">
+    <section class="cut" style="flex:1.3;background:#0F1A2C;border:1px solid #6E5B3B;padding:16px 20px">
+      <h2 class="hud" style="margin:0 0 4px;font-size:11px;color:#C9A46A">Remind the owner when a lead sits</h2>
+      <p style="margin:0 0 8px;font-size:13px;color:#A8A090">An in-app reminder goes to the lead's owner once it has been in a stage this long with no next step done.</p>
+      <div class="r"><span style="flex:1">New</span><input class="n" aria-label="New, days" value="1"><span style="width:40px;color:#A8A090">day</span></div>
+      <div class="r"><span style="flex:1">Contacted</span><input class="n" aria-label="Contacted, days" value="3"><span style="width:40px;color:#A8A090">days</span></div>
+      <div class="r"><span style="flex:1">Site visit <span style="color:#A8A090;font-size:13px">· counted from the visit</span></span><input class="n" aria-label="Site visit, days" value="1"><span style="width:40px;color:#A8A090">day</span></div>
+      <div class="r"><span style="flex:1">Estimating</span><input class="n" aria-label="Estimating, days" value="5"><span style="width:40px;color:#A8A090">days</span></div>
+      <div class="r" style="border:none"><span style="flex:1">Proposal sent</span><input class="n" aria-label="Proposal sent, days" value="7"><span style="width:40px;color:#A8A090">days</span></div>
+    </section>
+    <section class="cut" style="flex:1;background:#0F1A2C;border:1px solid #6E5B3B;padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+      <h2 class="hud" style="margin:0;font-size:11px;color:#C9A46A">Messages to homeowners</h2>
+      <div style="display:flex;align-items:center;gap:12px"><span style="flex:1;font-size:15px">Visit confirmations and day-before reminders</span>
+        <button role="switch" aria-checked="false" aria-label="Messages to homeowners" style="width:52px;height:30px;border-radius:15px;border:1px solid #6E5B3B;background:#0A1220;position:relative;padding:0"><span style="position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#A8A090"></span></button>
+        <span class="hud" style="font-size:11px;color:#A8A090">Off</span></div>
+      <p style="margin:0;font-size:13px;color:#A8A090">Stays off until the sending address is approved and set up.</p>
+    </section>
+  </div>
+  <div style="display:flex;justify-content:flex-end"><button class="cut" style="min-height:44px;padding:0 22px;border:none;background:#C9A46A;color:#0A1220;font:600 15px 'Hanken Grotesk',sans-serif">Save</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":640}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

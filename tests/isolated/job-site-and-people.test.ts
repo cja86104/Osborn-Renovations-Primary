@@ -78,18 +78,27 @@ const SITE = {
   site_lng: -77.188901,
 };
 
-describe("job site (0018)", () => {
+/** Gives a job a property (0024: the address and pin live there) and returns the property's id. */
+async function siteOf(jobId: string): Promise<string> {
+  const { rows } = await database().admin.query<{ id: string }>("insert into public.properties default values returning id");
+  const id = rows[0]?.id;
+  if (id === undefined) throw new Error("property not created");
+  await database().admin.query("update public.jobs set property_id = $1 where id = $2", [id, jobId]);
+  return id;
+}
+
+describe("job site (0018; on the job's property since 0024)", () => {
   it("org staff set a job's address and pin", async () => {
     const office = await as(await person("office"));
-    const id = await job();
+    const id = await siteOf(await job());
     const { rowCount } = await office.query(
-      `update public.jobs set address_line1 = $2, address_line2 = $3, city = $4, region = $5, postal_code = $6,
+      `update public.properties set address_line1 = $2, address_line2 = $3, city = $4, region = $5, postal_code = $6,
          site_lat = $7, site_lng = $8 where id = $1`,
       [id, ...Object.values(SITE)],
     );
     expect(rowCount).toBe(1);
     const { rows } = await office.query(
-      "select address_line1, address_line2, city, region, postal_code, site_lat::float8 as site_lat, site_lng::float8 as site_lng from public.jobs where id = $1",
+      "select address_line1, address_line2, city, region, postal_code, site_lat::float8 as site_lat, site_lng::float8 as site_lng from public.properties where id = $1",
       [id],
     );
     expect(rows[0]).toEqual(SITE);
@@ -97,27 +106,28 @@ describe("job site (0018)", () => {
 
   it("a pin needs both coordinates", async () => {
     const office = await as(await person("office"));
-    const id = await job();
-    expect(await errorCode(() => office.query("update public.jobs set site_lat = 40.2 where id = $1", [id]))).toBe("23514");
+    const id = await siteOf(await job());
+    expect(await errorCode(() => office.query("update public.properties set site_lat = 40.2 where id = $1", [id]))).toBe("23514");
   });
 
   it("crew cannot change a job's address", async () => {
     const crewId = await person("crew");
-    const id = await job();
-    await database().admin.query("insert into public.job_members (job_id, user_id, job_role) values ($1, $2, 'crew')", [id, crewId]);
+    const id = await siteOf(await job());
+    const { rows: jobRows } = await database().admin.query<{ id: string }>("select id from public.jobs where property_id = $1", [id]);
+    await database().admin.query("insert into public.job_members (job_id, user_id, job_role) values ($1, $2, 'crew')", [jobRows[0]?.id, crewId]);
     const crew = await as(crewId);
-    const { rowCount } = await crew.query("update public.jobs set city = 'Elsewhere' where id = $1", [id]);
+    const { rowCount } = await crew.query("update public.properties set city = 'Elsewhere' where id = $1", [id]);
     expect(rowCount).toBe(0);
-    const { rows } = await database().admin.query<{ city: string | null }>("select city from public.jobs where id = $1", [id]);
+    const { rows } = await database().admin.query<{ city: string | null }>("select city from public.properties where id = $1", [id]);
     expect(rows[0]?.city).toBeNull();
   });
 
   it("address changes are audited", async () => {
     const office = await as(await person("office"));
-    const id = await job();
-    await office.query("update public.jobs set city = 'Carlisle' where id = $1", [id]);
+    const id = await siteOf(await job());
+    await office.query("update public.properties set city = 'Carlisle' where id = $1", [id]);
     const { rows } = await database().admin.query<{ after: { city?: string } }>(
-      "select after from public.audit_log where table_name = 'jobs' and row_id = $1 and action = 'update'",
+      "select after from public.audit_log where table_name = 'properties' and row_id = $1 and action = 'update'",
       [id],
     );
     expect(rows.some((r) => r.after.city === "Carlisle")).toBe(true);

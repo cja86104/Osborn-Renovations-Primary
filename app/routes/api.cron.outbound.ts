@@ -1,21 +1,41 @@
 import { data } from "react-router";
 import { getServerEnv } from "~/lib/env.server";
+import { sweepAbandonedLeadUploads } from "~/lib/files/direct-upload.server";
 import { deliverDue } from "~/lib/outbound/queue.server";
 import { resendTransportFromEnv } from "~/lib/outbound/resend.server";
 import { isCronAuthorized } from "~/lib/outbound/rules";
 import { createSupabaseAdminClient } from "~/lib/supabase/server.server";
 import type { Route } from "./+types/api.cron.outbound";
 
-/** Vercel Cron (every 5 minutes): retries queued email. Requires Authorization: Bearer CRON_SECRET. */
+/**
+ * Vercel Cron (every 5 minutes): raises lead reminders and queues due homeowner messages (0027), removes lead photo
+ * uploads abandoned for more than a day (deep review), then sends queued email. Requires Authorization: Bearer
+ * CRON_SECRET. A failed sweep is reported and never holds up delivery.
+ */
 export async function loader({ request }: Route.LoaderArgs) {
   const env = getServerEnv();
   if (!isCronAuthorized(request.headers.get("Authorization"), env.CRON_SECRET)) {
     return data({ error: "Unauthorized" }, { status: 401 });
   }
-  const summary = await deliverDue(
-    createSupabaseAdminClient(),
-    { limit: 50, leaseSeconds: 120, publicOrigin: env.PUBLIC_ORIGIN },
-    resendTransportFromEnv(),
+  const admin = createSupabaseAdminClient();
+  const sweep = await admin.rpc("raise_lead_reminders", {});
+  if (sweep.error !== null) console.error("Lead reminder sweep failed:", sweep.error.message);
+  let uploads: { removed: number } | { error: string };
+  try {
+    uploads = { removed: await sweepAbandonedLeadUploads(admin, new Date()) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("Abandoned upload sweep failed:", message);
+    uploads = { error: message };
+  }
+  const summary = await deliverDue(admin, { limit: 50, leaseSeconds: 120, publicOrigin: env.PUBLIC_ORIGIN }, resendTransportFromEnv());
+  return data(
+    {
+      ...summary,
+      leadReminders: sweep.error === null ? sweep.data : null,
+      ...(sweep.error === null ? {} : { leadSweepError: sweep.error.message }),
+      abandonedUploads: uploads,
+    },
+    { headers: { "Cache-Control": "no-store" } },
   );
-  return data(summary, { headers: { "Cache-Control": "no-store" } });
 }

@@ -29,15 +29,58 @@ export async function createSubCompany(name: string, trade: string): Promise<str
   return data.id;
 }
 
-/** A fixture job; `fields` sets status, address or pin (0018) when a test needs them. */
+/** The address and pin columns a fixture job's property takes (0024). */
+export type FixtureSite = Pick<
+  Database["public"]["Tables"]["properties"]["Insert"],
+  "address_line1" | "address_line2" | "city" | "region" | "postal_code" | "site_lat" | "site_lng" | "site_pin_source"
+>;
+const SITE_KEYS = ["address_line1", "address_line2", "city", "region", "postal_code", "site_lat", "site_lng", "site_pin_source"] as const;
+
+/**
+ * A fixture job; `fields` sets status, and an address or pin when a test needs them. Since 0024 the address and pin
+ * live on a property: when any is given the fixture creates one for the job.
+ */
 export async function createJob(
   name: string,
-  fields: Omit<Database["public"]["Tables"]["jobs"]["Insert"], "name"> = {},
+  fields: Omit<Database["public"]["Tables"]["jobs"]["Insert"], "name" | "property_id"> & FixtureSite = {},
 ): Promise<string> {
-  const { data, error } = await adminClient().from("jobs").insert({ ...fields, name }).select("id").single();
+  const site: FixtureSite = {};
+  const job: Omit<Database["public"]["Tables"]["jobs"]["Insert"], "name"> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if ((SITE_KEYS as readonly string[]).includes(key)) Object.assign(site, { [key]: value });
+    else Object.assign(job, { [key]: value });
+  }
+  if (Object.keys(site).length > 0) {
+    const property = await adminClient().from("properties").insert(site).select("id").single();
+    if (property.error !== null) fail("createJob property", property.error);
+    job.property_id = property.data.id;
+  }
+  const { data, error } = await adminClient().from("jobs").insert({ ...job, name }).select("id").single();
   if (error !== null) fail("createJob", error);
   createdJobs.push(data.id);
   return data.id;
+}
+
+/** A job's address, pin and pin source as stored on its property (0024); all null when it has none. */
+export async function jobSite(jobId: string): Promise<Required<FixtureSite>> {
+  const { data, error } = await adminClient()
+    .from("jobs")
+    .select("property:properties(address_line1, address_line2, city, region, postal_code, site_lat, site_lng, site_pin_source)")
+    .eq("id", jobId)
+    .single();
+  if (error !== null) fail("jobSite", error);
+  return (
+    data.property ?? {
+      address_line1: null,
+      address_line2: null,
+      city: null,
+      region: null,
+      postal_code: null,
+      site_lat: null,
+      site_lng: null,
+      site_pin_source: null,
+    }
+  );
 }
 
 /** Records a job or trade partner company a test created through the app (not a fixture), so cleanup removes it. */
@@ -146,8 +189,23 @@ export async function disposeIdentities(): Promise<void> {
   }
   await removeNotificationsAbout([...createdJobs, ...createdSubCompanies]);
   if (createdJobs.length > 0) {
-    const { error } = await admin.from("jobs").delete().in("id", createdJobs.splice(0));
+    const ids = createdJobs.splice(0);
+    // Their properties (0024) go too, unless another job still points to one.
+    const owned = await admin.from("jobs").select("property_id").in("id", ids).not("property_id", "is", null);
+    if (owned.error !== null) fail("disposeIdentities job properties", owned.error);
+    const { error } = await admin.from("jobs").delete().in("id", ids);
     if (error !== null) fail("disposeIdentities jobs", error);
+    const propertyIds = [...new Set(owned.data.map((j) => j.property_id))];
+    if (propertyIds.length > 0) {
+      const still = await admin.from("jobs").select("property_id").in("property_id", propertyIds);
+      if (still.error !== null) fail("disposeIdentities shared properties", still.error);
+      const kept = new Set(still.data.map((j) => j.property_id));
+      const unused = propertyIds.filter((id) => !kept.has(id));
+      if (unused.length > 0) {
+        const removed = await admin.from("properties").delete().in("id", unused);
+        if (removed.error !== null) fail("disposeIdentities properties", removed.error);
+      }
+    }
   }
   for (const id of createdUsers.splice(0)) {
     const { error } = await admin.auth.admin.deleteUser(id);

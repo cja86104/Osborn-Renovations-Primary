@@ -4,7 +4,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings } from "../integration/support/company";
-import { createIdentity, createJob, disposeIdentities, trackJob, type TestIdentity } from "../integration/support/identities";
+import { createIdentity, createJob, disposeIdentities, jobSite, trackJob, type TestIdentity } from "../integration/support/identities";
 import { signInThroughUi } from "./support/auth";
 
 const RUN = Math.random().toString(36).slice(2, 8);
@@ -69,8 +69,9 @@ test("creating a job opens its panel and lists it under New projects", async ({ 
   await page.getByRole("button", { name: "Create job" }).click();
   await expect(page.getByRole("heading", { level: 1, name: `Created Bath ${RUN}` })).toBeVisible();
   const id = trackFromUrl(page);
-  const { data } = await adminClient().from("jobs").select("status, city, site_lat").eq("id", id).single();
-  expect(data).toEqual({ status: "scheduled", city: "Mechanicsburg", site_lat: null });
+  const { data } = await adminClient().from("jobs").select("status").eq("id", id).single();
+  const site = await jobSite(id);
+  expect({ status: data?.status, city: site.city, site_lat: site.site_lat }).toEqual({ status: "scheduled", city: "Mechanicsburg", site_lat: null });
   await page.goto("/office/projects");
   await expect(page.getByRole("link", { name: new RegExp(`Created Bath ${RUN}`) })).toBeVisible();
 });
@@ -88,8 +89,7 @@ async function fillWinchester(page: Page): Promise<void> {
 }
 
 async function expectPinnedAtWinchester(id: string): Promise<void> {
-  const { data, error } = await adminClient().from("jobs").select("site_lat, site_lng, site_pin_source").eq("id", id).single();
-  if (error !== null) throw new Error(error.message);
+  const data = await jobSite(id);
   expect(data.site_pin_source).toBe("address");
   expect(Math.abs((data.site_lat ?? 0) - WINCHESTER.lat)).toBeLessThan(0.01);
   expect(Math.abs((data.site_lng ?? 0) - WINCHESTER.lng)).toBeLessThan(0.01);

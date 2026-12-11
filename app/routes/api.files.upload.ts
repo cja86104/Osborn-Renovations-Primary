@@ -7,7 +7,7 @@ import type { Route } from "./+types/api.files.upload";
 
 const fieldsSchema = z.object({
   jobId: z.uuid().nullable(),
-  audience: z.enum(["staff", "job_team", "job_shared_homeowner", "named_users"]),
+  audience: z.enum(["office", "staff", "job_team", "job_shared_homeowner", "named_users"]),
   grantUserIds: z.array(z.uuid()).max(50),
   grantSubCompanyIds: z.array(z.uuid()).max(50),
   documentKind: z.enum(["contract", "estimate", "change_order", "invoice", "bid"]).nullable(),
@@ -19,6 +19,7 @@ const STATUS: Record<UploadError["code"], number> = {
   unsupported_type: 415,
   not_allowed: 403,
   storage_failed: 502,
+  in_progress: 409,
 };
 
 export async function action({ request }: Route.ActionArgs) {

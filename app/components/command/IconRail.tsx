@@ -21,11 +21,12 @@ export function IconRail({ nav, phoneBar = true, variant }: { nav: NavItem[]; ph
         !phoneBar && "hidden lg:flex",
       )}
     >
-      {nav.map((item) => (
+      {nav.map((item, index) => (
         <NavLink
           key={item.to}
           to={item.to}
-          end
+          // Only the home matches exactly; Leads stays lit on a lead's page and New lead.
+          end={index === 0}
           className={({ isActive }) =>
             variant === "command"
               ? cn(

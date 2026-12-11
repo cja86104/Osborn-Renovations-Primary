@@ -2,6 +2,7 @@ import type { AppRole, JobRole } from "~/lib/auth/roles";
 import type { ServerCtx } from "~/lib/auth/session.server";
 import type { JobSite, PinSource } from "~/lib/job-site";
 import { JOB_GONE, NEW_JOB_STATUSES } from "~/lib/jobs";
+import { propertyShareCount, type PropertySite } from "~/lib/properties.server";
 
 /** A job action the database refused, with the reason people see. */
 export class JobActionError extends Error {
@@ -30,6 +31,12 @@ export type JobDetail = {
   site: JobSite;
   /** How the pin was set (0021); null for no pin or a pin saved before 10 Dec. */
   pinSource: PinSource | null;
+  /** The house the address and pin belong to (0024); null when the job has no address or pin. */
+  propertyId: string | null;
+  /** Other jobs and leads at the same house: they change too when this address is edited (Phase 2 spec §9a). */
+  sharedWith: number;
+  /** The lead this job was won from (0026), and its homeowner invite if one is held until email is on. */
+  lead: { id: string; heldInviteEmail: string | null } | null;
   members: JobMemberRow[];
   /** delete_job's rule, so Delete is offered only when it would work (0018): the database still decides. */
   canDelete: boolean;
@@ -63,33 +70,53 @@ function pinSourceOf(value: string | null): PinSource | null {
   return value === "address" || value === "hand" ? value : null;
 }
 
+/** The columns a job's site is read from: its property (0024). */
+const SITE_COLUMNS = "address_line1, address_line2, city, region, postal_code, site_lat, site_lng, site_pin_source";
+
+type PropertyRow = {
+  address_line1: string | null;
+  address_line2: string | null;
+  city: string | null;
+  region: string | null;
+  postal_code: string | null;
+  site_lat: number | null;
+  site_lng: number | null;
+  site_pin_source: string | null;
+};
+
+const NO_SITE: JobSite = { address_line1: null, address_line2: null, city: null, region: null, postal_code: null, site_lat: null, site_lng: null };
+
+/** A job's address and pin from its property row; a job without a property has none. */
+function siteOf(property: PropertyRow | null): { site: JobSite; source: PinSource | null } {
+  if (property === null) return { site: NO_SITE, source: null };
+  const { site_pin_source, ...site } = property;
+  return { site, source: pinSourceOf(site_pin_source) };
+}
+
 /** The job's stored address, pin and pin source, for deciding the pin on save (spec 2026-12-10 §4). */
 export async function getJobPin(ctx: ServerCtx, jobId: string): Promise<{ site: JobSite; source: PinSource | null } | null> {
-  const { data, error } = await ctx.supabase
-    .from("jobs")
-    .select("address_line1, address_line2, city, region, postal_code, site_lat, site_lng, site_pin_source")
-    .eq("id", jobId)
-    .maybeSingle();
+  const { data, error } = await ctx.supabase.from("jobs").select(`property:properties(${SITE_COLUMNS})`).eq("id", jobId).maybeSingle();
   if (error !== null) throw error;
   if (data === null) return null;
-  const { site_pin_source, ...site } = data;
-  return { site, source: pinSourceOf(site_pin_source) };
+  return siteOf(data.property);
 }
 
 export async function getJobDetail(ctx: ServerCtx, jobId: string): Promise<JobDetail | null> {
   const { supabase } = ctx;
   const job = await supabase
     .from("jobs")
-    .select("id, name, status, created_at, address_line1, address_line2, city, region, postal_code, site_lat, site_lng, site_pin_source")
+    .select(`id, name, status, created_at, property_id, property:properties(${SITE_COLUMNS}), lead:leads!jobs_lead_id_fkey(id, invite_email, invite_held_at)`)
     .eq("id", jobId)
     .maybeSingle();
   if (job.error !== null) throw job.error;
   if (job.data === null) return null;
+  const propertyId = job.data.property_id;
 
-  const [memberships, files, invitations] = await Promise.all([
+  const [memberships, files, invitations, sharedWith] = await Promise.all([
     supabase.from("job_members").select("user_id, job_role, sub_company_id, removed_at").eq("job_id", jobId),
     supabase.from("files").select("id", { count: "exact", head: true }).eq("job_id", jobId),
     supabase.from("invitations").select("id", { count: "exact", head: true }).eq("job_id", jobId),
+    propertyId === null ? Promise.resolve(0) : propertyShareCount(ctx, propertyId, jobId),
   ]);
   if (memberships.error !== null) throw memberships.error;
   if (files.error !== null) throw files.error;
@@ -130,34 +157,38 @@ export async function getJobDetail(ctx: ServerCtx, jobId: string): Promise<JobDe
     );
 
   const j = job.data;
+  const { site, source } = siteOf(j.property);
   return {
     id: j.id,
     name: j.name,
     status: j.status,
     createdAt: j.created_at,
-    site: {
-      address_line1: j.address_line1,
-      address_line2: j.address_line2,
-      city: j.city,
-      region: j.region,
-      postal_code: j.postal_code,
-      site_lat: j.site_lat,
-      site_lng: j.site_lng,
-    },
-    pinSource: pinSourceOf(j.site_pin_source),
+    site,
+    pinSource: source,
+    propertyId,
+    sharedWith,
+    lead: j.lead === null ? null : { id: j.lead.id, heldInviteEmail: j.lead.invite_held_at === null ? null : j.lead.invite_email },
     members,
     canDelete: j.status === "pre_construction" && memberships.data.length === 0 && files.count === 0 && invitations.count === 0,
   };
 }
 
-/** A job's address and pin as saved, with how the pin was set (0021). */
-export type SavedJobSite = JobSite & { site_pin_source: PinSource | null };
+/** A job's address and pin as saved, with how the pin was set (0021; on the job's property since 0024). */
+export type SavedJobSite = PropertySite;
 
-/** Saves name, status, address and pin; reads the row back (CLAUDE.md: success only when the row changed). */
+/**
+ * Saves name and status on the job, then the address and pin on its property (0024); reads each row back
+ * (CLAUDE.md: success only when the row changed).
+ */
 export async function updateJob(ctx: ServerCtx, jobId: string, input: { name: string; status: string } & SavedJobSite): Promise<void> {
-  const { data, error } = await ctx.supabase.from("jobs").update(input).eq("id", jobId).select("id");
+  const { name, status, ...site } = input;
+  // One transaction (save_job, 0028): the name, status and house are all saved, or none of them (final review #9).
+  const { error } = await ctx.supabase.rpc("save_job", { p_job: jobId, p_name: name, p_status: status, p_site: site });
   if (error !== null) refusal(error);
-  if (data.length === 0) throw new JobActionError("not_found", JOB_GONE);
+  const check = await ctx.supabase.from("jobs").select("name, status").eq("id", jobId).maybeSingle();
+  if (check.error !== null) throw check.error;
+  if (check.data === null) throw new JobActionError("not_found", JOB_GONE);
+  if (check.data.name !== name.trim() || check.data.status !== status) throw new JobActionError("refused", "Nothing was saved. Try again.");
 }
 
 export async function deleteJob(ctx: ServerCtx, jobId: string): Promise<void> {
@@ -210,14 +241,18 @@ export async function createJob(
   ctx: ServerCtx,
   input: { name: string; status: (typeof NEW_JOB_STATUSES)[number] } & SavedJobSite,
 ): Promise<{ id: string }> {
-  const { data, error } = await ctx.supabase.from("jobs").insert(input).select("id");
+  const { name, status, ...site } = input;
+  // One transaction (create_job, 0029): the job and its house are both saved, or neither (deep review).
+  const { data, error } = await ctx.supabase.rpc("create_job", { p_name: name, p_status: status, p_site: site });
   if (error !== null) {
     if (error.code === "42501") throw new JobActionError("refused", "Only owner or office can create jobs.");
     throw new Error(error.message);
   }
-  const created = data[0];
-  if (created === undefined) throw new JobActionError("refused", "Nothing was saved. Try again.");
-  return { id: created.id };
+  if (typeof data !== "string") throw new JobActionError("refused", "Nothing was saved. Try again.");
+  const created = await ctx.supabase.from("jobs").select("id").eq("id", data).maybeSingle();
+  if (created.error !== null) throw created.error;
+  if (created.data === null) throw new JobActionError("refused", "Nothing was saved. Try again.");
+  return { id: created.data.id };
 }
 
 export type UpcomingJob = { id: string; name: string; status: string; site: JobSite; createdAt: string };
@@ -226,23 +261,9 @@ export type UpcomingJob = { id: string; name: string; status: string; site: JobS
 export async function upcomingJobs(ctx: ServerCtx): Promise<UpcomingJob[]> {
   const { data, error } = await ctx.supabase
     .from("jobs")
-    .select("id, name, status, created_at, address_line1, address_line2, city, region, postal_code, site_lat, site_lng")
+    .select(`id, name, status, created_at, property:properties(${SITE_COLUMNS})`)
     .in("status", [...NEW_JOB_STATUSES])
     .order("created_at", { ascending: false });
   if (error !== null) throw error;
-  return data.map((j) => ({
-    id: j.id,
-    name: j.name,
-    status: j.status,
-    createdAt: j.created_at,
-    site: {
-      address_line1: j.address_line1,
-      address_line2: j.address_line2,
-      city: j.city,
-      region: j.region,
-      postal_code: j.postal_code,
-      site_lat: j.site_lat,
-      site_lng: j.site_lng,
-    },
-  }));
+  return data.map((j) => ({ id: j.id, name: j.name, status: j.status, createdAt: j.created_at, site: siteOf(j.property).site }));
 }

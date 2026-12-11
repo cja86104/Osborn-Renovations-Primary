@@ -62,6 +62,21 @@ const GLYPHS: Record<NavIconKey, React.ReactNode> = {
       <path d="M12 27h24M24 13v5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
     </>
   ),
+  // A funnel with a lead dropping in: inquiries narrowing to jobs (drawn for this product).
+  leads: (
+    <>
+      <path d="M17 9h26l-10 11v9l-6 3V20z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+      <circle cx="30" cy="4.5" r="2.6" fill="var(--color-accent)" />
+    </>
+  ),
+  // A clipboard with a house: a visit to look at the job (drawn for this product).
+  "site-visits": (
+    <>
+      <rect x="19" y="7" width="22" height="25" rx="1.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <path d="M25 7V4h10v3" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <path d="M24 21l6-5 6 5v6H24z" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" strokeLinejoin="round" />
+    </>
+  ),
   more: (
     <>
       <path d="M18 10h24M18 19h24M18 28h24" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />

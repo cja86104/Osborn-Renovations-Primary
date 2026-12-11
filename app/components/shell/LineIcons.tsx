@@ -33,6 +33,18 @@ const PATHS: Record<LineIconKey, ReactNode> = {
       <path d="M5 19.5h13" />
     </>
   ),
+  leads: (
+    <>
+      <path d="M3.5 4.5h17l-6.5 7.5v6l-4 2v-8z" />
+    </>
+  ),
+  "site-visits": (
+    <>
+      <rect x="5" y="4" width="14" height="17" rx="1" />
+      <path d="M9 4V2.5h6V4" />
+      <path d="M8.5 14l3.5-3 3.5 3v4h-7z" />
+    </>
+  ),
   "job-map": (
     <>
       <path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11Z" />

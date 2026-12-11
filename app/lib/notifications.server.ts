@@ -21,14 +21,14 @@ export async function listNotifications(
   return data;
 }
 
-export async function unreadCount(ctx: ServerCtx): Promise<number> {
-  const { count, error } = await ctx.supabase
-    .from("notifications")
-    .select("id", { count: "exact", head: true })
-    .eq("recipient_id", ctx.user.id)
-    .is("read_at", null);
+/** Whether the person has anything unread, and anything unread about leads (the Leads tile's New tag); one call (0030). */
+export async function unreadFlags(ctx: ServerCtx): Promise<{ any: boolean; leads: boolean }> {
+  const { data, error } = await ctx.supabase.rpc("my_unread_flags");
   if (error !== null) throw error;
-  return count ?? 0;
+  const row = data[0];
+  // Lead news only ever reaches owner and office; the tag is theirs alone.
+  const leadNews = ctx.user.role === "owner" || ctx.user.role === "office";
+  return { any: row?.any_unread === true, leads: leadNews && row?.lead_unread === true };
 }
 
 export async function markRead(ctx: ServerCtx, ids: string[]): Promise<void> {

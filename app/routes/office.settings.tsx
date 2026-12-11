@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { data, NavLink, Outlet } from "react-router";
+import { data, NavLink, Outlet, useMatch } from "react-router";
 import { ScrollIndicator } from "~/components/ui/scroll-indicator";
 import { ORG_ROLES } from "~/lib/auth/roles";
 import { requireRole } from "~/lib/auth/session.server";
@@ -13,6 +13,7 @@ const SECTIONS = [
   { to: "/office/settings/labor-rates", label: "Labor rates" },
   { to: "/office/settings/terms", label: "Terms" },
   { to: "/office/settings/notifications", label: "Notifications" },
+  { to: "/office/settings/leads", label: "Leads" },
 ] as const;
 
 /** Company settings: owner edits; office reads (RLS enforces the same); everyone else gets 403. */
@@ -27,11 +28,13 @@ export function meta() {
 
 export default function SettingsLayout({ loaderData }: Route.ComponentProps) {
   const sections = useRef<HTMLElement>(null);
+  const onLeads = useMatch("/office/settings/leads") !== null;
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="m-0">Company settings</h1>
-        {!loaderData.canEdit && (
+        {/* Settings · Leads is the one section office edits too (Phase 2 spec §7.7). */}
+        {!loaderData.canEdit && !onLeads && (
           <p className="hud m-0 text-[11px] text-ink-muted">Read only — the owner changes these</p>
         )}
       </div>

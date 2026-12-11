@@ -61,6 +61,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"company_lead_settings": {
+                  Row: {
+                    "homeowner_messages_enabled": boolean,"id": boolean,"proposal_nudge_days": number,"updated_at": string,"updated_by": string | null,"wait_contacted": number,"wait_estimating": number,"wait_new": number,"wait_proposal_sent": number,"wait_site_visit": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "homeowner_messages_enabled"?: boolean,"id"?: boolean,"proposal_nudge_days"?: number,"updated_at"?: string,"updated_by"?: string | null,"wait_contacted"?: number,"wait_estimating"?: number,"wait_new"?: number,"wait_proposal_sent"?: number,"wait_site_visit"?: number
+                  }
+                  Update: {
+                    "homeowner_messages_enabled"?: boolean,"id"?: boolean,"proposal_nudge_days"?: number,"updated_at"?: string,"updated_by"?: string | null,"wait_contacted"?: number,"wait_estimating"?: number,"wait_new"?: number,"wait_proposal_sent"?: number,"wait_site_visit"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"company_settings": {
                   Row: {
                     "address_line1": string | null,"address_line2": string | null,"brand_primary": string,"brand_secondary": string,"city": string | null,"contract_boilerplate": string | null,"created_at": string,"dba": string | null,"deposit_rules": string | null,"email": string | null,"icon_file_id": string | null,"id": boolean,"insurer_name": string | null,"insurer_policy_number": string | null,"legal_name": string,"logo_dark_file_id": string | null,"logo_file_id": string | null,"map_center_lat": number | null,"map_center_lng": number | null,"map_zoom": number | null,"notification_defaults": NonNullable<Json>,"payment_terms": string | null,"phone": string | null,"postal_code": string | null,"region": string | null,"sign_in_image_file_id": string | null,"timezone": string,"trades": (string)[],"updated_at": string,"updated_by": string | null,"warranty_terms": string | null
@@ -99,6 +113,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"customers": {
+                  Row: {
+                    "archived_at": string | null,"archived_by": string | null,"created_at": string,"created_by": string | null,"display_name": string,"email": string | null,"id": string,"notes": string | null,"phone": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"archived_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"display_name": string,"email"?: string | null,"id"?: string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"archived_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"display_name"?: string,"email"?: string | null,"id"?: string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"file_grants": {
                   Row: {
                     "created_at": string,"created_by": string | null,"file_id": string,"id": string,"sub_company_id": string | null,"user_id": string | null
@@ -133,14 +161,14 @@ isOneToOne: false
                   ]
                 },"files": {
                   Row: {
-                    "audience": Database["public"]['Enums']["file_audience"],"bucket": string,"byte_size": number,"created_at": string,"derivative_of": string | null,"document_kind": Database["public"]['Enums']["document_kind"] | null,"height": number | null,"id": string,"job_id": string | null,"mime_type": string,"original_name": string | null,"path": string,"sha256": string,"status": string,"uploaded_by": string | null,"variant": string,"width": number | null
+                    "audience": Database["public"]['Enums']["file_audience"],"bucket": string,"byte_size": number,"created_at": string,"derivative_of": string | null,"document_kind": Database["public"]['Enums']["document_kind"] | null,"height": number | null,"id": string,"job_id": string | null,"lead_id": string | null,"mime_type": string,"original_name": string | null,"path": string,"sha256": string,"status": string,"uploaded_by": string | null,"variant": string,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "audience": Database["public"]['Enums']["file_audience"],"bucket": string,"byte_size": number,"created_at"?: string,"derivative_of"?: string | null,"document_kind"?: Database["public"]['Enums']["document_kind"] | null,"height"?: number | null,"id"?: string,"job_id"?: string | null,"mime_type": string,"original_name"?: string | null,"path": string,"sha256": string,"status"?: string,"uploaded_by"?: string | null,"variant"?: string,"width"?: number | null
+                    "audience": Database["public"]['Enums']["file_audience"],"bucket": string,"byte_size": number,"created_at"?: string,"derivative_of"?: string | null,"document_kind"?: Database["public"]['Enums']["document_kind"] | null,"height"?: number | null,"id"?: string,"job_id"?: string | null,"lead_id"?: string | null,"mime_type": string,"original_name"?: string | null,"path": string,"sha256": string,"status"?: string,"uploaded_by"?: string | null,"variant"?: string,"width"?: number | null
                   }
                   Update: {
-                    "audience"?: Database["public"]['Enums']["file_audience"],"bucket"?: string,"byte_size"?: number,"created_at"?: string,"derivative_of"?: string | null,"document_kind"?: Database["public"]['Enums']["document_kind"] | null,"height"?: number | null,"id"?: string,"job_id"?: string | null,"mime_type"?: string,"original_name"?: string | null,"path"?: string,"sha256"?: string,"status"?: string,"uploaded_by"?: string | null,"variant"?: string,"width"?: number | null
+                    "audience"?: Database["public"]['Enums']["file_audience"],"bucket"?: string,"byte_size"?: number,"created_at"?: string,"derivative_of"?: string | null,"document_kind"?: Database["public"]['Enums']["document_kind"] | null,"height"?: number | null,"id"?: string,"job_id"?: string | null,"lead_id"?: string | null,"mime_type"?: string,"original_name"?: string | null,"path"?: string,"sha256"?: string,"status"?: string,"uploaded_by"?: string | null,"variant"?: string,"width"?: number | null
                   }
                   Relationships: [
                     {
@@ -154,6 +182,12 @@ isOneToOne: false
       columns: ["job_id"]
 isOneToOne: false
       referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "files_lead_id_fkey"
+      columns: ["lead_id"]
+isOneToOne: false
+      referencedRelation: "leads"
       referencedColumns: ["id"]
     }
                   ]
@@ -217,17 +251,35 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "address_line1": string | null,"address_line2": string | null,"city": string | null,"created_at": string,"created_by": string | null,"id": string,"name": string,"postal_code": string | null,"region": string | null,"site_lat": number | null,"site_lng": number | null,"site_pin_source": string | null,"status": string,"updated_at": string
+                    "created_at": string,"created_by": string | null,"customer_id": string | null,"id": string,"lead_id": string | null,"name": string,"property_id": string | null,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_line1"?: string | null,"address_line2"?: string | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"postal_code"?: string | null,"region"?: string | null,"site_lat"?: number | null,"site_lng"?: number | null,"site_pin_source"?: string | null,"status"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"id"?: string,"lead_id"?: string | null,"name": string,"property_id"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "address_line1"?: string | null,"address_line2"?: string | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"postal_code"?: string | null,"region"?: string | null,"site_lat"?: number | null,"site_lng"?: number | null,"site_pin_source"?: string | null,"status"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"id"?: string,"lead_id"?: string | null,"name"?: string,"property_id"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "jobs_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_lead_id_fkey"
+      columns: ["lead_id"]
+isOneToOne: false
+      referencedRelation: "leads"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_property_id_fkey"
+      columns: ["property_id"]
+isOneToOne: false
+      referencedRelation: "properties"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"labor_rates": {
                   Row: {
@@ -242,6 +294,64 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"lead_activities": {
+                  Row: {
+                    "body": string,"created_at": string,"created_by": string | null,"id": string,"kind": string,"lead_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind": string,"lead_id": string
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: string,"lead_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lead_activities_lead_id_fkey"
+      columns: ["lead_id"]
+isOneToOne: false
+      referencedRelation: "leads"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"leads": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"customer_id": string,"description": string,"id": string,"invite_email": string | null,"invite_held_at": string | null,"lost_at": string | null,"lost_note": string | null,"lost_reason": string | null,"next_step": string | null,"next_step_due": string | null,"overdue_reminded_at": string | null,"owner_id": string,"property_id": string,"referred_by_customer_id": string | null,"source": string,"source_note": string | null,"stage": string,"stage_entered_at": string,"stall_reminded_at": string | null,"updated_at": string,"won_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"customer_id": string,"description": string,"id"?: string,"invite_email"?: string | null,"invite_held_at"?: string | null,"lost_at"?: string | null,"lost_note"?: string | null,"lost_reason"?: string | null,"next_step"?: string | null,"next_step_due"?: string | null,"overdue_reminded_at"?: string | null,"owner_id": string,"property_id": string,"referred_by_customer_id"?: string | null,"source": string,"source_note"?: string | null,"stage"?: string,"stage_entered_at"?: string,"stall_reminded_at"?: string | null,"updated_at"?: string,"won_at"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"customer_id"?: string,"description"?: string,"id"?: string,"invite_email"?: string | null,"invite_held_at"?: string | null,"lost_at"?: string | null,"lost_note"?: string | null,"lost_reason"?: string | null,"next_step"?: string | null,"next_step_due"?: string | null,"overdue_reminded_at"?: string | null,"owner_id"?: string,"property_id"?: string,"referred_by_customer_id"?: string | null,"source"?: string,"source_note"?: string | null,"stage"?: string,"stage_entered_at"?: string,"stall_reminded_at"?: string | null,"updated_at"?: string,"won_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "leads_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "leads_owner_id_fkey"
+      columns: ["owner_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "leads_property_id_fkey"
+      columns: ["property_id"]
+isOneToOne: false
+      referencedRelation: "properties"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "leads_referred_by_customer_id_fkey"
+      columns: ["referred_by_customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"notification_prefs": {
                   Row: {
@@ -337,6 +447,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"properties": {
+                  Row: {
+                    "address_key": string,"address_line1": string | null,"address_line2": string | null,"city": string | null,"created_at": string,"created_by": string | null,"customer_id": string | null,"id": string,"notes": string | null,"postal_code": string | null,"region": string | null,"site_lat": number | null,"site_lng": number | null,"site_pin_source": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address_key"?: never,"address_line1"?: string | null,"address_line2"?: string | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"id"?: string,"notes"?: string | null,"postal_code"?: string | null,"region"?: string | null,"site_lat"?: number | null,"site_lng"?: number | null,"site_pin_source"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "address_key"?: never,"address_line1"?: string | null,"address_line2"?: string | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"id"?: string,"notes"?: string | null,"postal_code"?: string | null,"region"?: string | null,"site_lat"?: number | null,"site_lng"?: number | null,"site_pin_source"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "properties_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"site_visits": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"duration_minutes": number,"id": string,"lead_id": string,"notes": string | null,"starts_at": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"duration_minutes"?: number,"id"?: string,"lead_id": string,"notes"?: string | null,"starts_at": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"duration_minutes"?: number,"id"?: string,"lead_id"?: string,"notes"?: string | null,"starts_at"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "site_visits_lead_id_fkey"
+      columns: ["lead_id"]
+isOneToOne: false
+      referencedRelation: "leads"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"sub_companies": {
                   Row: {
                     "created_at": string,"created_by": string | null,"id": string,"name": string,"status": string,"trade": string | null,"updated_at": string
@@ -380,8 +530,23 @@ isOneToOne: false
             "add_job_member":
 { Args: { "p_job": string,"p_user": string }; Returns: undefined
                            },
+"add_lead_note":
+{ Args: { "p_body": string,"p_kind": string,"p_lead": string }; Returns: string
+                           },
+"address_key":
+{ Args: { "p_city": string,"p_line1": string,"p_postal": string,"p_region": string }; Returns: string
+                           },
+"address_part":
+{ Args: { "p_value": string }; Returns: string
+                           },
 "app_role":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["app_role"]
+                           },
+"archive_customer":
+{ Args: { "p_customer": string }; Returns: undefined
+                           },
+"book_site_visit":
+{ Args: { "p_duration"?: number,"p_lead": string,"p_notes"?: string,"p_starts_at": string }; Returns: string
                            },
 "can_create_file":
 { Args: { "p_audience": Database["public"]['Enums']["file_audience"],"p_bucket": string,"p_job": string }; Returns: boolean
@@ -425,6 +590,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"company_local_label":
+{ Args: { "p_at": string }; Returns: string
+                           },
 "company_today":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -434,8 +602,17 @@ isOneToOne: false
 "create_invitation_with_email":
 { Args: { "p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token": string }; Returns: string
                            },
+"create_job":
+{ Args: { "p_name": string,"p_site": Json,"p_status": string }; Returns: string
+                           },
+"create_lead":
+{ Args: { "p_address"?: Json,"p_customer"?: string,"p_customer_name"?: string,"p_description": string,"p_email"?: string,"p_next_step": string,"p_next_step_due": string,"p_owner": string,"p_phone"?: string,"p_property"?: string,"p_referred_by"?: string,"p_source": string,"p_source_note"?: string }; Returns: string
+                           },
 "current_sub_company":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"delete_customer":
+{ Args: { "p_confirm_name": string,"p_customer": string }; Returns: (string)[]
                            },
 "delete_job":
 { Args: { "p_job": string }; Returns: undefined
@@ -443,8 +620,14 @@ isOneToOne: false
 "file_id_from_object_name":
 { Args: { "p_name": string }; Returns: string
                            },
+"hand_over_leads":
+{ Args: { "p_from": string }; Returns: undefined
+                           },
 "home_path_for":
 { Args: { "p_user": string }; Returns: string
+                           },
+"homeowner_message_still_due":
+{ Args: { "p_key": string }; Returns: boolean
                            },
 "is_job_member":
 { Args: { "p_job": string }; Returns: boolean
@@ -465,8 +648,55 @@ isOneToOne: false
               "count": number,"status": string
             }[]
                            },
+"lead_display_name":
+{ Args: { "p_lead": string }; Returns: string
+                           },
+"lead_stage_label":
+{ Args: { "p_stage": string }; Returns: string
+                           },
 "lock_active_owners":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"lock_open_lead":
+{ Args: { "p_lead": string }; Returns: {
+              "created_at": string,
+"created_by": string | null,
+"customer_id": string,
+"description": string,
+"id": string,
+"invite_email": string | null,
+"invite_held_at": string | null,
+"lost_at": string | null,
+"lost_note": string | null,
+"lost_reason": string | null,
+"next_step": string | null,
+"next_step_due": string | null,
+"overdue_reminded_at": string | null,
+"owner_id": string,
+"property_id": string,
+"referred_by_customer_id": string | null,
+"source": string,
+"source_note": string | null,
+"stage": string,
+"stage_entered_at": string,
+"stall_reminded_at": string | null,
+"updated_at": string,
+"won_at": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "leads"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"log_lead":
+{ Args: { "p_body": string,"p_kind": string,"p_lead": string }; Returns: undefined
+                           },
+"lose_lead":
+{ Args: { "p_lead": string,"p_note"?: string,"p_reason": string }; Returns: undefined
+                           },
+"lost_reason_label":
+{ Args: { "p_reason": string }; Returns: string
                            },
 "my_account":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -476,6 +706,11 @@ isOneToOne: false
 "my_notification_prefs":
 { Args: { "p_kinds": (string)[] }; Returns: {
               "email": boolean,"in_app": boolean,"kind": string
+            }[]
+                           },
+"my_unread_flags":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "any_unread": boolean,"lead_unread": boolean
             }[]
                            },
 "notification_channel_enabled":
@@ -493,17 +728,53 @@ isOneToOne: false
 "public_site_path":
 { Args: { "p_file": string }; Returns: string
                            },
+"queue_homeowner_message":
+{ Args: { "p_extra": Json,"p_key": string,"p_lead": string,"p_template": string }; Returns: number
+                           },
+"queue_visit_confirmation":
+{ Args: { "p_visit": string }; Returns: undefined
+                           },
+"raise_lead_reminders":
+{ Args: { "p_now"?: string }; Returns: number
+                           },
 "redeem_invitation":
 { Args: { "p_token_hash": string }; Returns: string
+                           },
+"release_held_invite":
+{ Args: { "p_lead": string,"p_token": string }; Returns: string
                            },
 "remove_job_member":
 { Args: { "p_job": string,"p_user": string }; Returns: undefined
                            },
+"reopen_lead":
+{ Args: { "p_lead": string,"p_next_step": string,"p_next_step_due": string }; Returns: undefined
+                           },
+"require_lead_owner_candidate":
+{ Args: { "p_owner": string }; Returns: undefined
+                           },
+"require_org_staff":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"restore_customer":
+{ Args: { "p_customer": string }; Returns: undefined
+                           },
 "revoke_invitation":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"save_job":
+{ Args: { "p_job": string,"p_name": string,"p_site": Json,"p_status": string }; Returns: string
+                           },
 "session_method_permitted":
 { Args: { "p_role": Database["public"]['Enums']["app_role"] }; Returns: boolean
+                           },
+"set_lead_next_step":
+{ Args: { "p_due": string,"p_lead": string,"p_step": string }; Returns: undefined
+                           },
+"set_lead_owner":
+{ Args: { "p_lead": string,"p_owner": string }; Returns: undefined
+                           },
+"set_lead_stage":
+{ Args: { "p_lead": string,"p_stage": string }; Returns: undefined
                            },
 "set_user_role":
 { Args: { "p_role": Database["public"]['Enums']["app_role"],"p_user": string }; Returns: undefined
@@ -513,10 +784,19 @@ isOneToOne: false
                            },
 "shares_job_with":
 { Args: { "p_user": string }; Returns: boolean
+                           },
+"update_site_visit":
+{ Args: { "p_notes"?: string,"p_starts_at"?: string,"p_status": string,"p_visit": string }; Returns: undefined
+                           },
+"visit_message_details":
+{ Args: { "p_visit": string }; Returns: Json
+                           },
+"win_lead":
+{ Args: { "p_invite_email"?: string,"p_invite_token"?: string,"p_job_name": string,"p_lead": string }; Returns: string
                            }
           }
           Enums: {
-            "app_role": "owner"|"office"|"crew_lead"|"crew"|"sub"|"homeowner","document_kind": "contract"|"estimate"|"change_order"|"invoice"|"bid","file_audience": "staff"|"job_team"|"job_shared_homeowner"|"named_users","job_role": "crew_lead"|"crew"|"sub"|"homeowner","user_status": "active"|"disabled"
+            "app_role": "owner"|"office"|"crew_lead"|"crew"|"sub"|"homeowner","document_kind": "contract"|"estimate"|"change_order"|"invoice"|"bid","file_audience": "staff"|"job_team"|"job_shared_homeowner"|"named_users"|"office","job_role": "crew_lead"|"crew"|"sub"|"homeowner","user_status": "active"|"disabled"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -632,7 +912,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["owner", "office", "crew_lead", "crew", "sub", "homeowner"],"document_kind": ["contract", "estimate", "change_order", "invoice", "bid"],"file_audience": ["staff", "job_team", "job_shared_homeowner", "named_users"],"job_role": ["crew_lead", "crew", "sub", "homeowner"],"user_status": ["active", "disabled"]
+            "app_role": ["owner", "office", "crew_lead", "crew", "sub", "homeowner"],"document_kind": ["contract", "estimate", "change_order", "invoice", "bid"],"file_audience": ["staff", "job_team", "job_shared_homeowner", "named_users", "office"],"job_role": ["crew_lead", "crew", "sub", "homeowner"],"user_status": ["active", "disabled"]
           }
         }
 } as const

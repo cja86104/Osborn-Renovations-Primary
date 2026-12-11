@@ -157,6 +157,14 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <StatusBadge status={job.status} />
           {address !== null && <span className="text-[15px] text-ink-muted">{address}</span>}
+          {job.lead !== null && (
+            <Link to={`/office/leads/${job.lead.id}`} className="hud text-[11px] text-accent">
+              From a lead
+            </Link>
+          )}
+          {job.lead?.heldInviteEmail != null && (
+            <span className="text-[13px] text-ink-muted">{`Homeowner invite for ${job.lead.heldInviteEmail} held until email is on`}</span>
+          )}
         </div>
       }
     >
@@ -193,6 +201,13 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
                   ))}
                 </select>
               </SettingField>
+              {job.sharedWith > 0 && (
+                <p className="text-[13px] text-ink-muted">
+                  {`This address belongs to the house, shared with ${String(job.sharedWith)} other ${
+                    job.sharedWith === 1 ? "job or lead" : "jobs or leads"
+                  } there. Changing it changes theirs too.`}
+                </p>
+              )}
               <JobSiteFields site={job.site} companyView={companyView} pinSource={job.pinSource} />
               {message("details")}
               <div className="flex flex-wrap gap-2">

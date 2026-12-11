@@ -22,13 +22,17 @@ const routePaths = declaredPaths(routeConfig);
 const declared = (path: string) => routePaths.has(path);
 
 describe("navItemsFor (rail and phone bar: one tile per delivered phase screen)", () => {
-  it("owner and office: Job map, New projects, Trade partners (9 Dec 2026 rail)", () => {
+  it("owner and office: Job map, Leads, New projects, Trade partners (9 Dec 2026 rail order; Leads arrives in Phase 2)", () => {
     for (const role of ["owner", "office"] as const) {
       const items = navItemsFor(role);
-      expect(labels(items)).toEqual(["Job map", "New projects", "Trade partners"]);
-      expect(paths(items)).toEqual(["/office", "/office/projects", "/office/trade-partners"]);
-      expect(items.map((i) => i.icon)).toEqual(["job-map", "projects", "trade-partners"]);
+      expect(labels(items)).toEqual(["Job map", "Leads", "New projects", "Trade partners"]);
+      expect(paths(items)).toEqual(["/office", "/office/leads", "/office/projects", "/office/trade-partners"]);
+      expect(items.map((i) => i.icon)).toEqual(["job-map", "leads", "projects", "trade-partners"]);
     }
+  });
+  it("owner and office: Leads says New while a lead notification is unread", () => {
+    expect(navItemsFor("office", { hasUnread: true, hasUnreadLeads: true }).find((i) => i.label === "Leads")?.badge).toBe("new");
+    expect(navItemsFor("office", { hasUnread: true, hasUnreadLeads: false }).find((i) => i.label === "Leads")?.badge).toBeUndefined();
   });
   it("homeowner: Home, then Notifications in the portal (9 Dec 2026)", () => {
     expect(labels(navItemsFor("homeowner"))).toEqual(["Home", "Notifications"]);

@@ -2,7 +2,19 @@ import { homePathFor } from "./areas";
 import type { AppRole } from "./roles";
 
 /** Which rail/tab icon a nav item shows. */
-export type NavIconKey = "home" | "job-map" | "today" | "people" | "settings" | "notifications" | "account" | "more" | "projects" | "trade-partners";
+export type NavIconKey =
+  | "home"
+  | "job-map"
+  | "today"
+  | "people"
+  | "settings"
+  | "notifications"
+  | "account"
+  | "more"
+  | "projects"
+  | "trade-partners"
+  | "leads"
+  | "site-visits";
 
 export type NavItem = { label: string; to: string; icon: NavIconKey; badge?: "new" };
 
@@ -12,7 +24,7 @@ export type NavItem = { label: string; to: string; icon: NavIconKey; badge?: "ne
  * Leads 2, New projects 1 (Plans inside it from Phase 7), Suppliers 10, Trade partners 1; Archive is off the rail.
  * Homeowners: Calendar 7, Photos 8, Files 6, Messages 6; and so on. Nothing appears before its screen does.
  */
-export function navItemsFor(role: AppRole, flags: { hasUnread: boolean } = { hasUnread: false }): NavItem[] {
+export function navItemsFor(role: AppRole, flags: { hasUnread: boolean; hasUnreadLeads?: boolean } = { hasUnread: false }): NavItem[] {
   // Crew, trade partners and homeowners have no notifications panel to glance at in a bar, so the bar carries a
   // Notifications tile that says New when something is unread (Chris, 9 Dec 2026). It stays in the account menu too.
   const notificationsTile = (home: string): NavItem => ({
@@ -26,6 +38,8 @@ export function navItemsFor(role: AppRole, flags: { hasUnread: boolean } = { has
     case "office":
       return [
         { label: "Job map", to: "/office", icon: "job-map" },
+        // Leads (Phase 2) says New while a lead notification is unread (spec 2026-12-10 §7.1).
+        { label: "Leads", to: "/office/leads", icon: "leads", ...(flags.hasUnreadLeads === true ? { badge: "new" as const } : {}) },
         { label: "New projects", to: "/office/projects", icon: "projects" },
         { label: "Trade partners", to: "/office/trade-partners", icon: "trade-partners" },
       ];

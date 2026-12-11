@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop: leads board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&display=swap">
+<style>
+body{margin:0;background:#0A1220}
+a{color:#C9A46A}a:hover{color:#E2C48E}
+.cut{clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.tile{min-height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#A8A090;text-decoration:none;font:600 10px 'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase;border:1px solid transparent}
+</style>
+</helmet>
+<div style="width:100%;min-height:900px;box-sizing:border-box;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif;display:flex;flex-direction:column">
+  <header style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 24px;border-bottom:1px solid #6E5B3B">
+    <span style="font-family:'Playfair Display',serif;font-style:italic;font-size:30px">Command Center</span>
+    <span class="hud" style="font-size:13px;color:#C9A46A">Osborn Renovations</span>
+    <span style="display:flex;align-items:center;gap:14px"><span style="font:600 18px 'Chakra Petch',sans-serif">6:42 PM</span><button aria-label="Account menu" style="width:40px;height:40px;border-radius:50%;border:1px solid #C9A46A;background:#15243A;color:#EEE7D8;font:600 14px 'Hanken Grotesk',sans-serif">JO</button></span>
+  </header>
+  <div style="flex:1;display:flex;flex-wrap:wrap;gap:20px;padding:20px 24px">
+    <nav aria-label="Main" style="flex:0 0 104px;display:flex;flex-direction:column;gap:6px">
+      <a href="#" class="tile"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 18l8 3 8-3-8-3zM8 16V8M12 15V5M16 16V9"/></svg>Job map</a>
+      <a href="#" class="tile" aria-current="page" style="border-color:#C9A46A;background:#15243A;color:#EEE7D8"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#C9A46A" stroke-width="1.4" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg>Leads</a>
+      <a href="#" class="tile"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6"/></svg>New projects</a>
+      <a href="#" class="tile"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5M14 15c3 0 6 1 6 4"/></svg>Trade partners</a>
+    </nav>
+    <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+        <div style="display:flex;align-items:baseline;gap:14px"><h1 style="margin:0;font-family:'Playfair Display',serif;font-size:34px;font-weight:600">Leads</h1><span class="hud" style="font-size:11px;color:#A8A090">10 open · 1 overdue</span></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div role="radiogroup" aria-label="Show" style="display:flex;border:1px solid #6E5B3B"><button role="radio" aria-checked="true" class="hud" style="min-height:40px;padding:0 14px;border:none;background:#15243A;color:#EEE7D8;font-size:11px">All</button><button role="radio" aria-checked="false" class="hud" style="min-height:40px;padding:0 14px;border:none;background:transparent;color:#A8A090;font-size:11px">Mine</button></div>
+          <a href="LeadPanel.dc.html" class="cut" style="min-height:42px;display:flex;align-items:center;gap:8px;padding:0 18px;background:#C9A46A;color:#0A1220;text-decoration:none;font-weight:600">+ New lead</a>
+        </div>
+      </div>
+      <div style="overflow-x:auto;border:1px solid #3B3424">
+        <div style="display:grid;grid-template-columns:repeat(6,minmax(200px,1fr));min-width:1200px">
+          <sc-for list="{{columns}}" as="col" hint-placeholder-count="6">
+            <section style="border-right:1px solid #3B3424;display:flex;flex-direction:column">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid #6E5B3B;background:#0F1A2C"><h2 class="hud" style="margin:0;font-size:11px;color:#C9A46A">{{col.name}}</h2><span style="font:600 14px 'Chakra Petch',sans-serif">{{col.count}}</span></div>
+              <div style="padding:10px;display:flex;flex-direction:column;gap:10px;min-height:420px">
+                <sc-for list="{{col.cards}}" as="c" hint-placeholder-count="2">
+                  <a href="LeadPanel.dc.html" class="cut" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:#0F1A2C;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none">
+                    <div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:600;font-size:15px">{{c.name}}</span><span title="Owner" style="width:26px;height:26px;border-radius:50%;border:1px solid #6E5B3B;display:flex;align-items:center;justify-content:center;font-size:11px;flex:0 0 auto">{{c.owner}}</span></div>
+                    <span style="font-size:13px;color:#A8A090">{{c.job}}</span>
+                    <sc-if value="{{c.overdue}}" hint-placeholder-val="{{false}}"><span class="hud" style="align-self:flex-start;font-size:10px;color:#0A1220;background:#E0715E;padding:2px 6px">{{c.next}}</span></sc-if>
+                    <sc-if value="{{c.onTime}}" hint-placeholder-val="{{true}}"><span style="font-size:12px;color:#C9A46A">{{c.next}}</span></sc-if>
+                  </a>
+                </sc-for>
+              </div>
+            </section>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:16px">
+        <section class="cut" style="flex:1 1 320px;background:#0F1A2C;border:1px solid #6E5B3B;padding:12px 16px">
+          <h2 class="hud" style="margin:0 0 8px;font-size:11px;color:#C9A46A">This month</h2>
+          <div style="display:flex;gap:24px;font-size:15px"><span>Won <b style="font-family:'Chakra Petch',sans-serif">2</b></span><span>Lost <b style="font-family:'Chakra Petch',sans-serif">1</b> · price</span></div>
+        </section>
+        <section class="cut" style="flex:2 1 420px;background:#0F1A2C;border:1px solid #6E5B3B;padding:12px 16px">
+          <h2 class="hud" style="margin:0 0 8px;font-size:11px;color:#C9A46A">Where leads came from</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:18px;font-size:15px"><span>Referral <b style="font-family:'Chakra Petch',sans-serif">6</b></span><span>Repeat customer <b style="font-family:'Chakra Petch',sans-serif">2</b></span><span>Yard sign or truck <b style="font-family:'Chakra Petch',sans-serif">1</b></span><span>Top referrer: Ann Lopez <b style="font-family:'Chakra Petch',sans-serif">3</b></span></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+  const card = (name, job, owner, next, overdue) => ({ name, job, owner, next, overdue, onTime: !overdue });
+  const columns = [
+    { name: 'New', cards: [card('Grace Holt', 'Basement finish · Camp Hill', 'JO', 'Call back today', false), card('Lee Park', 'Windows · Carlisle', 'OF', 'Call back tomorrow', false)] },
+    { name: 'Contacted', cards: [card('Dana Miller', 'Kitchen remodel · Mechanicsburg', 'JO', 'Overdue · call back', true), card('Ben Ortiz', 'Siding · Enola', 'OF', 'Book site visit by Fri', false), card('Kim Shaw', 'Bath · Shippensburg', 'JO', 'Call back Mon', false)] },
+    { name: 'Site visit', cards: [card('Ray & Sue Keller', 'Bathroom · Carlisle', 'JO', 'Visit today 2:00 PM', false), card('Tom Fisher', 'Deck · Boiling Springs', 'JO', 'Visit today 4:30 PM', false)] },
+    { name: 'Estimating', cards: [card('Ann Lopez', 'Porch · Enola · repeat', 'JO', 'Estimate due Wed', false)] },
+    { name: 'Proposal sent', cards: [card('Mark Reyes', 'Addition · Camp Hill', 'OF', 'Follow up in 2 days', false)] },
+    { name: 'Won', cards: [card('Paul Grant', 'Garage · Carlisle', 'JO', 'Job created', false)] }
+  ].map((c) => ({ ...c, count: c.cards.length }));
+  return { columns };
+}
+}
+</script>
+</body>
+</html>

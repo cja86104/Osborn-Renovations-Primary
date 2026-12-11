@@ -112,6 +112,49 @@ describe("outbound queue", () => {
     expect(r.payload).toBeNull();
   });
 
+  it("a homeowner message that is no longer due is withdrawn, never sent (Phase 2 final review #2)", async () => {
+    // A visit reminder for a visit that doesn't exist: homeowner_message_still_due says no, whatever the switch.
+    const key = `visit_reminder:${crypto.randomUUID()}:1`;
+    const inserted = await adminClient()
+      .from("outbound_operations")
+      .insert({
+        operation_key: key,
+        channel: "email",
+        recipient: "withdrawn@example.test",
+        template: "visit_reminder",
+        payload: { companyName: "Test Company", companyPhone: null, customerName: "Ray", timezone: "America/New_York", startsAt: new Date().toISOString(), addressLine: "1 A St" },
+      })
+      .select("id");
+    expect(inserted.error).toBeNull();
+    try {
+      const transport = recordingTransport();
+      const result = await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key, publicOrigin: ORIGIN }, transport);
+      expect(result.withdrawn).toBe(1);
+      expect(transport.sent).toHaveLength(0);
+      const r = await row(key);
+      expect(r.status).toBe("failed");
+      expect(r.last_error).toBe("Withdrawn: no longer due");
+      expect(r.payload).toBeNull();
+    } finally {
+      await adminClient().from("outbound_operations").delete().eq("operation_key", key);
+    }
+  });
+
+  it("a row that disappears while its email is out is reported, not counted as sent (deep review)", async () => {
+    const key = `${prefix}vanished`;
+    await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });
+    const transport: EmailTransport = {
+      async send() {
+        const removed = await adminClient().from("outbound_operations").delete().eq("operation_key", key).select("id");
+        expect(removed.data).toHaveLength(1);
+        return { providerId: "prov-vanished" };
+      },
+    };
+    const result = await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key, publicOrigin: ORIGIN }, transport);
+    expect(result.sent).toBe(0);
+    expect(result.missing).toBe(1);
+  });
+
   it("two concurrent deliveries never send the same row twice", async () => {
     const key = `${prefix}race`;
     await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });

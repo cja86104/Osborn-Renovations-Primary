@@ -5,7 +5,15 @@ import { expect, type Page, test } from "@playwright/test";
 import type { MapView } from "~/lib/map/map-view";
 import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings, setTestMapView } from "../integration/support/company";
-import { addMemberAsFixture, createIdentity, createJob, createSubCompany, disposeIdentities, type TestIdentity } from "../integration/support/identities";
+import {
+  addMemberAsFixture,
+  createIdentity,
+  createJob,
+  createSubCompany,
+  disposeIdentities,
+  jobSite,
+  type TestIdentity,
+} from "../integration/support/identities";
 // (the address lookup tests below call the live US Census service)
 import { signIn, signInThroughUi } from "./support/auth";
 
@@ -37,9 +45,8 @@ const WINCHESTER_POINT = { lat: 39.184682, lng: -78.165321 };
 const HIGH_ST_POINT = { lat: 40.201506, lng: -77.190309 };
 
 async function savedPin(id: string) {
-  const { data, error } = await adminClient().from("jobs").select("site_lat, site_lng, site_pin_source").eq("id", id).single();
-  if (error !== null) throw new Error(error.message);
-  return data;
+  const { site_lat, site_lng, site_pin_source } = await jobSite(id);
+  return { site_lat, site_lng, site_pin_source };
 }
 
 function expectNear(pin: { site_lat: number | null; site_lng: number | null }, point: { lat: number; lng: number }): void {
@@ -123,8 +130,8 @@ test("editing the address and pin saves and reads back", async ({ page }) => {
   await expect(panel(page)).toContainText("Job saved.");
   await expect(panel(page)).toContainText("100 N Loudoun St, Winchester, VA 22601");
   await expect(panel(page)).toContainText("Pin on the map");
-  const { data } = await adminClient().from("jobs").select("city, postal_code").eq("id", editJob).single();
-  expect(data).toEqual({ city: "Winchester", postal_code: "22601" });
+  const saved = await jobSite(editJob);
+  expect({ city: saved.city, postal_code: saved.postal_code }).toEqual({ city: "Winchester", postal_code: "22601" });
   const pin = await savedPin(editJob);
   expect(pin.site_pin_source).toBe("address");
   expectNear(pin, WINCHESTER_POINT);
@@ -332,8 +339,13 @@ test("saving before the pin map loads keeps the job's pin", async ({ page }) => 
   await page.getByLabel("Job name").fill(`Panel Pinned Renamed ${RUN}`);
   await page.getByRole("button", { name: "Save job" }).click();
   await expect(panel(page)).toContainText("Job saved.");
-  const { data } = await adminClient().from("jobs").select("name, site_lat, site_lng").eq("id", pinnedJob).single();
-  expect(data).toEqual({ name: `Panel Pinned Renamed ${RUN}`, site_lat: 40.1498, site_lng: -77.1283 });
+  const { data } = await adminClient().from("jobs").select("name").eq("id", pinnedJob).single();
+  const site = await jobSite(pinnedJob);
+  expect({ name: data?.name, site_lat: site.site_lat, site_lng: site.site_lng }).toEqual({
+    name: `Panel Pinned Renamed ${RUN}`,
+    site_lat: 40.1498,
+    site_lng: -77.1283,
+  });
 });
 
 test("Move pin opens the edit form", async ({ page }) => {

@@ -139,3 +139,79 @@ ${e.body === null ? "" : `<p style="margin:0 0 24px;">${e.body}</p>`}
 
   return { subject, html, text };
 }
+
+/** Homeowner messages from Leads (Phase 2 spec §6). No links: the homeowner has no account yet. */
+export type VisitEmailData = {
+  companyName: string;
+  companyPhone: string | null;
+  customerName: string;
+  /** ISO instant of the visit. */
+  startsAt: string;
+  timezone: string;
+  addressLine: string;
+};
+
+export type ProposalNudgeEmailData = {
+  companyName: string;
+  companyPhone: string | null;
+  customerName: string;
+  jobLine: string;
+};
+
+function formatVisitTime(iso: string, timezone: string): { day: string; time: string } {
+  const date = new Date(iso);
+  return {
+    day: new Intl.DateTimeFormat("en-US", { timeZone: timezone, weekday: "long", month: "long", day: "numeric" }).format(date),
+    time: new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "numeric", minute: "2-digit" }).format(date),
+  };
+}
+
+function contactLine(phone: string | null): string {
+  return phone === null ? "Just reply to this email if anything changes." : `Just reply to this email or call ${phone} if anything changes.`;
+}
+
+/** A short plain message from the company: greeting, paragraphs, sign-off. Every value is escaped in the HTML. */
+function plainMessage(subject: string, companyName: string, customerName: string, paragraphs: readonly string[]): RenderedEmail {
+  const text = [`Hi ${customerName},`, "", ...paragraphs.flatMap((p) => [p, ""]), companyName].join("\n");
+  const html = `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:0;background:#f7f2ea;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f2ea;padding:32px 16px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fffdf9;border:1px solid #e1d7c5;border-radius:10px;">
+<tr><td style="padding:32px 32px 8px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.2;color:#16191d;">${escapeHtml(companyName)}</td></tr>
+<tr><td style="padding:8px 32px 32px;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:#16191d;">
+<p style="margin:0 0 12px;">Hi ${escapeHtml(customerName)},</p>
+${paragraphs.map((p) => `<p style="margin:0 0 12px;">${escapeHtml(p)}</p>`).join("\n")}
+<p style="margin:12px 0 0;">${escapeHtml(companyName)}</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+  return { subject, html, text };
+}
+
+export function renderVisitConfirmationEmail(data: VisitEmailData): RenderedEmail {
+  const { day, time } = formatVisitTime(data.startsAt, data.timezone);
+  return plainMessage(`${data.companyName}: your site visit is booked`, data.companyName, data.customerName, [
+    `Thanks for calling. We'll come out to ${data.addressLine} on ${day} at ${time} to look at the job.`,
+    contactLine(data.companyPhone),
+  ]);
+}
+
+export function renderVisitReminderEmail(data: VisitEmailData): RenderedEmail {
+  const { time } = formatVisitTime(data.startsAt, data.timezone);
+  return plainMessage(`${data.companyName}: see you tomorrow`, data.companyName, data.customerName, [
+    `A reminder that we'll be at ${data.addressLine} tomorrow at ${time} for the site visit.`,
+    contactLine(data.companyPhone),
+  ]);
+}
+
+export function renderProposalNudgeEmail(data: ProposalNudgeEmailData): RenderedEmail {
+  return plainMessage(`${data.companyName}: following up on your proposal`, data.companyName, data.customerName, [
+    `We wanted to check in on the proposal we sent you for this job: ${data.jobLine}. Happy to answer any questions or adjust anything.`,
+    data.companyPhone === null ? "Just reply to this email." : `Just reply to this email or call ${data.companyPhone}.`,
+  ]);
+}

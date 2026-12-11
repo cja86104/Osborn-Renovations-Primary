@@ -31,9 +31,12 @@ export function geocodeLine(site: JobAddressColumns): string | null {
   return [site.address_line1, site.city, stateZip].filter(present).map((part) => part.trim()).join(", ");
 }
 
-/** A lookup line compared the way people mean it: case and spacing don't count. */
+/**
+ * A lookup line compared the way people mean it: case and spacing don't count. Only A–Z are lowercased, exactly as
+ * the database's address_key() does (0029), so the two agree whatever the database's locale.
+ */
 export function normalizeLine(line: string | null | undefined): string {
-  return (line ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  return (line ?? "").trim().replace(/\s+/g, " ").replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
 
 /**

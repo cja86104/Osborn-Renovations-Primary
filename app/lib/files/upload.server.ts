@@ -33,7 +33,7 @@ export type UploadedDerivative = { id: string; variant: DerivativeVariant; bucke
 /** A file record this upload created, and whether its object reached storage. */
 export type CreatedFile = { id: string; bucket: FileBucket; path: string; stored: boolean };
 
-export type UploadErrorCode = "empty" | "too_large" | "unsupported_type" | "not_allowed" | "storage_failed";
+export type UploadErrorCode = "empty" | "too_large" | "unsupported_type" | "not_allowed" | "storage_failed" | "in_progress";
 
 export class UploadError extends Error {
   readonly code: UploadErrorCode;

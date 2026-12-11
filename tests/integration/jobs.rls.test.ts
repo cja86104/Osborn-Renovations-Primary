@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { updateJob } from "~/lib/jobs.server";
+import { adminClient } from "./support/clients";
 import { ensureCompanySettings } from "./support/company";
+import { ctxFor } from "./support/ctx";
 import { getTestEnv } from "./support/env";
 import {
   addMemberAsFixture,
@@ -7,6 +10,7 @@ import {
   createJob,
   createSubCompany,
   disposeIdentities,
+  jobSite,
   signInAs,
   trackJob,
   type TestIdentity,
@@ -145,19 +149,38 @@ describe("membership changes", () => {
 });
 
 describe("job site (0018)", () => {
-  it("office sets a job's address and pin; a homeowner on the job reads the address", async () => {
-    const officeClient = await signInAs(office);
-    const site = { address_line1: "214 Walnut St", city: "Carlisle", region: "PA", postal_code: "17013", site_lat: 40.2015, site_lng: -77.1889 };
-    const { data, error } = await officeClient.from("jobs").update(site).eq("id", jobA).select("id");
-    expect(error).toBeNull();
-    expect(data).toHaveLength(1);
-    const read = await (await signInAs(homeowner)).from("jobs").select("address_line1, city, site_lat, site_lng").eq("id", jobA).single();
-    expect(read.data).toEqual({ address_line1: "214 Walnut St", city: "Carlisle", site_lat: 40.2015, site_lng: -77.1889 });
+  it("office updates a job's address through its property (0024)", async () => {
+    const site = {
+      address_line1: "214 Walnut St",
+      address_line2: null,
+      city: "Carlisle",
+      region: "PA",
+      postal_code: "17013",
+      site_lat: 40.2015,
+      site_lng: -77.1889,
+      site_pin_source: "hand" as const,
+    };
+    // The job panel's save (save_job, 0028); a job's house is never written through the job row (0029).
+    const current = await adminClient().from("jobs").select("name, status").eq("id", jobA).single();
+    if (current.error !== null) throw new Error(current.error.message);
+    await updateJob(await ctxFor(office), jobA, { name: current.data.name, status: current.data.status, ...site });
+    const job = await adminClient().from("jobs").select("property_id").eq("id", jobA).single();
+    expect(job.data?.property_id).not.toBeNull();
+    const stored = await jobSite(jobA);
+    expect(stored).toEqual(site);
   });
 
-  it("crew cannot change a job's address", async () => {
-    const { data } = await (await signInAs(crew)).from("jobs").update({ city: "Elsewhere" }).eq("id", jobA).select("id");
-    expect(data ?? []).toHaveLength(0);
+  it("job members cannot read the job's property, and crew cannot change it", async () => {
+    const stored = await adminClient().from("jobs").select("property_id").eq("id", jobA).single();
+    const propertyId = stored.data?.property_id ?? null;
+    expect(propertyId).not.toBeNull();
+    for (const person of [homeowner, crew]) {
+      const client = await signInAs(person);
+      expect((await client.from("properties").select("id")).data ?? []).toHaveLength(0);
+      const { data } = await client.from("properties").update({ city: "Elsewhere" }).eq("id", propertyId ?? "").select("id");
+      expect(data ?? []).toHaveLength(0);
+    }
+    expect((await jobSite(jobA)).city).toBe("Carlisle");
   });
 
   it("office cannot delete a job that has had members", async () => {

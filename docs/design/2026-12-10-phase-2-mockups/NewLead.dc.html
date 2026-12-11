@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone: new lead</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&display=swap">
+<style>
+body{margin:0;background:#0A1220}
+a{color:#C9A46A}a:hover{color:#E2C48E}
+.cut{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.f{box-sizing:border-box;width:100%;min-height:42px;padding:8px 12px;border:1px solid #6E5B3B;background:#0A1220;color:#EEE7D8;font:16px 'Hanken Grotesk',sans-serif}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif;display:flex;flex-direction:column">
+  <header style="padding:14px 16px;border-bottom:1px solid #3B3424;display:flex;align-items:center;gap:12px">
+    <a href="Main.dc.html" aria-label="Back to home" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#C9A46A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 style="margin:0;font-family:'Playfair Display',serif;font-size:24px;font-weight:600">New lead</h1>
+  </header>
+  <form style="flex:1;padding:14px 16px;display:flex;flex-direction:column;gap:8px;overflow:hidden">
+    <div style="display:flex;flex-direction:column;gap:5px"><label for="n" class="hud" style="font-size:10px;color:#A8A090">Name</label><input id="n" class="f" value="Dana Miller"></div>
+    <div style="display:flex;flex-direction:column;gap:5px"><label for="p" class="hud" style="font-size:10px;color:#A8A090">Phone</label><input id="p" class="f" value="(717) 555-0148" inputmode="tel"></div>
+    <div style="display:flex;flex-direction:column;gap:5px"><label for="a" class="hud" style="font-size:10px;color:#A8A090">Job address</label><input id="a" class="f" value="221 Walnut Bottom Rd"><input aria-label="Town and ZIP" class="f" value="Mechanicsburg, PA 17055"></div>
+    <div style="display:flex;flex-direction:column;gap:5px"><label for="j" class="hud" style="font-size:10px;color:#A8A090">What's the job</label><input id="j" class="f" value="Kitchen remodel, wants new cabinets and counters"></div>
+    <div style="display:flex;flex-direction:column;gap:5px"><label for="r" class="hud" style="font-size:10px;color:#A8A090">Referred by</label><input id="r" class="f" value="Ann Lo"><div style="border:1px solid #6E5B3B;border-top:none;background:#15243A;padding:8px 12px;font-size:14px;display:flex;justify-content:space-between"><span>Ann Lopez</span><span class="hud" style="font-size:9px;color:#C9A46A">Past customer</span></div></div>
+    <fieldset style="border:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px">
+      <legend class="hud" style="font-size:10px;color:#A8A090;padding:0;margin-bottom:6px">How they heard</legend>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <label style="min-height:36px;display:flex;align-items:center;padding:0 10px;border:1px solid #C9A46A;background:#C9A46A;color:#0A1220;font-size:13px;font-weight:600"><input type="radio" name="s" checked style="position:absolute;opacity:0">Referral</label>
+        <label style="min-height:36px;display:flex;align-items:center;padding:0 10px;border:1px solid #6E5B3B;font-size:13px"><input type="radio" name="s" style="position:absolute;opacity:0">Repeat customer</label>
+        <label style="min-height:36px;display:flex;align-items:center;padding:0 10px;border:1px solid #6E5B3B;font-size:13px"><input type="radio" name="s" style="position:absolute;opacity:0">Yard sign or truck</label>
+        <label style="min-height:36px;display:flex;align-items:center;padding:0 10px;border:1px solid #6E5B3B;font-size:13px"><input type="radio" name="s" style="position:absolute;opacity:0">Website</label>
+        <label style="min-height:36px;display:flex;align-items:center;padding:0 10px;border:1px solid #6E5B3B;font-size:13px"><input type="radio" name="s" style="position:absolute;opacity:0">Other</label>
+      </div>
+    </fieldset>
+    <div style="display:flex;flex-direction:column;gap:5px"><label for="x" class="hud" style="font-size:10px;color:#A8A090">Next step</label>
+      <div style="display:flex;gap:8px"><input id="x" class="f" value="Call back" style="flex:1"><input aria-label="Due" class="f" value="Tomorrow 10 AM" style="width:150px"></div>
+    </div>
+  </form>
+  <div style="padding:10px 16px 16px;border-top:1px solid #3B3424;display:flex;flex-direction:column;gap:6px">
+    <button class="cut" style="min-height:52px;border:none;background:#C9A46A;color:#0A1220;font:600 17px 'Hanken Grotesk',sans-serif">Save lead</button>
+    <span style="font-size:12px;color:#A8A090;text-align:center">Owner: you · Photos can be added from the lead</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
