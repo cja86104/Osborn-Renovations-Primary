@@ -76,6 +76,23 @@ test("creating a job opens its panel and lists it under New projects", async ({ 
   await expect(page.getByRole("link", { name: new RegExp(`Created Bath ${RUN}`) })).toBeVisible();
 });
 
+// Spec 2026-12-13: work details and crew notes are written on New job and shown on the new job's panel.
+test("a new job keeps its work details and crew notes", async ({ page }, testInfo) => {
+  await signInThroughUi(page, owner);
+  await openNewProjects(page, testInfo.project.name === "iphone-webkit");
+  await page.getByRole("button", { name: "New job" }).click();
+  await page.getByLabel("Job name").fill(`Details Bath ${RUN}`);
+  await page.getByLabel("Work details").fill("Gut and retile the hall bath\nNew tub");
+  await page.getByLabel("Crew notes").fill("Lockbox 4417");
+  await page.getByRole("button", { name: "Create job" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Details Bath ${RUN}` })).toBeVisible();
+  const id = trackFromUrl(page);
+  await expect(page.getByTestId("field-job-work-details")).toContainText("Gut and retile the hall bath");
+  await expect(page.getByTestId("field-job-crew-notes")).toContainText("Lockbox 4417");
+  const { data } = await adminClient().from("jobs").select("work_details").eq("id", id).single();
+  expect(data?.work_details).toBe("Gut and retile the hall bath\nNew tub");
+});
+
 // Spec 2026-12-10: the pin comes from the address (live US Census lookup), never from where the map happened to open.
 // A Virginia address, far from the test company's map location (Carlisle), so a pin left at the map's opening center
 // (Chris's Mt Holly Springs bug) can't pass. Census point for it, read 10 Dec 2026: 39.184682, -78.165321.

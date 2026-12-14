@@ -405,6 +405,7 @@ The owner sees every job and every crew on one board, and can see at a glance wh
 - Status: Pre-construction, Scheduled, In progress, On hold, Punch list, Complete, Warranty.
 - Each job has phases (demo, rough-in, inspection, finishes) with tasks under them, made from a trade template or built by hand.
 - Each job has its people (crew lead, crew, subs, homeowner), address, gate or lockbox notes, and its documents.
+- Work details and crew notes exist from 13 Dec 2026 (spec `docs/superpowers/specs/2026-12-13-job-work-details-design.md`, migration 0033): owner or office write both; work details are read by everyone on the job, crew notes by crew and trade partners only, never the homeowner. Gate and lockbox notes go in crew notes until Phase 7 says otherwise.
 
 ### Scheduling
 
@@ -645,7 +646,7 @@ This is a fresh repo with its own new schema. Before any SQL is written, the sch
 | Estimating | cost_items, cost_codes, assemblies, assembly_items, estimate_templates, estimates, estimate_versions, estimate_sections, estimate_options, estimate_lines |
 | Contracts | contracts, contract_templates, contract_versions, signatures, document_deliveries |
 | Money | payment_schedules, payment_milestones, invoices, invoice_lines, payments, refunds, stripe_events, qbo_connections, qbo_sync_map, qbo_sync_log |
-| Jobs | jobs, job_phases, job_tasks, phase_dependencies, crews, crew_members, schedule_entries |
+| Jobs | jobs (with work_details, 0033), job_crew_notes, job_phases, job_tasks, phase_dependencies, crews, crew_members, schedule_entries |
 | Field | time_entries, daily_logs, daily_log_entries, photos, punch_items, voice_notes, offline_sync_queue |
 | Changes | change_orders, change_order_lines, selections, selection_options, allowances |
 | Costing | budgets, budget_lines, vendors, purchase_orders, po_lines, sub_agreements, bills, bill_lines, receipts |
@@ -820,6 +821,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 11 Dec 2026 | Phase 2 signed off after Chris's phone check on the Vercel preview (add a lead, Next steps today, book and move a site visit, Win onto the map, archive and restore a customer); homeowner messages stay off until the sending address is approved. Next: the Phase 1 tables' row rules move to the once-per-query form as their own reviewed migration | Chris | Phase 2 · Leads and CRM |
 | 11 Dec 2026 | Row rules check the signed-in person once per query on every table (migration 0032): all six no-argument helpers (`auth.uid`, `app_role`, `is_org_staff`, `is_staff`, `current_sub_company`, `company_today`), Phase 1 tables and the public-site upload rule included; who can read or write what is unchanged. `files_select` stays as it was, since wrapping it would make Postgres refuse every upload (infinite recursion through `files_insert`) | Chris | Security; Data model |
 | 13 Dec 2026 | Phone home: the lead panels (Next steps today, lead counts) move from the top to the bottom, after Recent jobs and Job status, and the New lead button goes below them at the size and look of the Leads board's New lead button (was a full-width 56 px button at the top) | Chris | Phase 2 · Leads and CRM |
+| 13 Dec 2026 | Jobs get work details (what the homeowner wants done, no prices; owner and office write it; crew, trade partners and the homeowner read it) and crew notes (owner and office write; crew and trade partners read; never the homeowner, enforced in Postgres). Set on New job and the job panel; a won lead's "What's the job" fills the work details. New elements on the crew Today cards, the trade partner home cards (replacing "Your company is on this job." when either is set) and the homeowner portal home (spec `docs/superpowers/specs/2026-12-13-job-work-details-design.md`, migration 0033) | Chris | Phase 7 · Jobs; Data model; Locked decisions (Visual system) |
 
 ## Optional client work after the core
 

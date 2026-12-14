@@ -163,9 +163,19 @@ describe("job site (0018)", () => {
     // The job panel's save (save_job, 0028); a job's house is never written through the job row (0029).
     const current = await adminClient().from("jobs").select("name, status").eq("id", jobA).single();
     if (current.error !== null) throw new Error(current.error.message);
-    await updateJob(await ctxFor(office), jobA, { name: current.data.name, status: current.data.status, ...site });
-    const job = await adminClient().from("jobs").select("property_id").eq("id", jobA).single();
+    await updateJob(await ctxFor(office), jobA, {
+      name: current.data.name,
+      status: current.data.status,
+      ...site,
+      workDetails: "Gut the hall bath",
+      crewNotes: "Lockbox 4417",
+    });
+    const job = await adminClient().from("jobs").select("property_id, work_details").eq("id", jobA).single();
     expect(job.data?.property_id).not.toBeNull();
+    // Work details and crew notes save with the rest of the job (0033).
+    expect(job.data?.work_details).toBe("Gut the hall bath");
+    const notes = await adminClient().from("job_crew_notes").select("body").eq("job_id", jobA).single();
+    expect(notes.data?.body).toBe("Lockbox 4417");
     const stored = await jobSite(jobA);
     expect(stored).toEqual(site);
   });

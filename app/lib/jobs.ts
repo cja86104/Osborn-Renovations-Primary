@@ -65,3 +65,13 @@ export const JOB_GONE = "This job no longer exists.";
 
 /** The statuses a new job can start in (spec 2026-12-09 §5.5). */
 export const NEW_JOB_STATUSES = ["pre_construction", "scheduled"] as const;
+
+/** Longest work details and crew notes, in characters (0033 jobs_work_details_length, job_crew_notes_length). */
+export const WORK_DETAILS_MAX = 4000;
+export const CREW_NOTES_MAX = 2000;
+
+/** Characters as Postgres char_length counts them (code points), not UTF-16 units: an emoji is one. */
+export function charCount(text: string): number {
+  // A surrogate pair is one code point; Postgres stores no lone surrogates, so pairs are all that differ.
+  return text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, "x").length;
+}

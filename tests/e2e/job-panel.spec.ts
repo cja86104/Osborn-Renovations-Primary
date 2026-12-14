@@ -27,6 +27,7 @@ let crew: TestIdentity;
 let staffedJob: string;
 let emptyJob: string;
 let editJob: string;
+let detailsJob: string;
 let removeJob: string;
 let pinnedJob: string;
 let oldPinJob: string;
@@ -74,6 +75,11 @@ test.beforeAll(async () => {
   await addMemberAsFixture(staffedJob, crew.id);
   emptyJob = await createJob(`Panel Empty ${RUN}`);
   editJob = await createJob(`Panel Edit ${RUN}`);
+  detailsJob = await createJob(`Panel Details ${RUN}`);
+  const details = await adminClient().from("jobs").update({ work_details: "Gut the hall bath" }).eq("id", detailsJob).select("id");
+  const notes = await adminClient().from("job_crew_notes").insert({ job_id: detailsJob, body: "Lockbox 4417" }).select("job_id");
+  if (details.error !== null || details.data.length !== 1 || notes.error !== null || notes.data.length !== 1)
+    throw new Error("could not set the fixture job's work details and crew notes");
   removeJob = await createJob(`Panel Remove ${RUN}`);
   await addMemberAsFixture(removeJob, crew.id);
   // Placed by hand (0021), so a rename keeps it (spec 2026-12-10 §4 rule 2).
@@ -135,6 +141,22 @@ test("editing the address and pin saves and reads back", async ({ page }) => {
   const pin = await savedPin(editJob);
   expect(pin.site_pin_source).toBe("address");
   expectNear(pin, WINCHESTER_POINT);
+});
+
+// Spec 2026-12-13: emptying crew notes removes them; work details stay as edited.
+test("work details and crew notes edit on the panel, and an emptied box reads Not set yet", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${detailsJob}`);
+  await expect(page.getByTestId("field-job-work-details")).toContainText("Gut the hall bath");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Work details").fill("Gut the hall bath and the closet");
+  await page.getByLabel("Crew notes").fill("   ");
+  await page.getByRole("button", { name: "Save job" }).click();
+  await expect(panel(page)).toContainText("Job saved.");
+  await expect(page.getByTestId("field-job-work-details")).toContainText("Gut the hall bath and the closet");
+  await expect(page.getByTestId("field-job-crew-notes")).toContainText("Not set yet");
+  const { data } = await adminClient().from("job_crew_notes").select("job_id").eq("job_id", detailsJob);
+  expect(data ?? []).toHaveLength(0);
 });
 
 test("an old pin far from its address moves to the address when the form opens and on save (Chris, 10 Dec)", async ({ page }) => {

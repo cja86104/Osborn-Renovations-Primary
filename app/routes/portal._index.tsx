@@ -1,4 +1,5 @@
 import { data, Form, useSubmit } from "react-router";
+import { Panel } from "~/components/command/Panel";
 import { StatusBadge } from "~/components/command/StatusBadge";
 import { ContactOfficePanel } from "~/components/shell/ContactOfficePanel";
 import { NotificationsPanel } from "~/components/shell/NotificationsPanel";
@@ -18,7 +19,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const requested = jobParam(new URL(request.url));
   // RLS limits jobs to the ones this homeowner is a member of.
   const [jobs, brand, latest] = await Promise.all([
-    session.supabase.from("jobs").select("id, name, status, created_at").order("created_at", { ascending: false }),
+    // Work details only: crew notes are never read for a homeowner (0033 keeps them out in Postgres too).
+    session.supabase.from("jobs").select("id, name, status, created_at, work_details").order("created_at", { ascending: false }),
     getBrand(session.supabase),
     latestNotifications(session, 3),
   ]);
@@ -28,7 +30,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return data(
     {
       brand,
-      job: job === null ? null : { id: job.id, name: job.name, status: job.status },
+      job: job === null ? null : { id: job.id, name: job.name, status: job.status, workDetails: job.work_details },
       projects: jobs.data.map((j) => ({ id: j.id, name: j.name })),
       latest,
     },
@@ -82,6 +84,11 @@ export default function HomeownerHome({ loaderData }: Route.ComponentProps) {
         </div>
         {job !== null && projects.length > 1 && <ProjectSwitcher key={job.id} projects={projects} current={job.id} />}
       </div>
+      {job !== null && job.workDetails !== null && (
+        <Panel title="Work details">
+          <p className="m-0 text-[17px] whitespace-pre-line text-ink [overflow-wrap:anywhere]">{job.workDetails}</p>
+        </Panel>
+      )}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <NotificationsPanel items={latest} viewAllTo="/portal/notifications" here={{ pathname: "/portal", jobId: job?.id ?? null }} />
         <ContactOfficePanel brand={brand} />

@@ -61,6 +61,13 @@ export async function createJob(
   return data.id;
 }
 
+/** Sets a fixture job's crew notes (0033); removed with the job. */
+export async function setCrewNotes(jobId: string, body: string): Promise<void> {
+  const { data, error } = await adminClient().from("job_crew_notes").upsert({ job_id: jobId, body }).select("job_id");
+  if (error !== null) fail("setCrewNotes", error);
+  if (data.length !== 1) throw new Error("setCrewNotes: no row written");
+}
+
 /** A job's address, pin and pin source as stored on its property (0024); all null when it has none. */
 export async function jobSite(jobId: string): Promise<Required<FixtureSite>> {
   const { data, error } = await adminClient()

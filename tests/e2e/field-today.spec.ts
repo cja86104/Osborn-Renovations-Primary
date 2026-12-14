@@ -1,7 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings } from "../integration/support/company";
-import { addMemberAsFixture, createIdentity, createJob, disposeIdentities, type TestIdentity } from "../integration/support/identities";
+import {
+  addMemberAsFixture,
+  createIdentity,
+  createJob,
+  disposeIdentities,
+  setCrewNotes,
+  type TestIdentity,
+} from "../integration/support/identities";
 import { signIn } from "./support/auth";
 import { classBorderColor, tokenColor } from "./support/style";
 
@@ -15,7 +22,8 @@ test.beforeAll(async () => {
   crew = await createIdentity({ role: "crew", displayName: "Carl Crew" });
   loneCrew = await createIdentity({ role: "crew", displayName: "Lou Alone" });
   await adminClient().from("profile_contacts").update({ phone: "717-555-0199" }).eq("profile_id", lead.id);
-  const job = await createJob("Field Maple Street");
+  const job = await createJob("Field Maple Street", { work_details: "Gut and retile the hall bath" });
+  await setCrewNotes(job, "Lockbox 4417");
   await addMemberAsFixture(job, lead.id);
   await addMemberAsFixture(job, crew.id);
   await addMemberAsFixture(await createJob("Field No Lead Job"), loneCrew.id);
@@ -32,6 +40,24 @@ test("crew see Today, the date and their job with the crew lead's phone", async 
   const card = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: "Field Maple Street" }) });
   await expect(card).toContainText("Pre-construction");
   await expect(card.getByRole("link", { name: /Lena Lead/ })).toHaveAttribute("href", "tel:7175550199");
+});
+
+// Spec 2026-12-13: crew read the job's work details and crew notes on their card.
+test("crew see the job's work details and crew notes", async ({ page }) => {
+  await signIn(page, crew);
+  const card = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: "Field Maple Street" }) });
+  await expect(card).toContainText("Work details");
+  await expect(card).toContainText("Gut and retile the hall bath");
+  await expect(card).toContainText("Crew notes");
+  await expect(card).toContainText("Lockbox 4417");
+});
+
+test("a job with neither shows no empty headings", async ({ page }) => {
+  await signIn(page, loneCrew);
+  const card = page.locator("section.panel-cut", { has: page.locator("h2", { hasText: "Field No Lead Job" }) });
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText("Work details");
+  await expect(card).not.toContainText("Crew notes");
 });
 
 test("the crew lead sees their card without a phone line for themselves", async ({ page }) => {

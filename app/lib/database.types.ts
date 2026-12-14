@@ -217,6 +217,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"job_crew_notes": {
+                  Row: {
+                    "body": string,"job_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"job_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "body"?: string,"job_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "job_crew_notes_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"job_members": {
                   Row: {
                     "added_by": string | null,"created_at": string,"id": string,"job_id": string,"job_role": Database["public"]['Enums']["job_role"],"removed_at": string | null,"removed_by": string | null,"sub_company_id": string | null,"user_id": string
@@ -251,14 +271,14 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"customer_id": string | null,"id": string,"lead_id": string | null,"name": string,"property_id": string | null,"status": string,"updated_at": string
+                    "created_at": string,"created_by": string | null,"customer_id": string | null,"id": string,"lead_id": string | null,"name": string,"property_id": string | null,"status": string,"updated_at": string,"work_details": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"id"?: string,"lead_id"?: string | null,"name": string,"property_id"?: string | null,"status"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"id"?: string,"lead_id"?: string | null,"name": string,"property_id"?: string | null,"status"?: string,"updated_at"?: string,"work_details"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"id"?: string,"lead_id"?: string | null,"name"?: string,"property_id"?: string | null,"status"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"id"?: string,"lead_id"?: string | null,"name"?: string,"property_id"?: string | null,"status"?: string,"updated_at"?: string,"work_details"?: string | null
                   }
                   Relationships: [
                     {
@@ -603,7 +623,7 @@ isOneToOne: false
 { Args: { "p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token": string }; Returns: string
                            },
 "create_job":
-{ Args: { "p_name": string,"p_site": Json,"p_status": string }; Returns: string
+{ Args: { "p_crew_notes"?: string,"p_name": string,"p_site": Json,"p_status": string,"p_work_details"?: string }; Returns: string
                            },
 "create_lead":
 { Args: { "p_address"?: Json,"p_customer"?: string,"p_customer_name"?: string,"p_description": string,"p_email"?: string,"p_next_step": string,"p_next_step_due": string,"p_owner": string,"p_phone"?: string,"p_property"?: string,"p_referred_by"?: string,"p_source": string,"p_source_note"?: string }; Returns: string
@@ -630,6 +650,9 @@ isOneToOne: false
 { Args: { "p_key": string }; Returns: boolean
                            },
 "is_job_member":
+{ Args: { "p_job": string }; Returns: boolean
+                           },
+"is_job_worker":
 { Args: { "p_job": string }; Returns: boolean
                            },
 "is_org_staff":
@@ -762,10 +785,13 @@ isOneToOne: false
 { Args: { "p_id": string }; Returns: undefined
                            },
 "save_job":
-{ Args: { "p_job": string,"p_name": string,"p_site": Json,"p_status": string }; Returns: string
+{ Args: { "p_crew_notes"?: string,"p_job": string,"p_name": string,"p_site": Json,"p_status": string,"p_work_details"?: string }; Returns: string
                            },
 "session_method_permitted":
 { Args: { "p_role": Database["public"]['Enums']["app_role"] }; Returns: boolean
+                           },
+"set_job_crew_notes":
+{ Args: { "p_job": string,"p_notes": string }; Returns: undefined
                            },
 "set_lead_next_step":
 { Args: { "p_due": string,"p_lead": string,"p_step": string }; Returns: undefined
@@ -784,6 +810,9 @@ isOneToOne: false
                            },
 "shares_job_with":
 { Args: { "p_user": string }; Returns: boolean
+                           },
+"trim_whitespace":
+{ Args: { "p": string }; Returns: string
                            },
 "update_site_visit":
 { Args: { "p_notes"?: string,"p_starts_at"?: string,"p_status": string,"p_visit": string }; Returns: undefined

@@ -3,6 +3,7 @@ import { data, Form, isRouteErrorResponse, Link, redirect, useActionData, useNav
 import { z } from "zod";
 import { JobPanelFrame } from "~/components/command/JobPanelFrame";
 import { JobSiteFields } from "~/components/command/JobSiteForm";
+import { JobTextFields, JobTextValues } from "~/components/command/JobTextFields";
 import { Panel } from "~/components/command/Panel";
 import { StatusBadge } from "~/components/command/StatusBadge";
 import { SettingField, SettingValue } from "~/components/settings/SettingsParts";
@@ -24,6 +25,7 @@ import {
   getJobDetail,
   getJobPin,
   JobActionError,
+  jobDetailsSchema,
   memberCandidates,
   removeMember,
   updateJob,
@@ -88,13 +90,21 @@ export async function action({ request, params }: Route.ActionArgs) {
   try {
     switch (input.intent) {
       case "update": {
+        const details = jobDetailsSchema.safeParse(Object.fromEntries(form));
+        if (!details.success) return reply({ form: formName, error: details.error.issues[0]?.message ?? "Check the work details." }, 400);
         const site = jobSiteSchema.safeParse(Object.fromEntries(form));
         if (!site.success) return reply({ form: formName, error: site.error.issues[0]?.message ?? "Check the address." }, 400);
         const stored = await getJobPin(session, jobId.data);
         if (stored === null) return reply({ form: formName, error: JOB_GONE }, 404);
         // The pin comes from the address unless the person placed it by hand (spec 2026-12-10 §4).
         const pin = await resolveJobPin(site.data, stored, (address) => geocodeAddress(address));
-        await updateJob(session, jobId.data, { name: input.name, status: input.status, ...pin.site, site_pin_source: pin.source });
+        await updateJob(session, jobId.data, {
+          name: input.name,
+          status: input.status,
+          ...details.data,
+          ...pin.site,
+          site_pin_source: pin.source,
+        });
         return reply({ form: formName, ok: pin.notice === null ? "Job saved." : PIN_NOTICES[pin.notice] });
       }
       case "add-member":
@@ -201,6 +211,7 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
                   ))}
                 </select>
               </SettingField>
+              <JobTextFields workDetails={job.workDetails} crewNotes={job.crewNotes} />
               {job.sharedWith > 0 && (
                 <p className="text-[13px] text-ink-muted">
                   {`This address belongs to the house, shared with ${String(job.sharedWith)} other ${
@@ -229,6 +240,7 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
             <div className="flex flex-col gap-3">
               <dl className="m-0 flex flex-col gap-3">
                 <SettingValue id="job-status" label="Status" value={jobStatusLabel(job.status)} />
+                <JobTextValues workDetails={job.workDetails} crewNotes={job.crewNotes} />
                 <SettingValue id="job-address" label="Address" value={address} />
                 <div data-testid="field-job-location" className="flex flex-col gap-0.5">
                   <dt className="text-sm text-ink-muted">Location</dt>

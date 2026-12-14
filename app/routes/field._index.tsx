@@ -1,10 +1,12 @@
 import { data } from "react-router";
+import { JobTextBlock } from "~/components/jobs/JobTextBlock";
 import { jobCardId, useOpenedJob } from "~/components/shell/useOpenedJob";
 import { requireArea } from "~/lib/auth/area-guard.server";
 import type { RequiredSession } from "~/lib/auth/session.server";
 import { getBrand } from "~/lib/brand.server";
 import { formatDay } from "~/lib/clock";
 import { jobStatusLabel } from "~/lib/jobs";
+import { myCrewNotes } from "~/lib/jobs.server";
 import { jobParam } from "~/lib/search-params";
 import { cn } from "~/lib/utils";
 import type { Route } from "./+types/field._index";
@@ -37,14 +39,23 @@ export async function loader({ request }: Route.LoaderArgs) {
   const session = await requireArea(request, "field");
   // RLS limits jobs to the ones this person is on.
   const [jobs, brand] = await Promise.all([
-    session.supabase.from("jobs").select("id, name, status").order("created_at", { ascending: false }),
+    session.supabase.from("jobs").select("id, name, status, work_details").order("created_at", { ascending: false }),
     getBrand(session.supabase),
   ]);
   if (jobs.error !== null) throw jobs.error;
   if (brand === null) throw data("The company isn't set up yet.", { status: 503, headers: session.headers });
-  const cards = await Promise.all(
-    jobs.data.map(async (job) => ({ id: job.id, name: job.name, status: job.status, lead: await crewLeadOf(session, job.id) })),
-  );
+  const [notes, leads] = await Promise.all([
+    myCrewNotes(session),
+    Promise.all(jobs.data.map((job) => crewLeadOf(session, job.id))),
+  ]);
+  const cards = jobs.data.map((job, i) => ({
+    id: job.id,
+    name: job.name,
+    status: job.status,
+    lead: leads[i] ?? null,
+    workDetails: job.work_details,
+    crewNotes: notes.get(job.id) ?? null,
+  }));
   // ?job=<id> from a "You were added to …" notification: that job's card is brought into view and marked.
   const opened = jobParam(new URL(request.url));
   return data({ day: formatDay(new Date(), brand.timeZone), cards, opened }, { headers: session.headers });
@@ -97,6 +108,8 @@ export default function FieldToday({ loaderData }: Route.ComponentProps) {
                     Crew lead: {card.lead.name} · {card.lead.phone}
                   </a>
                 ))}
+              {card.workDetails !== null && <JobTextBlock label="Work details" text={card.workDetails} />}
+              {card.crewNotes !== null && <JobTextBlock label="Crew notes" text={card.crewNotes} />}
             </div>
           </section>
         ))

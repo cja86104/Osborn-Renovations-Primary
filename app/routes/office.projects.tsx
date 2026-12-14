@@ -2,6 +2,7 @@ import { useState } from "react";
 import { data, Form, Link, redirect, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { JobSiteFields } from "~/components/command/JobSiteForm";
+import { JobTextFields } from "~/components/command/JobTextFields";
 import { Panel } from "~/components/command/Panel";
 import { ChevronIcon, LayersIcon } from "~/components/command/PanelIcons";
 import { StatusBadge } from "~/components/command/StatusBadge";
@@ -17,7 +18,7 @@ import { formatJobAddress } from "~/lib/job-site";
 import { geocodeAddress } from "~/lib/geocode.server";
 import { jobSiteSchema, resolveJobPin } from "~/lib/job-site.server";
 import { jobStatusLabel, NEW_JOB_STATUSES } from "~/lib/jobs";
-import { createJob, JobActionError, upcomingJobs } from "~/lib/jobs.server";
+import { createJob, JobActionError, jobDetailsSchema, upcomingJobs } from "~/lib/jobs.server";
 import { cn } from "~/lib/utils";
 import type { Route } from "./+types/office.projects";
 
@@ -49,12 +50,14 @@ export async function action({ request }: Route.ActionArgs) {
   const form = Object.fromEntries(await request.formData());
   const job = newJobSchema.safeParse(form);
   if (!job.success) return reply(job.error.issues[0]?.message ?? "Check the form.", 400);
+  const details = jobDetailsSchema.safeParse(form);
+  if (!details.success) return reply(details.error.issues[0]?.message ?? "Check the work details.", 400);
   const site = jobSiteSchema.safeParse(form);
   if (!site.success) return reply(site.error.issues[0]?.message ?? "Check the address.", 400);
   // The pin comes from the address unless the person placed it by hand (spec 2026-12-10 §4).
   const pin = await resolveJobPin(site.data, null, (address) => geocodeAddress(address));
   try {
-    const { id } = await createJob(session, { ...job.data, ...pin.site, site_pin_source: pin.source });
+    const { id } = await createJob(session, { ...job.data, ...details.data, ...pin.site, site_pin_source: pin.source });
     // A job saved without a pin opens with the reason (the panel reads `?pin=`).
     throw redirect(pin.notice === null ? `/office/jobs/${id}` : `/office/jobs/${id}?pin=${pin.notice}`, { headers: session.headers });
   } catch (error) {
@@ -104,6 +107,7 @@ export default function NewProjects({ loaderData }: Route.ComponentProps) {
                 ))}
               </select>
             </SettingField>
+            <JobTextFields workDetails={null} crewNotes={null} creating />
             <JobSiteFields site={site} companyView={companyView} pinSource={null} />
             {result?.error !== undefined && <FormMessage tone="error">{result.error}</FormMessage>}
             <div className="flex flex-wrap gap-2">

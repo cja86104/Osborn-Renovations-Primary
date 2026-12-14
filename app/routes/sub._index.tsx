@@ -7,6 +7,8 @@ import { NotificationsPanel } from "~/components/shell/NotificationsPanel";
 import { requireArea } from "~/lib/auth/area-guard.server";
 import { getBrand } from "~/lib/brand.server";
 import { jobCardId, useOpenedJob } from "~/components/shell/useOpenedJob";
+import { JobTextBlock } from "~/components/jobs/JobTextBlock";
+import { myCrewNotes } from "~/lib/jobs.server";
 import { latestNotifications } from "~/lib/notifications.server";
 import { jobParam } from "~/lib/search-params";
 import { cn } from "~/lib/utils";
@@ -19,16 +21,24 @@ export function meta() {
 export async function loader({ request }: Route.LoaderArgs) {
   const session = await requireArea(request, "sub");
   // RLS limits jobs to the ones this person's company is on.
-  const [jobs, brand, latest] = await Promise.all([
-    session.supabase.from("jobs").select("id, name, status").order("created_at", { ascending: false }),
+  const [jobs, brand, latest, notes] = await Promise.all([
+    session.supabase.from("jobs").select("id, name, status, work_details").order("created_at", { ascending: false }),
     getBrand(session.supabase),
     latestNotifications(session, 3),
+    myCrewNotes(session),
   ]);
   if (jobs.error !== null) throw jobs.error;
   if (brand === null) throw data("The company isn't set up yet.", { status: 503, headers: session.headers });
   // ?job=<id> from a "You were added to …" notification: that job's card is brought into view and marked.
   const opened = jobParam(new URL(request.url));
-  return data({ brand, jobs: jobs.data, latest, opened }, { headers: session.headers });
+  const cards = jobs.data.map((job) => ({
+    id: job.id,
+    name: job.name,
+    status: job.status,
+    workDetails: job.work_details,
+    crewNotes: notes.get(job.id) ?? null,
+  }));
+  return data({ brand, jobs: cards, latest, opened }, { headers: session.headers });
 }
 
 /**
@@ -56,8 +66,15 @@ export default function TradePartnerHome({ loaderData }: Route.ComponentProps) {
                 current={job.id === opened}
                 className={cn(job.id === opened && "border-accent bg-accent/10")}
               >
-                {/* The visit, scope and site notes for this job arrive with Phase 7 scheduling. */}
-                <p className="m-0 text-[15px] text-ink-muted">Your company is on this job.</p>
+                {/* Work details and crew notes (spec 2026-12-13); the visit and per-trade scope arrive with Phase 7. */}
+                {job.workDetails === null && job.crewNotes === null ? (
+                  <p className="m-0 text-[15px] text-ink-muted">Your company is on this job.</p>
+                ) : (
+                  <div className="flex flex-col gap-3 text-[15px] text-ink">
+                    {job.workDetails !== null && <JobTextBlock label="Work details" text={job.workDetails} />}
+                    {job.crewNotes !== null && <JobTextBlock label="Crew notes" text={job.crewNotes} />}
+                  </div>
+                )}
               </Panel>
             ))
           )}

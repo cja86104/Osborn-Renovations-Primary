@@ -1,7 +1,8 @@
 import type { AppRole, JobRole } from "~/lib/auth/roles";
 import type { ServerCtx } from "~/lib/auth/session.server";
 import type { JobSite, PinSource } from "~/lib/job-site";
-import { JOB_GONE, NEW_JOB_STATUSES } from "~/lib/jobs";
+import { z } from "zod";
+import { charCount, CREW_NOTES_MAX, JOB_GONE, NEW_JOB_STATUSES, WORK_DETAILS_MAX } from "~/lib/jobs";
 import { propertyShareCount, type PropertySite } from "~/lib/properties.server";
 
 /** A job action the database refused, with the reason people see. */
@@ -13,6 +14,29 @@ export class JobActionError extends Error {
     this.kind = kind;
   }
 }
+
+/** A job's work details (everyone on the job reads them) and crew notes (never the homeowner); null when empty (0033). */
+export type JobDetailsText = { workDetails: string | null; crewNotes: string | null };
+
+/**
+ * Optional text, trimmed; blank becomes null; at most `max` characters, counted as Postgres counts them. Line breaks
+ * are made LF first: a form posted before the page loads sends CRLF, which would count each break twice.
+ */
+function jobText(label: string, max: number) {
+  const limit = `${label}: use ${max.toLocaleString("en-US")} characters or fewer.`;
+  return z
+    .string()
+    .transform((value) => value.replace(/\r\n?/g, "\n").trim())
+    .optional()
+    .transform((value) => (value === undefined || value === "" ? null : value))
+    .refine((value) => value === null || charCount(value) <= max, { error: limit });
+}
+
+/** Work details and crew notes from the New job and job panel forms (spec 2026-12-13). */
+export const jobDetailsSchema = z.object({
+  workDetails: jobText("Work details", WORK_DETAILS_MAX),
+  crewNotes: jobText("Crew notes", CREW_NOTES_MAX),
+});
 
 export type JobMemberRow = {
   userId: string;
@@ -35,6 +59,9 @@ export type JobDetail = {
   propertyId: string | null;
   /** Other jobs and leads at the same house: they change too when this address is edited (Phase 2 spec §9a). */
   sharedWith: number;
+  /** What the homeowner wants done and the crew's site notes (0033); null when empty. */
+  workDetails: string | null;
+  crewNotes: string | null;
   /** The lead this job was won from (0026), and its homeowner invite if one is held until email is on. */
   lead: { id: string; heldInviteEmail: string | null } | null;
   members: JobMemberRow[];
@@ -105,20 +132,24 @@ export async function getJobDetail(ctx: ServerCtx, jobId: string): Promise<JobDe
   const { supabase } = ctx;
   const job = await supabase
     .from("jobs")
-    .select(`id, name, status, created_at, property_id, property:properties(${SITE_COLUMNS}), lead:leads!jobs_lead_id_fkey(id, invite_email, invite_held_at)`)
+    .select(
+      `id, name, status, created_at, property_id, work_details, property:properties(${SITE_COLUMNS}), lead:leads!jobs_lead_id_fkey(id, invite_email, invite_held_at)`,
+    )
     .eq("id", jobId)
     .maybeSingle();
   if (job.error !== null) throw job.error;
   if (job.data === null) return null;
   const propertyId = job.data.property_id;
 
-  const [memberships, files, invitations, sharedWith] = await Promise.all([
+  const [memberships, files, invitations, sharedWith, notes] = await Promise.all([
     supabase.from("job_members").select("user_id, job_role, sub_company_id, removed_at").eq("job_id", jobId),
     supabase.from("files").select("id", { count: "exact", head: true }).eq("job_id", jobId),
     supabase.from("invitations").select("id", { count: "exact", head: true }).eq("job_id", jobId),
     propertyId === null ? Promise.resolve(0) : propertyShareCount(ctx, propertyId, jobId),
+    supabase.from("job_crew_notes").select("body").eq("job_id", jobId).maybeSingle(),
   ]);
   if (memberships.error !== null) throw memberships.error;
+  if (notes.error !== null) throw notes.error;
   if (files.error !== null) throw files.error;
   if (invitations.error !== null) throw invitations.error;
 
@@ -167,6 +198,8 @@ export async function getJobDetail(ctx: ServerCtx, jobId: string): Promise<JobDe
     pinSource: source,
     propertyId,
     sharedWith,
+    workDetails: j.work_details,
+    crewNotes: notes.data?.body ?? null,
     lead: j.lead === null ? null : { id: j.lead.id, heldInviteEmail: j.lead.invite_held_at === null ? null : j.lead.invite_email },
     members,
     canDelete: j.status === "pre_construction" && memberships.data.length === 0 && files.count === 0 && invitations.count === 0,
@@ -180,15 +213,36 @@ export type SavedJobSite = PropertySite;
  * Saves name and status on the job, then the address and pin on its property (0024); reads each row back
  * (CLAUDE.md: success only when the row changed).
  */
-export async function updateJob(ctx: ServerCtx, jobId: string, input: { name: string; status: string } & SavedJobSite): Promise<void> {
-  const { name, status, ...site } = input;
-  // One transaction (save_job, 0028): the name, status and house are all saved, or none of them (final review #9).
-  const { error } = await ctx.supabase.rpc("save_job", { p_job: jobId, p_name: name, p_status: status, p_site: site });
+export async function updateJob(
+  ctx: ServerCtx,
+  jobId: string,
+  input: { name: string; status: string } & SavedJobSite & JobDetailsText,
+): Promise<void> {
+  const { name, status, workDetails, crewNotes, ...site } = input;
+  // One transaction (save_job, 0028/0033): the name, status, house, work details and crew notes are all saved, or none.
+  const { error } = await ctx.supabase.rpc("save_job", {
+    p_job: jobId,
+    p_name: name,
+    p_status: status,
+    p_site: site,
+    p_work_details: workDetails ?? undefined,
+    p_crew_notes: crewNotes ?? undefined,
+  });
   if (error !== null) refusal(error);
-  const check = await ctx.supabase.from("jobs").select("name, status").eq("id", jobId).maybeSingle();
+  const [check, notes] = await Promise.all([
+    ctx.supabase.from("jobs").select("name, status, work_details").eq("id", jobId).maybeSingle(),
+    ctx.supabase.from("job_crew_notes").select("body").eq("job_id", jobId).maybeSingle(),
+  ]);
   if (check.error !== null) throw check.error;
+  if (notes.error !== null) throw notes.error;
   if (check.data === null) throw new JobActionError("not_found", JOB_GONE);
-  if (check.data.name !== name.trim() || check.data.status !== status) throw new JobActionError("refused", "Nothing was saved. Try again.");
+  if (
+    check.data.name !== name.trim() ||
+    check.data.status !== status ||
+    check.data.work_details !== workDetails ||
+    (notes.data?.body ?? null) !== crewNotes
+  )
+    throw new JobActionError("refused", "Nothing was saved. Try again.");
 }
 
 export async function deleteJob(ctx: ServerCtx, jobId: string): Promise<void> {
@@ -239,20 +293,42 @@ export async function memberCandidates(ctx: ServerCtx, jobId: string): Promise<M
 /** Creates a job as the signed-in owner or office (0018 notifies the other org staff) and returns its id. */
 export async function createJob(
   ctx: ServerCtx,
-  input: { name: string; status: (typeof NEW_JOB_STATUSES)[number] } & SavedJobSite,
+  input: { name: string; status: (typeof NEW_JOB_STATUSES)[number] } & SavedJobSite & JobDetailsText,
 ): Promise<{ id: string }> {
-  const { name, status, ...site } = input;
-  // One transaction (create_job, 0029): the job and its house are both saved, or neither (deep review).
-  const { data, error } = await ctx.supabase.rpc("create_job", { p_name: name, p_status: status, p_site: site });
+  const { name, status, workDetails, crewNotes, ...site } = input;
+  // One transaction (create_job, 0029/0033): the job, its house, work details and crew notes are all saved, or none.
+  const { data, error } = await ctx.supabase.rpc("create_job", {
+    p_name: name,
+    p_status: status,
+    p_site: site,
+    p_work_details: workDetails ?? undefined,
+    p_crew_notes: crewNotes ?? undefined,
+  });
   if (error !== null) {
     if (error.code === "42501") throw new JobActionError("refused", "Only owner or office can create jobs.");
     throw new Error(error.message);
   }
   if (typeof data !== "string") throw new JobActionError("refused", "Nothing was saved. Try again.");
-  const created = await ctx.supabase.from("jobs").select("id").eq("id", data).maybeSingle();
+  const [created, notes] = await Promise.all([
+    ctx.supabase.from("jobs").select("id, work_details").eq("id", data).maybeSingle(),
+    ctx.supabase.from("job_crew_notes").select("body").eq("job_id", data).maybeSingle(),
+  ]);
   if (created.error !== null) throw created.error;
-  if (created.data === null) throw new JobActionError("refused", "Nothing was saved. Try again.");
+  if (notes.error !== null) throw notes.error;
+  if (created.data === null || created.data.work_details !== workDetails || (notes.data?.body ?? null) !== crewNotes)
+    throw new JobActionError("refused", "Nothing was saved. Try again.");
   return { id: created.data.id };
+}
+
+/**
+ * Every crew note this person may read, by job (0033: the row rule limits them to crew lead, crew and trade partners
+ * on the job). For the crew and trade partner homes, which list all of the person's jobs: no id list in the request,
+ * so the URL stays short however many jobs they have (review #4). Never called for owner, office or a homeowner.
+ */
+export async function myCrewNotes(ctx: ServerCtx): Promise<Map<string, string>> {
+  const { data, error } = await ctx.supabase.from("job_crew_notes").select("job_id, body");
+  if (error !== null) throw error;
+  return new Map(data.map((n) => [n.job_id, n.body]));
 }
 
 export type UpcomingJob = { id: string; name: string; status: string; site: JobSite; createdAt: string };
