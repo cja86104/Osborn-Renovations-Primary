@@ -6,9 +6,9 @@ import type { LeadCard, VisitRow } from "~/lib/leads.server";
 const PANEL = "panel-cut border border-line-strong bg-surface/90";
 
 /**
- * The phone home's lead panels (locked mockup Main, spec §7.1): New lead, the person's own next steps and visits due
- * today ("for you", overdue first, in red), and every open lead per stage with every overdue next step. Phones only;
- * the desktop Command Center keeps its mockup.
+ * The phone home's lead panels (spec §7.1): the person's own next steps and visits due today ("for you", overdue
+ * first, in red), every open lead per stage with every overdue next step, then New lead. They sit at the bottom of
+ * the phone home, below the job panels (Chris, 13 Dec 2026). Phones only; the desktop Command Center keeps its mockup.
  */
 export function LeadsHomePanels({
   nextSteps,
@@ -28,15 +28,7 @@ export function LeadsHomePanels({
   const now = new Date(nowIso);
   const items = nextSteps.length + visitsToday.length;
   return (
-    <div className="order-0 flex flex-col gap-4 lg:hidden">
-      <Link
-        to="/office/leads/new"
-        className="panel-cut flex min-h-14 items-center justify-center gap-2.5 bg-accent text-[18px] font-semibold text-accent-ink"
-      >
-        <PlusIcon className="size-[22px]" />
-        New lead
-      </Link>
-
+    <div className="order-4 flex flex-col gap-4 lg:hidden">
       <section className={PANEL} aria-labelledby="next-steps-today">
         <div className="flex items-baseline justify-between border-b border-line px-3.5 py-3">
           <h2 id="next-steps-today" className="m-0 font-heading text-[19px] font-semibold">
@@ -121,6 +113,15 @@ export function LeadsHomePanels({
           </li>
         </ul>
       </section>
+
+      {/* Same look as the Leads board's New lead button. */}
+      <Link
+        to="/office/leads/new"
+        className="panel-cut flex min-h-11 items-center gap-2 self-end bg-accent px-4 font-semibold text-accent-ink"
+      >
+        <PlusIcon />
+        New lead
+      </Link>
     </div>
   );
 }

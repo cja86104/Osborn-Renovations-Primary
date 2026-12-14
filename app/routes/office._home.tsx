@@ -91,7 +91,7 @@ export default function CommandCenterHome({ loaderData }: Route.ComponentProps) 
       <div inert={jobOpen} className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         {/* The title bar shows "Command Center"; this gives the page its heading for screen readers. */}
         <h1 className="sr-only">Command Center</h1>
-        {/* Phones: New lead, next steps today and lead counts first (locked mockup Main, Phase 2). */}
+        {/* Phones: next steps today, lead counts and New lead come last, after the job panels (Chris, 13 Dec 2026). */}
         <LeadsHomePanels
           nextSteps={leads.nextSteps}
           visitsToday={leads.visitsToday}
@@ -100,7 +100,7 @@ export default function CommandCenterHome({ loaderData }: Route.ComponentProps) 
           timeZone={leads.timeZone}
           nowIso={nowIso}
         />
-        {/* Phone order follows the mockup: notifications, map, recent jobs, job status. */}
+        {/* Phone order: notifications, map, recent jobs, job status, then the lead panels. */}
         <div id="job-map" className="panel-cut order-2 min-w-0 scroll-mt-40 border border-line-strong bg-surface/60 lg:order-1">
           <JobMapStage mapView={mapView} jobs={pinned} />
         </div>
