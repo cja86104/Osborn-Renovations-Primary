@@ -423,6 +423,7 @@ The owner sees every job and every crew on one board, and can see at a glance wh
 ### Subs
 
 - A sub directory: company, trade, contacts, rates, COI and W-9 status (Phase 11), performance notes.
+- Each company's main contact, phone, email, address and private office notes exist from 14 Dec 2026 (spec `docs/superpowers/specs/2026-12-14-trade-partner-details-design.md`, migration 0034); office notes are owner and office only. Rates, COI, W-9 and a multi-person contacts list are still to come.
 - Subs are invited per job and see only their scope, dates and documents.
 - Subs confirm or decline dates in the app; office is notified either way.
 
@@ -641,7 +642,7 @@ This is a fresh repo with its own new schema. Before any SQL is written, the sch
 
 | Area | Tables |
 | --- | --- |
-| Foundation | profiles, company_settings, job_members, audit_log, notifications, notification_prefs, files |
+| Foundation | profiles, company_settings, sub_companies (with contact details, 0034), sub_company_notes, job_members, audit_log, notifications, notification_prefs, files |
 | CRM | customers, properties, leads, lead_activities, site_visits, lead_sources |
 | Estimating | cost_items, cost_codes, assemblies, assembly_items, estimate_templates, estimates, estimate_versions, estimate_sections, estimate_options, estimate_lines |
 | Contracts | contracts, contract_templates, contract_versions, signatures, document_deliveries |
@@ -822,6 +823,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 11 Dec 2026 | Row rules check the signed-in person once per query on every table (migration 0032): all six no-argument helpers (`auth.uid`, `app_role`, `is_org_staff`, `is_staff`, `current_sub_company`, `company_today`), Phase 1 tables and the public-site upload rule included; who can read or write what is unchanged. `files_select` stays as it was, since wrapping it would make Postgres refuse every upload (infinite recursion through `files_insert`) | Chris | Security; Data model |
 | 13 Dec 2026 | Phone home: the lead panels (Next steps today, lead counts) move from the top to the bottom, after Recent jobs and Job status, and the New lead button goes below them at the size and look of the Leads board's New lead button (was a full-width 56 px button at the top) | Chris | Phase 2 · Leads and CRM |
 | 13 Dec 2026 | Jobs get work details (what the homeowner wants done, no prices; owner and office write it; crew, trade partners and the homeowner read it) and crew notes (owner and office write; crew and trade partners read; never the homeowner, enforced in Postgres). Set on New job and the job panel; a won lead's "What's the job" fills the work details. New elements on the crew Today cards, the trade partner home cards (replacing "Your company is on this job." when either is set) and the homeowner portal home (spec `docs/superpowers/specs/2026-12-13-job-work-details-design.md`, migration 0033) | Chris | Phase 7 · Jobs; Data model; Locked decisions (Visual system) |
+| 14 Dec 2026 | Trade partner companies get a main contact, phone, email and address (owner and office write; the company's own people can read their row) and office notes only owner and office can read; set on Add company and a new Edit company on each card, which also makes name and trade editable (spec `docs/superpowers/specs/2026-12-14-trade-partner-details-design.md`, migration 0034) | Chris | Phase 7 · Subs; Data model |
 
 ## Optional client work after the core
 

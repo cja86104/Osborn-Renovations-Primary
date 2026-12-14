@@ -260,7 +260,8 @@ describe("org staff notifications (0018)", () => {
     const actorId = await person("office");
     const watcher = await person("owner");
     const actor = await as(actorId);
-    const { rows } = await actor.query<{ id: string }>("insert into public.sub_companies (name, trade) values ('Keystone Plumbing', 'Plumbing') returning id");
+    // Companies are added through save_trade_partner since 0034 (no direct insert grant).
+    const { rows } = await actor.query<{ id: string }>("select public.save_trade_partner(p_name => 'Keystone Plumbing', p_trade => 'Plumbing') as id");
     const id = rows[0]?.id;
     await actor.query("update public.sub_companies set status = 'removed' where id = $1", [id]);
     await actor.query("update public.sub_companies set status = 'active' where id = $1", [id]);
@@ -300,7 +301,7 @@ describe("review fixes (0019)", () => {
     const longName = "N".repeat(160);
     const created = await actor.query<{ id: string }>("insert into public.jobs (name) values ($1) returning id", [longName]);
     expect(created.rows).toHaveLength(1);
-    const company = await actor.query<{ id: string }>("insert into public.sub_companies (name) values ($1) returning id", [longName]);
+    const company = await actor.query<{ id: string }>("select public.save_trade_partner(p_name => $1) as id", [longName]);
     const companyId = company.rows[0]?.id;
     await actor.query("update public.sub_companies set status = 'removed' where id = $1", [companyId]);
     await actor.query("update public.sub_companies set status = 'active' where id = $1", [companyId]);

@@ -509,17 +509,37 @@ isOneToOne: false
                   ]
                 },"sub_companies": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"name": string,"status": string,"trade": string | null,"updated_at": string
+                    "address_line1": string | null,"address_line2": string | null,"city": string | null,"contact_name": string | null,"created_at": string,"created_by": string | null,"email": string | null,"id": string,"name": string,"phone": string | null,"postal_code": string | null,"region": string | null,"status": string,"trade": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"status"?: string,"trade"?: string | null,"updated_at"?: string
+                    "address_line1"?: string | null,"address_line2"?: string | null,"city"?: string | null,"contact_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"id"?: string,"name": string,"phone"?: string | null,"postal_code"?: string | null,"region"?: string | null,"status"?: string,"trade"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"status"?: string,"trade"?: string | null,"updated_at"?: string
+                    "address_line1"?: string | null,"address_line2"?: string | null,"city"?: string | null,"contact_name"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"id"?: string,"name"?: string,"phone"?: string | null,"postal_code"?: string | null,"region"?: string | null,"status"?: string,"trade"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
+                  ]
+                },"sub_company_notes": {
+                  Row: {
+                    "body": string,"sub_company_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"sub_company_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "body"?: string,"sub_company_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sub_company_notes_sub_company_id_fkey"
+      columns: ["sub_company_id"]
+isOneToOne: true
+      referencedRelation: "sub_companies"
+      referencedColumns: ["id"]
+    }
                   ]
                 }
           }
@@ -786,6 +806,9 @@ isOneToOne: false
                            },
 "save_job":
 { Args: { "p_crew_notes"?: string,"p_job": string,"p_name": string,"p_site": Json,"p_status": string,"p_work_details"?: string }; Returns: string
+                           },
+"save_trade_partner":
+{ Args: { "p_company"?: string,"p_details"?: Json,"p_name"?: string,"p_notes"?: string,"p_trade"?: string }; Returns: string
                            },
 "session_method_permitted":
 { Args: { "p_role": Database["public"]['Enums']["app_role"] }; Returns: boolean

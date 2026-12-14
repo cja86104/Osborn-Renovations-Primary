@@ -23,6 +23,7 @@ let idleSub: TestIdentity;
 let removable: string;
 let idle: string;
 let officeTarget: string;
+let editable: string;
 
 test.beforeAll(async () => {
   await ensureCompanySettings();
@@ -31,6 +32,10 @@ test.beforeAll(async () => {
   removable = await createSubCompany(`Keystone Plumbing ${RUN}`, "Plumbing");
   idle = await createSubCompany(`Idle Electric ${RUN}`, "Electrical");
   officeTarget = await createSubCompany(`Office Tile ${RUN}`, "Tile");
+  // Its own company, marked not on a project, so the edit test can check the status survives a save.
+  editable = await createSubCompany(`Edit Masonry ${RUN}`, "Masonry");
+  const marked = await adminClient().from("sub_companies").update({ status: "inactive" }).eq("id", editable).select("id");
+  if (marked.error !== null || marked.data.length !== 1) throw new Error("could not mark the edit fixture not on a project");
   removableSub = await createIdentity({ role: "sub", subCompanyId: removable, displayName: `Ray Removable ${RUN}` });
   idleSub = await createIdentity({ role: "sub", subCompanyId: idle, displayName: `Ida Idle ${RUN}` });
   await addMemberAsFixture(await createJob(`Partners Kitchen ${RUN}`), removableSub.id);
@@ -78,6 +83,79 @@ test("adding a company lists it under Active", async ({ page }, testInfo) => {
   if (data !== null) trackSubCompany(data.id);
   expect(data).toMatchObject({ trade: "Roofing", status: "active" });
   await expect(card(page, `New Roofing ${RUN}`)).toContainText("Roofing");
+});
+
+// Spec 2026-12-14: a company's contact details and office notes, on Add company and on its card.
+test("adding a company with its details shows them on its card", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await openTradePartners(page, false, "active");
+  await page.getByRole("button", { name: "Add company" }).click();
+  await page.getByLabel("Company name").fill(`Detail Plumbing ${RUN}`);
+  await page.getByLabel("Trade").fill("Plumbing");
+  await page.getByLabel("Main contact").fill("Pat Rivera");
+  await page.getByLabel("Phone").fill("717.555.0148");
+  await page.getByLabel("Email").fill("Office@Detail.example");
+  await page.getByLabel("Street address").fill("221 Walnut Bottom Rd");
+  await page.getByLabel("City or town").fill("Mechanicsburg");
+  await page.getByLabel("State").fill("PA");
+  await page.getByLabel("ZIP").fill("17055");
+  await page.getByLabel("Office notes").fill("Slow to call back");
+  await page.getByRole("button", { name: "Add company" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(`Detail Plumbing ${RUN} added.`);
+  const added = card(page, `Detail Plumbing ${RUN}`);
+  await expect(added).toContainText("Pat Rivera");
+  await expect(added.getByRole("link", { name: "(717) 555-0148" })).toHaveAttribute("href", "tel:+17175550148");
+  await expect(added.getByRole("link", { name: "office@detail.example" })).toHaveAttribute("href", "mailto:office@detail.example");
+  await expect(added).toContainText("221 Walnut Bottom Rd, Mechanicsburg, PA 17055");
+  await expect(added).toContainText("Slow to call back");
+  const { data } = await adminClient().from("sub_companies").select("phone, email").eq("name", `Detail Plumbing ${RUN}`).single();
+  expect(data).toEqual({ phone: "7175550148", email: "office@detail.example" });
+});
+
+test("editing a company saves its phone and notes and keeps its status", async ({ page }) => {
+  await signInThroughUi(page, office);
+  await openTradePartners(page, false, "inactive");
+  const before = card(page, `Edit Masonry ${RUN}`);
+  await before.getByRole("button", { name: "Edit" }).click();
+  await before.getByLabel("Phone").fill("(717) 555-0199");
+  await before.getByLabel("Office notes").fill("Call before noon");
+  await before.getByRole("button", { name: "Save company" }).click();
+  const after = card(page, `Edit Masonry ${RUN}`);
+  await expect(after).toContainText("Saved.");
+  await expect(after.getByRole("link", { name: "(717) 555-0199" })).toBeVisible();
+  await expect(after).toContainText("Call before noon");
+  const { data } = await adminClient().from("sub_companies").select("phone, status").eq("id", editable).single();
+  expect(data).toEqual({ phone: "7175550199", status: "inactive" });
+  // Reopening shows a clean form, not the last "Saved." (review M4).
+  await after.getByRole("button", { name: "Edit" }).click();
+  await expect(after.getByLabel("Phone")).toHaveValue("(717) 555-0199");
+  await expect(after.locator("form").getByText("Saved.")).toHaveCount(0);
+  // While editing, the status buttons are out of the way (review M5).
+  await expect(after.getByRole("button", { name: "Remove" })).toHaveCount(0);
+  // A refused save keeps what was typed and says why, in the form (review M3).
+  await after.getByLabel("Phone").fill("555");
+  await after.getByLabel("Main contact").fill("Sam Ortiz");
+  await after.getByRole("button", { name: "Save company" }).click();
+  await expect(after.getByRole("alert")).toHaveText("Use a 10-digit phone number.");
+  await expect(after.getByLabel("Phone")).toHaveValue("555");
+  await expect(after.getByLabel("Main contact")).toHaveValue("Sam Ortiz");
+  // Cancel, then the Remove dialog doesn't carry the edit's error (review M4).
+  await after.getByRole("button", { name: "Cancel" }).click();
+  await after.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("dialog")).not.toContainText("Use a 10-digit phone number.");
+  await page.getByRole("dialog").getByRole("button", { name: "Keep" }).click();
+});
+
+test("a company added with its details closes the Add panel, so a second click can't add it twice (review M6)", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await openTradePartners(page, false, "active");
+  await page.getByRole("button", { name: "Add company" }).click();
+  await page.getByLabel("Company name").fill(`Once Only ${RUN}`);
+  await page.getByRole("button", { name: "Add company" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(`Once Only ${RUN} added.`);
+  await expect(page.getByLabel("Company name")).toHaveCount(0);
+  const { data } = await adminClient().from("sub_companies").select("id").eq("name", `Once Only ${RUN}`);
+  expect(data ?? []).toHaveLength(1);
 });
 
 test("removing a company signs its person out on their next request, and Add back restores their job", async ({ page, browser }) => {
