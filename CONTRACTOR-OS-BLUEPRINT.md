@@ -282,7 +282,7 @@ Estimates are built from the contractor's own costs, so the numbers are theirs a
 
 **Built in two signed-off parts (Chris, 14 Dec 2026):** 3A, the office side (cost library, assemblies, templates, the phone-first estimate builder and frozen versions; spec `docs/superpowers/specs/2026-12-14-phase-3a-estimating-design.md`), then 3B (sending, the homeowner's proposal page and PDF, expiry, acceptance, and Win carrying the accepted proposal).
 
-**Status (14 Dec 2026):** 3A **in progress**: built (migration 0035; Cost library, estimate builder, Estimate cards on the lead and job panels; handoff `docs/superpowers/handoffs/2026-12-14-phase-3a-handoff.md`) and waiting on Chris's database and browser test runs and phone check before acceptance. 3B **planned**.
+**Status (15 Dec 2026):** 3A **accepted** (Chris, 15 Dec 2026, after his phone check on the Vercel preview; migrations 0035 and 0036; Cost library, estimate builder, Estimate cards on the lead and job panels; handoff `docs/superpowers/handoffs/2026-12-14-phase-3a-handoff.md`). 3B **in progress**: design choices are made with Chris before any build.
 
 ### Cost library (owner and office)
 
@@ -852,6 +852,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 15 Dec 2026 | The cost library (codes, items, assemblies, templates) is among the AI assistant's first tool tasks when it is set up in Phase 13; it uses the screen's database functions and every change waits for a confirm tap | Chris | Phase 13 · First tool tasks |
 | 15 Dec 2026 | Staff pay: the owner enters each staff member's real pay (Hourly, Daily, Weekly, Monthly, Yearly salary, Per job or contract) when inviting or adding them, and changes it on People › Staff; only owners see it. Wherever the app needs what a person costs it uses that pay, else the role's labor rate. Payroll stays in QuickBooks; estimates still price labor by role (migration 0037) | Chris | Phase 1 · People |
 | 15 Dec 2026 | Add staff: the owner can put a staff member in without sending an invitation; they are active at once and sign in by email link, and People shows NO SIGN-IN YET with Send sign-in email until they do (migration 0037) | Chris | Phase 1 · People |
+| 15 Dec 2026 | Phase 3A signed off after Chris's phone check on the Vercel preview (the acceptance check in the 3A handoff: a three-option kitchen estimate from assemblies, two saved versions with the first unchanged, Win showing the estimate on the job panel). Phase 3B (the homeowner side) starts, with design choices made with Chris before any build | Chris | Phase 3 · Estimating and proposals |
 
 ## Optional client work after the core
 
