@@ -14,7 +14,8 @@ export type NavIconKey =
   | "projects"
   | "trade-partners"
   | "leads"
-  | "site-visits";
+  | "site-visits"
+  | "library";
 
 export type NavItem = { label: string; to: string; icon: NavIconKey; badge?: "new" };
 
@@ -53,13 +54,15 @@ export function navItemsFor(role: AppRole, flags: { hasUnread: boolean; hasUnrea
   }
 }
 
-/** The account menu: notifications and account in the role's own area, People for owner and office, Settings for the owner. */
+/** The account menu: notifications and account in the role's own area, People and Cost library for owner and office, Settings for the owner. */
 export function menuItemsFor(role: AppRole, flags: { hasUnread: boolean }): NavItem[] {
   const home = homePathFor(role);
   const notifications: NavItem = { label: "Notifications", to: `${home}/notifications`, icon: "notifications" };
   const items: NavItem[] = [flags.hasUnread ? { ...notifications, badge: "new" } : notifications];
   // People (staff, homeowners, invitations) sits in the menu for owner and office (spec 2026-12-09 §5.4).
   if (role === "owner" || role === "office") items.push({ label: "People", to: "/office/people", icon: "people" });
+  // The Cost library (Phase 3A) sits beside People for owner and office (Chris, 14 Dec 2026; locked mockup Panels).
+  if (role === "owner" || role === "office") items.push({ label: "Cost library", to: "/office/library", icon: "library" });
   items.push({ label: "Account", to: `${home}/account`, icon: "account" });
   if (role === "owner") items.push({ label: "Settings", to: "/office/settings", icon: "settings" });
   return items;

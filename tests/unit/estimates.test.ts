@@ -1,15 +1,33 @@
 import { describe, expect, it } from "vitest";
 import type { ServerCtx } from "~/lib/auth/session.server";
-import { canonicalDraft, draftTotals, type Draft, type DraftLine } from "~/lib/estimates";
+import {
+  blankLine,
+  canonicalDraft,
+  draftDiffersFromVersion,
+  draftsEqual,
+  draftTotals,
+  editedAgoText,
+  draftOnReload,
+  formatWholeCents,
+  newOptionName,
+  percentText,
+  quantityText,
+  withClientKeys,
+  type Draft,
+  type DraftLine,
+} from "~/lib/estimates";
 import {
   EstimateError,
   copyVersionToDraft,
   draftSchema,
   estimateErrorFor,
+  estimateSummaryForJob,
+  estimateSummaryForLead,
   libraryLines,
   loadEstimate,
   loadVersion,
   saveDraft,
+  renameTemplate,
   saveTemplate,
   saveVersion,
   startEstimate,
@@ -864,5 +882,135 @@ describe("libraryLines wording", () => {
   it("does not say a read saved nothing", async () => {
     const { ctx } = fakeCtx({}, () => ({ data: [] }));
     await expect(libraryLines(ctx, { itemId: ID, qtyMilli: 1 })).rejects.toThrow("Couldn't add those lines. Try again.");
+  });
+});
+
+describe("builder helpers (Task 9)", () => {
+  it("quantityText shows thousandths as typed", () => {
+    expect(quantityText(12500)).toBe("12.5");
+    expect(quantityText(1000)).toBe("1");
+    expect(quantityText(1)).toBe("0.001");
+    expect(quantityText(30000)).toBe("30");
+    expect(quantityText(0)).toBe("0");
+  });
+  it("percentText shows basis points as a percent", () => {
+    expect(percentText(2500)).toBe("25%");
+    expect(percentText(1225)).toBe("12.25%");
+    expect(percentText(1250)).toBe("12.5%");
+    expect(percentText(0)).toBe("0%");
+  });
+  it("blankLine makes an item, an allowance or a credit with the rules the database keeps", () => {
+    expect(blankLine("item", 2500)).toMatchObject({ kind: "item", itemKind: "material", unit: "each", qtyMilli: 1000, unitCostCents: 0, markupBps: 2500 });
+    expect(blankLine("item", null)).toMatchObject({ markupBps: 0 });
+    expect(blankLine("allowance", 2500)).toMatchObject({ kind: "allowance", itemKind: null, unit: "lump_sum", qtyMilli: 1000, markupBps: 0 });
+    expect(blankLine("credit", 2500)).toMatchObject({ kind: "credit", itemKind: null, unit: "lump_sum", qtyMilli: 1000, markupBps: 0 });
+  });
+  it("newOptionName names options Good, Better, Best", () => {
+    expect(newOptionName(0)).toBe("Good");
+    expect(newOptionName(1)).toBe("Better");
+    expect(newOptionName(2)).toBe("Best");
+  });
+});
+
+describe("estimate summaries for the lead and job panels (Task 10)", () => {
+  const JOB = "1d7a3c1e-2f4b-4c6d-9e8f-0a1b2c3d4e5f";
+  // A draft that says exactly what version 1 (versionTables) says.
+  const tables = (over: Row = {}, lines: Row[] = [lineRow("o1", 0, { unit_cost_cents: 100, markup_bps: 2000, cost_code_id: CODE })]) => ({
+    ...versionTables(),
+    estimates: [{ id: ID, lead_id: ID2, job_id: JOB, title: "Kitchen", exclusions: "Paint", notes: null, draft_saved_at: STAMP, ...over }],
+    estimate_sections: [{ id: "s1", estimate_id: ID, name: "Demo", sort: 0, recommended_option_id: "o1" }],
+    estimate_options: [{ id: "o1", section_id: "s1", name: "Standard", sort: 0 }],
+    estimate_lines: lines,
+  });
+
+  it("gives the latest version; a draft that says the same has no changes, whatever its stamp", async () => {
+    const { ctx } = fakeCtx(tables({ draft_saved_at: "2026-12-20T10:00:00.000Z" }));
+    expect(await estimateSummaryForLead(ctx, ID2)).toMatchObject({ estimateId: ID, leadId: ID2, draftChanged: false, latest: { number: 1, priceCents: 120, costCents: 100 } });
+  });
+  it("a draft that says something else has changes", async () => {
+    const { ctx } = fakeCtx(tables({ notes: "Call first" }));
+    expect((await estimateSummaryForLead(ctx, ID2))?.draftChanged).toBe(true);
+  });
+  it("no version yet: latest is null and a draft with lines counts as changed; with no line it doesn't", async () => {
+    const noVersion = fakeCtx({ ...tables(), estimate_versions: [] });
+    expect(await estimateSummaryForLead(noVersion.ctx, ID2)).toMatchObject({ latest: null, draftChanged: true });
+    const empty = fakeCtx({ ...tables({}, []), estimate_versions: [] });
+    expect((await estimateSummaryForLead(empty.ctx, ID2))?.draftChanged).toBe(false);
+  });
+  it("no estimate, or a bad id: null, and a bad id asks nothing", async () => {
+    const none = fakeCtx({ estimates: [] });
+    expect(await estimateSummaryForLead(none.ctx, ID2)).toBeNull();
+    const bad = fakeCtx({ estimates: [] });
+    expect(await estimateSummaryForLead(bad.ctx, "not-an-id")).toBeNull();
+    expect(bad.requests).toHaveLength(0);
+  });
+  it("the job's estimate is found by the job", async () => {
+    const { ctx } = fakeCtx(tables());
+    expect(await estimateSummaryForJob(ctx, JOB)).toMatchObject({ leadId: ID2, latest: { number: 1 } });
+  });
+});
+
+describe("builder helpers (final review fixes)", () => {
+  it("client keys never count as a change and are never posted", () => {
+    const keyed = withClientKeys(kitchen());
+    expect(draftsEqual(keyed, kitchen())).toBe(true);
+    expect(JSON.stringify(canonicalDraft(keyed))).not.toContain("clientKey");
+    const keys = keyed.sections.flatMap((s) => [s.clientKey, ...s.options.flatMap((o) => o.lines.map((l) => l.clientKey))]);
+    expect(keys.every((k) => typeof k === "string" && k !== "")).toBe(true);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+  it("a draft differs from a version as the database's comparison does: no lines is never a change", () => {
+    const draft = kitchen();
+    expect(draftDiffersFromVersion(draft, kitchen())).toBe(false);
+    expect(draftDiffersFromVersion({ ...draft, notes: "Call first" }, kitchen())).toBe(true);
+    expect(draftDiffersFromVersion(draft, null)).toBe(true);
+    const empty: Draft = { ...draft, sections: draft.sections.map((s) => ({ ...s, options: s.options.map((o) => ({ ...o, lines: [] })) })) };
+    expect(draftDiffersFromVersion(empty, kitchen())).toBe(false);
+    expect(draftDiffersFromVersion(empty, null)).toBe(false);
+  });
+  it("whole dollars drop zero cents only", () => {
+    expect(formatWholeCents(1370000)).toBe("$13,700");
+    expect(formatWholeCents(1370050)).toBe("$13,700.50");
+    expect(formatWholeCents(-35000)).toBe("-$350");
+  });
+  it("edited time reads in minutes within the hour, and null after it", () => {
+    const now = "2026-12-14T15:00:00.000Z";
+    expect(editedAgoText("2026-12-14T14:59:40Z", now)).toBe("just now");
+    expect(editedAgoText("2026-12-14T14:56:00+00:00", now)).toBe("4 min ago");
+    expect(editedAgoText("2026-12-14T14:00:00Z", now)).toBeNull();
+    expect(editedAgoText("not a time", now)).toBeNull();
+  });
+});
+
+describe("renameTemplate (final review I-9: templates are edited in the library)", () => {
+  it("keeps the template's sections and changes its name and trade, read back", async () => {
+    const draft = draftSchema.parse(kitchen());
+    const row = { id: ID, name: "Kitchen mid-range", trade: "Carpentry", body: bodyJson(draft.sections) };
+    const { ctx, rpcCalls } = fakeCtx({ estimate_templates: [row] }, () => ({ data: ID }));
+    await expect(renameTemplate(ctx, ID, " Kitchen mid-range ", "Carpentry")).resolves.toBe(ID);
+    expect(rpcCalls[0]?.name).toBe("save_estimate_template");
+    expect(rpcCalls[0]?.args.p_id).toBe(ID);
+    expect(rpcCalls[0]?.args.p_name).toBe("Kitchen mid-range");
+    expect(JSON.stringify(rpcCalls[0]?.args.p_body)).toBe(JSON.stringify(row.body));
+  });
+  it("a template that is gone says so and saves nothing", async () => {
+    const { ctx, rpcCalls } = fakeCtx({ estimate_templates: [] }, () => ({ data: ID }));
+    await expect(renameTemplate(ctx, ID, "Kitchen", "")).rejects.toThrow("That template no longer exists. Reload the page.");
+    expect(rpcCalls).toHaveLength(0);
+  });
+});
+
+describe("draftOnReload (what the builder shows when the database's draft changes)", () => {
+  const stored = kitchen();
+  const typed = { ...kitchen(), title: "Typed after Save" };
+  it("keeps the screen when it already says what is stored", () => {
+    expect(draftOnReload(withClientKeys(stored), stored, null)).toBe("keep");
+  });
+  it("keeps edits typed after this screen's own save (the stored draft is what it posted)", () => {
+    expect(draftOnReload(typed, stored, stored)).toBe("keep");
+  });
+  it("takes the stored draft when it is someone else's, or not what was posted", () => {
+    expect(draftOnReload(typed, stored, null)).toBe("take");
+    expect(draftOnReload(typed, stored, { ...kitchen(), notes: "Something else" })).toBe("take");
   });
 });

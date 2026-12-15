@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop estimate builder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&display=swap">
+<style>
+body{margin:0;background:#0A1220}
+a{color:#C9A46A}a:hover{color:#E2C48E}
+.cut{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.num{font-family:'Chakra Petch',sans-serif;font-variant-numeric:tabular-nums}
+.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{font:500 10px 'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#A8A090;text-align:left;padding:6px 10px;border-bottom:1px solid #3B3424}
+.t td{padding:8px 10px;border-bottom:1px solid #1F2A3C}
+.t .r{text-align:right;font-family:'Chakra Petch',sans-serif}
+</style>
+</helmet>
+<div style="min-height:900px;box-sizing:border-box;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif;display:flex">
+  <nav aria-label="Main" style="flex:none;width:84px;border-right:1px solid #6E5B3B;background:#0F1A2C;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0">
+    <a href="#" style="width:68px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#A8A090;text-decoration:none;font-size:11px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/></svg>Job map</a>
+    <a href="#" aria-current="page" style="width:68px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid #C9A46A;background:#15243A;color:#EEE7D8;text-decoration:none;font-size:11px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C9A46A" stroke-width="1.6" aria-hidden="true"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></svg>Leads</a>
+    <a href="#" style="width:68px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#A8A090;text-decoration:none;font-size:11px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6"/></svg>Projects</a>
+    <a href="#" style="width:68px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#A8A090;text-decoration:none;font-size:11px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c1-4 3-6 6-6s5 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6"/></svg>Partners</a>
+  </nav>
+  <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+    <header style="padding:14px 28px;border-bottom:1px solid #3B3424;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+      <div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:2px">
+        <span class="hud" style="font-size:10px;color:#A8A090">Leads › Dana Miller › Estimate</span>
+        <h1 style="margin:0;font-family:'Playfair Display',serif;font-style:italic;font-weight:500;font-size:28px">Kitchen remodel</h1>
+      </div>
+      <span class="hud" style="font-size:10px;color:#0A1220;background:#C9A46A;padding:3px 8px">Draft · unsaved changes since v2</span>
+      <a href="#" style="min-height:44px;padding:0 14px;display:flex;align-items:center;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none;font-size:14px">Save as template</a>
+      <button style="min-height:44px;padding:0 18px;border:1px solid #6E5B3B;background:transparent;color:#EEE7D8;font:500 14px 'Hanken Grotesk',sans-serif">Save draft</button>
+      <button class="cut" style="min-height:44px;padding:0 22px;border:0;background:#C9A46A;color:#0A1220;font:600 14px 'Hanken Grotesk',sans-serif">Save version</button>
+    </header>
+    <div style="flex:1;padding:20px 28px;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+      <main style="flex:999 1 640px;min-width:0;display:flex;flex-direction:column;gap:14px">
+        <section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B">
+          <div style="padding:12px 14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:1px solid #3B3424">
+            <h2 style="margin:0;font-family:'Playfair Display',serif;font-size:21px;font-weight:600;flex:1">Cabinets</h2>
+            <div role="tablist" aria-label="Cabinet options" style="display:flex;gap:6px">
+              <button role="tab" aria-selected="false" style="min-height:40px;padding:0 14px;border:1px solid #3B3424;background:transparent;color:#A8A090;font:500 13px 'Hanken Grotesk',sans-serif">Good · <span class="num">$8,400</span></button>
+              <button role="tab" aria-selected="true" style="min-height:40px;padding:0 14px;border:1px solid #C9A46A;background:#15243A;color:#EEE7D8;font:600 13px 'Hanken Grotesk',sans-serif">Better ★ · <span class="num">$11,950</span></button>
+              <button role="tab" aria-selected="false" style="min-height:40px;padding:0 14px;border:1px solid #3B3424;background:transparent;color:#A8A090;font:500 13px 'Hanken Grotesk',sans-serif">Best · <span class="num">$16,800</span></button>
+              <button aria-label="Option settings" style="min-height:40px;width:40px;border:1px solid #3B3424;background:transparent;color:#A8A090">⋯</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto">
+          <table class="t">
+            <thead><tr><th>Line</th><th>Code</th><th style="text-align:right">Qty</th><th>Unit</th><th style="text-align:right">Unit cost</th><th style="text-align:right">Markup</th><th style="text-align:right">Price</th></tr></thead>
+            <tbody>
+              <tr><td>Shaker cabinets, maple <span class="hud" style="margin-left:6px;font-size:9px;color:#C9A46A;border:1px solid #6E5B3B;padding:1px 5px">Special order</span></td><td class="num" style="color:#A8A090">06-CAB</td><td class="r">32</td><td>linear ft</td><td class="r">$245.00</td><td class="r">25%</td><td class="r">$9,800.00</td></tr>
+              <tr><td>Cabinet install <span style="color:#A8A090;font-size:12px">· Crew lead rate</span></td><td class="num" style="color:#A8A090">06-CAB</td><td class="r">24</td><td>hour</td><td class="r">$62.00</td><td class="r">25%</td><td class="r">$1,860.00</td></tr>
+              <tr><td>Hardware allowance <span class="hud" style="margin-left:6px;font-size:9px;color:#C9A46A;border:1px solid #6E5B3B;padding:1px 5px">Allowance</span></td><td class="num" style="color:#A8A090">06-CAB</td><td class="r">1</td><td>lump sum</td><td class="r">$290.00</td><td class="r">0%</td><td class="r">$290.00</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <div style="display:flex;gap:8px;padding:10px 14px">
+            <a href="#" class="cut" style="min-height:42px;padding:0 16px;display:flex;align-items:center;gap:8px;background:#C9A46A;color:#0A1220;text-decoration:none;font-weight:600;font-size:14px">Add from library</a>
+            <a href="#" style="min-height:42px;padding:0 16px;display:flex;align-items:center;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none;font-size:14px">Add line</a>
+            <span class="num" style="margin-left:auto;align-self:center;font-size:13px;color:#A8A090">Better: cost $9,618.00 · price $11,950.00</span>
+          </div>
+        </section>
+        <section class="cut" style="background:#0F1A2C;border:1px solid #3B3424">
+          <div style="padding:12px 14px;display:flex;align-items:center;gap:14px;border-bottom:1px solid #3B3424">
+            <h2 style="margin:0;font-family:'Playfair Display',serif;font-size:21px;font-weight:600;flex:1">Demolition &amp; haul-away</h2>
+            <span class="hud" style="font-size:10px;color:#A8A090">Fixed scope</span>
+          </div>
+          <table class="t">
+            <tbody>
+              <tr><td>Tear-out and haul-away</td><td class="num" style="color:#A8A090">02-DEM</td><td class="r">1</td><td>lump sum</td><td class="r">$1,440.00</td><td class="r">25%</td><td class="r">$1,800.00</td></tr>
+              <tr><td>Credit · homeowner keeps the existing range <span class="hud" style="margin-left:6px;font-size:9px;color:#0A1220;background:#8FB3A0;padding:1px 5px">Credit</span></td><td></td><td class="r">1</td><td>lump sum</td><td class="r"></td><td class="r">—</td><td class="r" style="color:#8FB3A0">−$350.00</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+          <a href="#" style="min-height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;border:1px solid #3B3424;background:#0F1A2C;color:#EEE7D8;text-decoration:none"><span style="flex:1;font-weight:600">Countertops <span style="font-weight:400;color:#A8A090;font-size:13px">· Better ★ of 3</span></span><span class="num">$4,680.00</span></a>
+          <a href="#" style="min-height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;border:1px solid #3B3424;background:#0F1A2C;color:#EEE7D8;text-decoration:none"><span style="flex:1;font-weight:600">Backsplash tile <span style="font-weight:400;color:#A8A090;font-size:13px">· allowance</span></span><span class="num">$2,400.00</span></a>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+          <div style="display:flex;flex-direction:column;gap:6px"><label for="ex" class="hud" style="font-size:10px;color:#A8A090">Exclusions</label><textarea id="ex" rows="3" style="box-sizing:border-box;padding:10px 12px;border:1px solid #6E5B3B;background:#0F1A2C;color:#EEE7D8;font:400 14px 'Hanken Grotesk',sans-serif;resize:vertical">Appliances, electrical panel upgrade, painting outside the kitchen.</textarea></div>
+          <div style="display:flex;flex-direction:column;gap:6px"><label for="nt" class="hud" style="font-size:10px;color:#A8A090">Notes (office only)</label><textarea id="nt" rows="3" style="box-sizing:border-box;padding:10px 12px;border:1px solid #6E5B3B;background:#0F1A2C;color:#EEE7D8;font:400 14px 'Hanken Grotesk',sans-serif;resize:vertical">Cabinet lead time 6 weeks; confirm before scheduling.</textarea></div>
+        </div>
+      </main>
+      <aside style="flex:1 1 300px;max-width:380px;display:flex;flex-direction:column;gap:14px">
+        <section class="cut" style="background:#0F1A2C;border:1px solid #C9A46A;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+          <span class="hud" style="font-size:10px;color:#A8A090">Price · recommended</span>
+          <span class="num" style="font-size:34px;font-weight:600">$20,130.00</span>
+          <dl style="margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px">
+            <dt style="color:#A8A090">Cost</dt><dd class="num" style="margin:0;text-align:right">$16,104.00</dd>
+            <dt style="color:#A8A090">Markup</dt><dd class="num" style="margin:0;text-align:right">$4,026.00</dd>
+            <dt style="color:#A8A090">Margin</dt><dd class="num" style="margin:0;text-align:right">20.0%</dd>
+            <dt style="color:#A8A090">After overhead (10%)</dt><dd class="num" style="margin:0;text-align:right">10.0%</dd>
+            <dt style="color:#A8A090">All options</dt><dd class="num" style="margin:0;text-align:right">$14,050 – $27,200</dd>
+          </dl>
+          <span style="font-size:12px;color:#A8A090">Owner and office only. The homeowner never sees cost or margin.</span>
+        </section>
+        <section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B">
+          <h2 style="margin:0;padding:12px 14px;font-family:'Playfair Display',serif;font-size:18px;font-weight:600;border-bottom:1px solid #3B3424">Versions</h2>
+          <ul style="list-style:none;margin:0;padding:0">
+            <li style="padding:10px 14px;border-bottom:1px solid #3B3424;display:flex;gap:10px;align-items:center"><span class="num" style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid #C9A46A;color:#C9A46A;font-weight:600">v2</span><div style="flex:1"><div style="font-weight:600;font-size:14px">After the second walk-through</div><div class="num" style="font-size:12px;color:#A8A090">Today 2:41 PM · John · $19,780.00</div></div><a href="#" style="font-size:13px">Open</a></li>
+            <li style="padding:10px 14px;display:flex;gap:10px;align-items:center"><span class="num" style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid #3B3424;color:#A8A090;font-weight:600">v1</span><div style="flex:1"><div style="font-weight:600;font-size:14px">First walk-through</div><div class="num" style="font-size:12px;color:#A8A090">Dec 12 · John · $18,940.00</div></div><a href="#" style="font-size:13px">Open</a></li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

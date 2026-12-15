@@ -19,10 +19,12 @@ export default [
     route("leads", "routes/office.leads.tsx"),
     route("leads/new", "routes/office.leads.new.tsx"),
     route("leads/:leadId", "routes/office.leads.$leadId.tsx"),
+    route("leads/:leadId/estimate", "routes/office.leads.$leadId.estimate.tsx"),
     route("site-visits", "routes/office.site-visits.tsx"),
     route("projects", "routes/office.projects.tsx"),
     route("trade-partners", "routes/office.trade-partners.tsx"),
     route("people", "routes/office.people.tsx"),
+    route("library", "routes/office.library.tsx"),
     route("notifications", "routes/office.notifications.tsx"),
     route("account", "routes/office.account.tsx"),
     route("settings", "routes/office.settings.tsx", [

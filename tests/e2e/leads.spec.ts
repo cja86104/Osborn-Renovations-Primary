@@ -5,7 +5,14 @@ import type { Database } from "~/lib/database.types";
 import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings } from "../integration/support/company";
 import { createIdentity, disposeIdentities, type TestIdentity } from "../integration/support/identities";
-import { createLeadFixture, disposeLeads, trackLead } from "../integration/support/leads";
+import {
+  createLeadFixture,
+  createTemplateFixture,
+  disposeLeads,
+  disposeTemplates,
+  estimateWithVersionFixture,
+  trackLead,
+} from "../integration/support/leads";
 import { signInThroughUi } from "./support/auth";
 
 const RUN = crypto.randomUUID().slice(0, 8);
@@ -18,6 +25,10 @@ let moveLeadId = "";
 let rewinLeadId = "";
 let archiveLeadId = "";
 let deleteLeadId = "";
+let blankEstimateLead = "";
+let templateEstimateLead = "";
+let versionLead = "";
+let templateId = "";
 let savedSettings: Database["public"]["Tables"]["company_lead_settings"]["Row"] | null = null;
 
 test.beforeAll(async () => {
@@ -49,6 +60,12 @@ test.beforeAll(async () => {
   rewinLeadId = (await createLeadFixture({ name: `Rewin Shaw ${RUN}`, ownerId: office.id, description: "Siding" })).leadId;
   archiveLeadId = (await createLeadFixture({ name: `Archive Ford ${RUN}`, ownerId: office.id, phone: "7175550191" })).leadId;
   deleteLeadId = (await createLeadFixture({ name: `Delete Grant ${RUN}`, ownerId: office.id, phone: "7175550192" })).leadId;
+  // Phase 3A: start an estimate blank and from a template, and a lead whose estimate has a saved version.
+  blankEstimateLead = (await createLeadFixture({ name: `Blank Estimate Hale ${RUN}`, ownerId: office.id, stage: "contacted", description: "Deck" })).leadId;
+  templateEstimateLead = (await createLeadFixture({ name: `Template Estimate Cho ${RUN}`, ownerId: office.id, description: "Roof" })).leadId;
+  versionLead = (await createLeadFixture({ name: `Version Estimate Park ${RUN}`, ownerId: office.id, description: "Kitchen" })).leadId;
+  templateId = await createTemplateFixture(`Roof basic ${RUN}`, 1_000_000);
+  await estimateWithVersionFixture(office, versionLead, templateId);
   // Archive and Delete need the customer's leads closed: mark these two lost (fixture writes, no one notified).
   for (const id of [archiveLeadId, deleteLeadId]) {
     const lost = await adminClient()
@@ -66,7 +83,8 @@ test.afterAll(async () => {
     const { error } = await adminClient().from("company_lead_settings").update(savedSettings).eq("id", true);
     if (error !== null) failures.push(`restore lead settings: ${error.message}`);
   }
-  for (const run of [disposeLeads, disposeIdentities]) {
+  // Leads with estimates are removed through the owner's delete_customer (0035), before the identities go.
+  for (const run of [() => disposeLeads(owner), disposeTemplates, disposeIdentities]) {
     try {
       await run();
     } catch (error) {
@@ -268,4 +286,44 @@ test("the owner deletes a customer for good after typing their name", async ({ p
   await expect(page.getByText("Customer deleted.")).toBeVisible();
   const gone = await adminClient().from("customers").select("id").eq("id", lead.data.customer_id);
   expect(gone.data).toHaveLength(0);
+});
+
+test("Start estimate (blank or from a template) opens the builder and moves the lead to Estimating", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "one run is enough: the database decides");
+  await signInThroughUi(page, office);
+  await page.goto(`/office/leads/${blankEstimateLead}`);
+  const card = page.getByRole("region", { name: "Estimate" });
+  await expect(card).toContainText("Starting moves the lead to Estimating.");
+  await card.getByRole("button", { name: "Start blank estimate" }).click();
+  await expect(page).toHaveURL(new RegExp(`/office/leads/${blankEstimateLead}/estimate$`), { timeout: 15_000 });
+  const blank = await adminClient().from("leads").select("stage").eq("id", blankEstimateLead).single();
+  expect(blank.data?.stage).toBe("estimating");
+
+  await page.goto(`/office/leads/${templateEstimateLead}`);
+  await page.getByLabel("Or start from a template").selectOption({ label: `Roof basic ${RUN}` });
+  await page.getByRole("button", { name: "Start from template" }).click();
+  await expect(page).toHaveURL(new RegExp(`/office/leads/${templateEstimateLead}/estimate$`), { timeout: 15_000 });
+  // The line is drawn twice (phone sentence, desktop row); one copy is visible.
+  await expect(page.getByText(`Roof basic ${RUN} material`).filter({ visible: true }).first()).toBeVisible();
+  const fromTemplate = await adminClient().from("leads").select("stage").eq("id", templateEstimateLead).single();
+  expect(fromTemplate.data?.stage).toBe("estimating");
+
+  // Started once: the lead's card now opens the estimate instead of offering Start.
+  await page.goto(`/office/leads/${templateEstimateLead}`);
+  await expect(page.getByRole("button", { name: "Start blank estimate" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open estimate" })).toBeVisible();
+});
+
+test("the lead panel shows the latest version and recommended total", async ({ page }) => {
+  await signInThroughUi(page, office);
+  await page.goto(`/office/leads/${versionLead}`);
+  const card = page.getByRole("region", { name: "Estimate" });
+  await expect(card).toContainText("Version 1");
+  await expect(card).toContainText("Recommended");
+  // $10,000.00 cost at 25% markup.
+  await expect(card).toContainText("$12,500.00");
+  await expect(card).toContainText("margin 20.0%");
+  await expect(card).not.toContainText("Draft has unsaved changes");
+  await card.getByRole("link", { name: "Open estimate" }).click();
+  await expect(page).toHaveURL(new RegExp(`/office/leads/${versionLead}/estimate$`));
 });

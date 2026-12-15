@@ -65,17 +65,19 @@ describe("navItemsFor (rail and phone bar: one tile per delivered phase screen)"
 });
 
 describe("menuItemsFor (account menu)", () => {
-  it("owner: Notifications, People, Account, Settings", () => {
-    expect(labels(menuItemsFor("owner", { hasUnread: false }))).toEqual(["Notifications", "People", "Account", "Settings"]);
+  it("owner: Notifications, People, Cost library, Account, Settings", () => {
+    expect(labels(menuItemsFor("owner", { hasUnread: false }))).toEqual(["Notifications", "People", "Cost library", "Account", "Settings"]);
     expect(paths(menuItemsFor("owner", { hasUnread: false }))).toEqual([
       "/office/notifications",
       "/office/people",
+      "/office/library",
       "/office/account",
       "/office/settings",
     ]);
+    expect(menuItemsFor("owner", { hasUnread: false }).find((i) => i.label === "Cost library")?.icon).toBe("library");
   });
-  it("office: Notifications, People, Account (no Settings)", () => {
-    expect(labels(menuItemsFor("office", { hasUnread: false }))).toEqual(["Notifications", "People", "Account"]);
+  it("office: Notifications, People, Cost library, Account (no Settings)", () => {
+    expect(labels(menuItemsFor("office", { hasUnread: false }))).toEqual(["Notifications", "People", "Cost library", "Account"]);
     expect(menuItemsFor("office", { hasUnread: false }).find((i) => i.label === "People")?.to).toBe("/office/people");
   });
   it("field, trade partners and homeowners: Notifications and Account in their own area, no People or Settings", () => {

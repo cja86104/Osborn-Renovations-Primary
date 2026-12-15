@@ -58,6 +58,12 @@ const PATHS: Record<LineIconKey, ReactNode> = {
       <path d="M8.5 14.5l2.4 2.4 4.6-4.6" />
     </>
   ),
+  library: (
+    <>
+      {/* Cost library: a tall column of items beside a short stack, as the locked mockup's menu glyph. */}
+      <path d="M4 5h6v14H4zM14 5h6v6h-6zM14 15h6v4h-6" />
+    </>
+  ),
   people: (
     <>
       <circle cx="9" cy="8" r="3.2" />

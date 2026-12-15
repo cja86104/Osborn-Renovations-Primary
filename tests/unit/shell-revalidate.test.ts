@@ -14,4 +14,10 @@ describe("revalidateAroundNotifications", () => {
     expect(revalidateAroundNotifications({ currentUrl: at("/portal"), nextUrl: at("/portal/account"), defaultShouldRevalidate: false })).toBe(false);
     expect(revalidateAroundNotifications({ currentUrl: at("/portal"), nextUrl: at("/portal/account"), defaultShouldRevalidate: true })).toBe(true);
   });
+  it("doesn't reload the shell after an action that only reads (the estimate builder's Add from library)", () => {
+    const formData = new FormData();
+    formData.set("intent", "add-lines");
+    const url = at("/office/leads/x/estimate");
+    expect(revalidateAroundNotifications({ currentUrl: url, nextUrl: url, defaultShouldRevalidate: true, formData })).toBe(false);
+  });
 });

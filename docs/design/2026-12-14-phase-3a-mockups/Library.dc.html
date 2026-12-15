@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone cost library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&display=swap">
+<style>
+body{margin:0;background:#0A1220}
+a{color:#C9A46A}a:hover{color:#E2C48E}
+.cut{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.num{font-family:'Chakra Petch',sans-serif;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif;display:flex;flex-direction:column">
+  <header style="padding:12px 14px;border-bottom:1px solid #3B3424;display:flex;align-items:center;gap:10px">
+    <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+      <span class="hud" style="font-size:10px;color:#A8A090">Osborn Renovations</span>
+      <h1 style="margin:0;font-family:'Playfair Display',serif;font-style:italic;font-weight:500;font-size:24px">Cost library</h1>
+    </div>
+    <button aria-label="Account menu" style="width:40px;height:40px;border-radius:50%;border:1px solid #C9A46A;background:#15243A;color:#EEE7D8;font:600 14px 'Hanken Grotesk',sans-serif">JO</button>
+  </header>
+  <nav aria-label="Library sections" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid #3B3424">
+    <a href="#" aria-current="page" style="min-height:46px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#EEE7D8;text-decoration:none;border-bottom:2px solid #C9A46A">Items</a>
+    <a href="#" style="min-height:46px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#A8A090;text-decoration:none">Assemblies</a>
+    <a href="#" style="min-height:46px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#A8A090;text-decoration:none">Templates</a>
+    <a href="#" style="min-height:46px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#A8A090;text-decoration:none">Cost codes</a>
+  </nav>
+  <div style="padding:10px 14px;display:flex;flex-direction:column;gap:8px">
+    <label for="s" style="position:absolute;width:1px;height:1px;overflow:hidden">Search items</label>
+    <input id="s" placeholder="Search name, code or description" style="min-height:46px;box-sizing:border-box;padding:0 12px;border:1px solid #6E5B3B;background:#0F1A2C;color:#EEE7D8;font:500 15px 'Hanken Grotesk',sans-serif">
+    <div style="display:flex;gap:6px;overflow:hidden">
+      <button aria-pressed="true" style="flex:none;min-height:36px;padding:0 12px;border:1px solid #C9A46A;background:#15243A;color:#EEE7D8;font:500 13px 'Hanken Grotesk',sans-serif">All trades</button>
+      <button aria-pressed="false" style="flex:none;min-height:36px;padding:0 12px;border:1px solid #3B3424;background:transparent;color:#A8A090;font:500 13px 'Hanken Grotesk',sans-serif">Kitchen</button>
+      <button aria-pressed="false" style="flex:none;min-height:36px;padding:0 12px;border:1px solid #3B3424;background:transparent;color:#A8A090;font:500 13px 'Hanken Grotesk',sans-serif">Bath</button>
+      <button aria-pressed="false" style="flex:none;min-height:36px;padding:0 12px;border:1px solid #3B3424;background:transparent;color:#A8A090;font:500 13px 'Hanken Grotesk',sans-serif">Roofing</button>
+      <button aria-pressed="false" style="flex:none;min-height:36px;padding:0 12px;border:1px solid #3B3424;background:transparent;color:#A8A090;font:500 13px 'Hanken Grotesk',sans-serif">Flooring</button>
+    </div>
+    <div style="height:3px;background:#1B2840;position:relative"><div style="position:absolute;left:0;top:0;height:3px;width:62%;background:#6E5B3B"></div></div>
+  </div>
+  <div style="padding:0 14px 6px;display:flex;justify-content:space-between;align-items:center">
+    <span class="hud" style="font-size:10px;color:#A8A090">48 items</span>
+    <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#A8A090"><input type="checkbox" style="width:18px;height:18px;accent-color:#C9A46A">Show archived</label>
+  </div>
+  <ul style="list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow:hidden;border-top:1px solid #3B3424">
+    <li><a href="ItemForm.dc.html" style="padding:10px 14px;border-bottom:1px solid #3B3424;display:flex;gap:10px;align-items:center;color:#EEE7D8;text-decoration:none">
+      <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">Architectural shingles, 30-yr</div><div style="font-size:12px;color:#A8A090">Material · Roofing · <span class="num">07-ROF</span></div></div>
+      <div style="text-align:right"><div class="num" style="font-size:14px">$128.00</div><div style="font-size:11px;color:#A8A090">per square · 25%</div></div></a></li>
+    <li><a href="ItemForm.dc.html" style="padding:10px 14px;border-bottom:1px solid #3B3424;display:flex;gap:10px;align-items:center;color:#EEE7D8;text-decoration:none">
+      <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">Cabinet install</div><div style="font-size:12px;color:#A8A090">Labor · Kitchen · <span class="num">06-CAB</span></div></div>
+      <div style="text-align:right"><div class="num" style="font-size:14px">Crew lead</div><div style="font-size:11px;color:#A8A090">per hour · default</div></div></a></li>
+    <li><a href="ItemForm.dc.html" style="padding:10px 14px;border-bottom:1px solid #3B3424;display:flex;gap:10px;align-items:center;color:#EEE7D8;text-decoration:none">
+      <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">Dumpster, 20-yard</div><div style="font-size:12px;color:#A8A090">Equipment · <span class="num">01-GEN</span></div></div>
+      <div style="text-align:right"><div class="num" style="font-size:14px">$495.00</div><div style="font-size:11px;color:#A8A090">each · 15%</div></div></a></li>
+    <li><a href="ItemForm.dc.html" style="padding:10px 14px;border-bottom:1px solid #3B3424;display:flex;gap:10px;align-items:center;color:#EEE7D8;text-decoration:none">
+      <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">LVP flooring, 20 mil</div><div style="font-size:12px;color:#A8A090">Material · Flooring · <span class="num">09-FLR</span></div></div>
+      <div style="text-align:right"><div class="num" style="font-size:14px">$3.85</div><div style="font-size:11px;color:#A8A090">per sq ft · 30%</div></div></a></li>
+    <li><a href="ItemForm.dc.html" style="padding:10px 14px;border-bottom:1px solid #3B3424;display:flex;gap:10px;align-items:center;color:#EEE7D8;text-decoration:none">
+      <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">Plumber, rough-in</div><div style="font-size:12px;color:#A8A090">Subcontract · Bath · <span class="num">15-PLB</span></div></div>
+      <div style="text-align:right"><div class="num" style="font-size:14px">$1,850.00</div><div style="font-size:11px;color:#A8A090">lump sum · 10%</div></div></a></li>
+    <li><a href="ItemForm.dc.html" style="padding:10px 14px;border-bottom:1px solid #3B3424;display:flex;gap:10px;align-items:center;color:#EEE7D8;text-decoration:none">
+      <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">Building permit, residential</div><div style="font-size:12px;color:#A8A090">Permit or fee · <span class="num">01-PRM</span></div></div>
+      <div style="text-align:right"><div class="num" style="font-size:14px">$240.00</div><div style="font-size:11px;color:#A8A090">each · 0%</div></div></a></li>
+  </ul>
+  <div style="padding:10px 14px 14px;border-top:1px solid #6E5B3B;background:#0F1A2C">
+    <a href="ItemForm.dc.html" class="cut" style="min-height:50px;display:flex;align-items:center;justify-content:center;gap:8px;background:#C9A46A;color:#0A1220;text-decoration:none;font-weight:600;font-size:16px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add item</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

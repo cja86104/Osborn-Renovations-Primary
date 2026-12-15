@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { data, Form, Link, redirect, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { IconLink, overdueLabel, PhoneIcon } from "~/components/leads/LeadParts";
+import { LeadEstimateCard } from "~/components/estimate/EstimateCard";
 import { LeadPhotos } from "~/components/leads/LeadPhotos";
 import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
@@ -9,6 +10,8 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { fieldClass, Input } from "~/components/ui/input";
 import { requireArea } from "~/lib/auth/area-guard.server";
 import { getCompanyPublic } from "~/lib/company.server";
+import { listTemplates } from "~/lib/cost-library.server";
+import { EstimateError, estimateSummaryForLead, startEstimate } from "~/lib/estimates.server";
 import { getFileUrl } from "~/lib/files/upload.server";
 import { createSupabaseAdminClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
 import { formatJobAddress } from "~/lib/job-site";
@@ -72,20 +75,26 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const id = z.uuid().safeParse(params.leadId);
   if (!id.success) throw data("Lead not found", { status: 404, headers: session.headers });
   const now = new Date();
-  const [lead, owners, company, settings] = await Promise.all([
+  const [lead, owners, company, settings, estimate] = await Promise.all([
     getLead(session, id.data, now),
     ownerChoices(session),
     getCompanyPublic(session.supabase),
     getLeadSettings(session),
+    estimateSummaryForLead(session, id.data),
   ]);
   if (lead === null) throw data("Lead not found", { status: 404, headers: session.headers });
   const photos = await Promise.all(
     lead.photos.map(async (p) => ({ id: p.id, url: p.thumbId === null ? null : await getFileUrl(session, p.thumbId) })),
   );
   const pin = pinNoticeSchema.safeParse(new URL(request.url).searchParams.get("pin"));
+  // Templates are read only while the lead can still start an estimate (open, none yet).
+  const open = lead.stage !== "won" && lead.stage !== "lost";
+  const templates = estimate === null && open ? await listTemplates(session) : [];
   return data(
     {
       lead,
+      estimate,
+      templates,
       owners,
       photos,
       timeZone: company?.timezone ?? "America/New_York",
@@ -100,6 +109,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 type Reply = { intent: string; error?: string; ok?: string };
+
+/** Start estimate: blank, or from a template (spec 2026-12-14). */
+const startEstimateSchema = z.object({ templateId: z.uuid({ error: "Choose a template." }).optional() });
 
 /** The lead's customer, read with the signed-in person's own access; a missing lead is refused as gone. */
 async function customerOfLead(session: { supabase: AppSupabaseClient }, leadId: string): Promise<string> {
@@ -190,6 +202,12 @@ export async function action({ request, params }: Route.ActionArgs) {
         const { photosLeft } = await deleteCustomer(session, createSupabaseAdminClient(), await customerOf(leadId), v.data.confirmName);
         throw redirect(`/office/leads?deleted=${photosLeft > 0 ? "photos" : "done"}`, { headers: session.headers });
       }
+      case "start-estimate": {
+        const v = startEstimateSchema.safeParse(form);
+        if (!v.success) return bad(v.error.issues);
+        await startEstimate(session, leadId, v.data.templateId);
+        return redirect(`/office/leads/${leadId}/estimate`, { headers: session.headers });
+      }
       case "reopen": {
         const v = reopenSchema.safeParse(form);
         if (!v.success) return bad(v.error.issues);
@@ -201,13 +219,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   } catch (error) {
     if (error instanceof LeadActionError) return reply({ intent, error: error.message }, error.kind === "not_found" ? 404 : 409);
+    if (error instanceof EstimateError) return reply({ intent, error: error.message }, 409);
     throw error;
   }
 }
 
 /** Lead panel (locked mockup LeadPanel, spec §7.4–§7.5). */
 export default function LeadPage({ loaderData }: Route.ComponentProps) {
-  const { lead, owners, photos, timeZone, nowIso, messagesOn, pinNotice, canDeleteCustomer } = loaderData;
+  const { lead, estimate, templates, owners, photos, timeZone, nowIso, messagesOn, pinNotice, canDeleteCustomer } = loaderData;
   const now = new Date(nowIso);
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
@@ -581,6 +600,14 @@ export default function LeadPage({ loaderData }: Route.ComponentProps) {
         </div>
 
         <div className="flex min-w-0 flex-[1_1_26rem] flex-col gap-4">
+          <LeadEstimateCard
+            summary={estimate}
+            leadId={lead.id}
+            open={open}
+            templates={templates}
+            busy={busy}
+            message={result?.intent === "start-estimate" ? result : null}
+          />
           <section className={BOX}>
             <LeadPhotos leadId={lead.id} photos={photos} />
           </section>

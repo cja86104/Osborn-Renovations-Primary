@@ -6,6 +6,7 @@ import { JobSiteFields } from "~/components/command/JobSiteForm";
 import { JobTextFields, JobTextValues } from "~/components/command/JobTextFields";
 import { Panel } from "~/components/command/Panel";
 import { StatusBadge } from "~/components/command/StatusBadge";
+import { JobEstimateCard } from "~/components/estimate/EstimateCard";
 import { SettingField, SettingValue } from "~/components/settings/SettingsParts";
 import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
@@ -15,6 +16,7 @@ import { requireArea } from "~/lib/auth/area-guard.server";
 import { roleLabel } from "~/lib/auth/roles";
 import { formatDate } from "~/lib/clock";
 import { getCompanyPublic, getMapView } from "~/lib/company.server";
+import { estimateSummaryForJob } from "~/lib/estimates.server";
 import { formatJobAddress } from "~/lib/job-site";
 import { geocodeAddress } from "~/lib/geocode.server";
 import { jobSiteSchema, PIN_NOTICES, pinNoticeSchema, resolveJobPin } from "~/lib/job-site.server";
@@ -30,6 +32,7 @@ import {
   removeMember,
   updateJob,
 } from "~/lib/jobs.server";
+import type { AppSupabaseClient } from "~/lib/supabase/server.server";
 import { cn } from "~/lib/utils";
 import type { Route } from "./+types/office.jobs.$jobId";
 
@@ -47,19 +50,32 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const session = await requireArea(request, "office");
   const jobId = jobIdParam.safeParse(params.jobId);
   if (!jobId.success) notFound();
-  const [job, candidates, companyView, company] = await Promise.all([
+  const [job, candidates, companyView, company, estimate] = await Promise.all([
     getJobDetail(session, jobId.data),
     memberCandidates(session, jobId.data),
     getMapView(session.supabase),
     getCompanyPublic(session.supabase),
+    estimateSummaryForJob(session, jobId.data),
   ]);
   if (job === null) notFound();
   // Written on the server in the company's time zone, so the browser shows the same text.
-  const createdLabel = formatDate(new Date(job.createdAt), company?.timezone ?? "UTC");
+  const timeZone = company?.timezone ?? "UTC";
+  const createdLabel = formatDate(new Date(job.createdAt), timeZone);
+  const latest = estimate?.latest ?? null;
+  const estimateSaved = latest === null ? null : await savedText(session, latest.savedAt, latest.savedBy, timeZone);
   // New projects sends `?pin=<reason>` when the new job was saved without a pin (spec 2026-12-10 §4).
   const pin = pinNoticeSchema.safeParse(new URL(request.url).searchParams.get("pin"));
   const pinNotice = pin.success ? PIN_NOTICES[pin.data] : null;
-  return data({ job, candidates, companyView, createdLabel, pinNotice }, { headers: session.headers });
+  return data({ job, candidates, companyView, createdLabel, pinNotice, estimate, estimateSaved }, { headers: session.headers });
+}
+
+/** "Dec 16, 2026 · John Osborn" for the estimate card; the date alone when the saver's login is gone. */
+async function savedText(session: { supabase: AppSupabaseClient }, savedAt: string, savedBy: string | null, timeZone: string): Promise<string> {
+  const date = formatDate(new Date(savedAt), timeZone);
+  if (savedBy === null) return date;
+  const { data: person, error } = await session.supabase.from("profiles").select("display_name").eq("id", savedBy).maybeSingle();
+  if (error !== null) throw error;
+  return person === null ? date : `${date} · ${person.display_name}`;
 }
 
 const nameSchema = z.string().trim().min(1, { error: "Give the job a name." }).max(160, { error: "Use 160 characters or fewer." });
@@ -134,7 +150,7 @@ export default function JobPanel({ loaderData }: Route.ComponentProps) {
 }
 
 function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loaderData"] }) {
-  const { job, candidates, companyView, createdLabel, pinNotice } = loaderData;
+  const { job, candidates, companyView, createdLabel, pinNotice, estimate, estimateSaved } = loaderData;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -357,6 +373,7 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
             </Button>
           </Form>
         </Panel>
+        {estimate !== null && <JobEstimateCard summary={estimate} savedText={estimateSaved} />}
       </div>
     </JobPanelFrame>
   );

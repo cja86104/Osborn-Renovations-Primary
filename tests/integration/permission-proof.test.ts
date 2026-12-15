@@ -10,7 +10,13 @@ import type { AppRole } from "~/lib/auth/roles";
 import { createInvitationToken } from "~/lib/auth/tokens.server";
 import { getFileUrl, uploadFile } from "~/lib/files/upload.server";
 import { adminClient } from "./support/clients";
-import { createLeadFixture, disposeLeads } from "./support/leads";
+import {
+  createLeadFixture,
+  createTemplateFixture,
+  disposeLeads,
+  disposeTemplates,
+  estimateWithVersionFixture,
+} from "./support/leads";
 import { ensureCompanySettings } from "./support/company";
 import { ctxFor } from "./support/ctx";
 import { getTestEnv } from "./support/env";
@@ -196,7 +202,10 @@ afterAll(async () => {
   await step("files", async () => {
     if (jobs.length > 0) await removeTestFiles(jobs);
   });
-  await step("leads", disposeLeads);
+  await step("cost library", disposeLibrary);
+  // Leads with estimates go through the owner's delete_customer (0035), so before the identities.
+  await step("leads", () => disposeLeads(owner));
+  await step("templates", disposeTemplates);
   await step("identities", disposeIdentities);
   if (failures.length > 0) throw new Error(`Cleanup failed:\n${failures.join("\n")}`);
 });
@@ -299,6 +308,185 @@ describe("leads and customers are owner and office only (Phase 2 spec §2, §9)"
       for (const table of TABLES) expect((await client.from(table).select("*")).data ?? [], `${person.role} ${table}`).toHaveLength(0);
       await expectNoAccess(person, leadFile);
     }
+  });
+});
+
+// ───────────────────────── Phase 3A: cost library and estimates (0035) ─────────────────────────
+
+const RUN3A = crypto.randomUUID().slice(0, 8);
+const library = { codeId: "", itemId: "", assemblyId: "" };
+
+/** Removes the cost library rows this file made (assembly parts, assembly, item, code), checking each count. */
+async function disposeLibrary(): Promise<void> {
+  const admin = adminClient();
+  const failures: string[] = [];
+  if (library.assemblyId !== "") {
+    const parts = await admin.from("assembly_items").delete().eq("assembly_id", library.assemblyId);
+    if (parts.error !== null) failures.push(`assembly items: ${parts.error.message}`);
+    const assembly = await admin.from("assemblies").delete().eq("id", library.assemblyId).select("id");
+    if (assembly.error !== null || assembly.data.length !== 1) failures.push(`assembly: ${assembly.error?.message ?? "not removed"}`);
+  }
+  if (library.itemId !== "") {
+    const item = await admin.from("cost_items").delete().eq("id", library.itemId).select("id");
+    if (item.error !== null || item.data.length !== 1) failures.push(`cost item: ${item.error?.message ?? "not removed"}`);
+  }
+  if (library.codeId !== "") {
+    const code = await admin.from("cost_codes").delete().eq("id", library.codeId).select("id");
+    if (code.error !== null || code.data.length !== 1) failures.push(`cost code: ${code.error?.message ?? "not removed"}`);
+  }
+  if (failures.length > 0) throw new Error(failures.join("; "));
+}
+
+describe("the cost library and estimates are owner and office only (Phase 3A spec, 0035)", () => {
+  const TABLES = [
+    "cost_codes",
+    "cost_items",
+    "assemblies",
+    "assembly_items",
+    "estimates",
+    "estimate_sections",
+    "estimate_options",
+    "estimate_lines",
+    "estimate_versions",
+    "estimate_version_sections",
+    "estimate_version_options",
+    "estimate_version_lines",
+    "estimate_templates",
+  ] as const;
+  const ids = { estimate: "", version: "", template: "", lead: "", draftLines: [] as string[], versionLines: [] as string[] };
+
+  /** The ids of the draft's lines and the saved version's lines, read with the secret key. */
+  async function draftLineIds(estimateId: string): Promise<string[]> {
+    const admin = adminClient();
+    const sections = await admin.from("estimate_sections").select("id").eq("estimate_id", estimateId);
+    if (sections.error !== null) throw new Error(sections.error.message);
+    const options = await admin.from("estimate_options").select("id").in("section_id", sections.data.map((r) => r.id));
+    if (options.error !== null) throw new Error(options.error.message);
+    const lines = await admin.from("estimate_lines").select("id").in("option_id", options.data.map((r) => r.id));
+    if (lines.error !== null) throw new Error(lines.error.message);
+    return lines.data.map((r) => r.id);
+  }
+  async function versionLineIds(versionId: string): Promise<string[]> {
+    const admin = adminClient();
+    const sections = await admin.from("estimate_version_sections").select("id").eq("version_id", versionId);
+    if (sections.error !== null) throw new Error(sections.error.message);
+    const options = await admin.from("estimate_version_options").select("id").in("section_id", sections.data.map((r) => r.id));
+    if (options.error !== null) throw new Error(options.error.message);
+    const lines = await admin.from("estimate_version_lines").select("id").in("option_id", options.data.map((r) => r.id));
+    if (lines.error !== null) throw new Error(lines.error.message);
+    return lines.data.map((r) => r.id);
+  }
+
+  beforeAll(async () => {
+    const admin = adminClient();
+    const code = await admin.from("cost_codes").insert({ code: `PP-${RUN3A}`, name: `Proof ${RUN3A}` }).select("id").single();
+    if (code.error !== null) throw new Error(code.error.message);
+    library.codeId = code.data.id;
+    const item = await admin
+      .from("cost_items")
+      .insert({ kind: "material", name: `Proof item ${RUN3A}`, unit: "each", unit_cost_cents: 1000, markup_bps: 2500, cost_code_id: library.codeId })
+      .select("id")
+      .single();
+    if (item.error !== null) throw new Error(item.error.message);
+    library.itemId = item.data.id;
+    const assembly = await admin.from("assemblies").insert({ name: `Proof assembly ${RUN3A}`, unit: "each" }).select("id").single();
+    if (assembly.error !== null) throw new Error(assembly.error.message);
+    library.assemblyId = assembly.data.id;
+    const part = await admin.from("assembly_items").insert({ assembly_id: library.assemblyId, cost_item_id: library.itemId, qty_per_unit_milli: 1000, sort: 0 });
+    if (part.error !== null) throw new Error(part.error.message);
+    const { leadId } = await createLeadFixture({ name: `Permission Proof Estimate ${RUN3A}`, ownerId: office.id });
+    ids.lead = leadId;
+    ids.template = await createTemplateFixture(`Proof template ${RUN3A}`, 50_000);
+    ids.estimate = await estimateWithVersionFixture(office, leadId, ids.template);
+    const version = await admin.from("estimate_versions").select("id").eq("estimate_id", ids.estimate).single();
+    if (version.error !== null) throw new Error(version.error.message);
+    ids.version = version.data.id;
+    ids.draftLines = await draftLineIds(ids.estimate);
+    ids.versionLines = await versionLineIds(ids.version);
+    expect(ids.draftLines).toHaveLength(1);
+    expect(ids.versionLines).toHaveLength(1);
+  });
+
+  it("control: owner and office read every 3A table", async () => {
+    for (const person of [owner, office]) {
+      const client = await signInAs(person);
+      for (const table of TABLES) expect(((await client.from(table).select("*").limit(1)).data ?? []).length, `${person.role} ${table}`).toBe(1);
+    }
+  });
+
+  it("crew lead, crew, sub and homeowner read none of the 3A tables", async () => {
+    for (const person of [crewLead, crew, sub1, homeowner]) {
+      const client = await signInAs(person);
+      for (const table of TABLES) expect((await client.from(table).select("*")).data ?? [], `${person.role} ${table}`).toHaveLength(0);
+    }
+  });
+
+  it("nobody signed in writes a 3A table directly, owner and office included: every write goes through a function", async () => {
+    const before = await adminClient().from("cost_codes").select("name").eq("id", library.codeId).single();
+    for (const person of [owner, office, crewLead, crew, sub1, homeowner]) {
+      const client = await signInAs(person);
+      const inserted = await client.from("cost_codes").insert({ code: `X-${RUN3A}`, name: "Direct" }).select("id");
+      expect(inserted.error, `${person.role} insert cost_codes`).not.toBeNull();
+      const updated = await client.from("cost_codes").update({ name: "Changed" }).eq("id", library.codeId).select("id");
+      expect(updated.data ?? [], `${person.role} update cost_codes`).toHaveLength(0);
+      const deleted = await client.from("estimate_templates").delete().eq("id", ids.template).select("id");
+      expect(deleted.data ?? [], `${person.role} delete estimate_templates`).toHaveLength(0);
+      const lines = await client.from("estimate_lines").delete().in("id", ids.draftLines).select("id");
+      expect(lines.data ?? [], `${person.role} delete estimate_lines`).toHaveLength(0);
+    }
+    const after = await adminClient().from("cost_codes").select("name").eq("id", library.codeId).single();
+    expect(after.data?.name).toBe(before.data?.name);
+    const template = await adminClient().from("estimate_templates").select("id").eq("id", ids.template);
+    expect(template.data).toHaveLength(1);
+    expect((await adminClient().from("estimate_lines").select("id").in("id", ids.draftLines)).data).toHaveLength(1);
+  });
+
+  it("crew lead, crew, sub and homeowner are refused by every 3A function (42501), and nothing changes", async () => {
+    const stamp = await adminClient().from("estimates").select("draft_saved_at").eq("id", ids.estimate).single();
+    if (stamp.error !== null) throw new Error(stamp.error.message);
+    const expected = stamp.data.draft_saved_at;
+    for (const person of [crewLead, crew, sub1, homeowner]) {
+      const client = await signInAs(person);
+      const calls = {
+        save_cost_code: () => client.rpc("save_cost_code", { p_code: `Y-${RUN3A}`, p_name: "Refused" }),
+        save_cost_item: () => client.rpc("save_cost_item", { p_id: library.itemId, p_item: {} }),
+        save_assembly: () => client.rpc("save_assembly", { p_id: library.assemblyId, p_assembly: {}, p_items: [] }),
+        set_cost_code_archived: () => client.rpc("set_cost_code_archived", { p_id: library.codeId, p_archived: true }),
+        set_cost_item_archived: () => client.rpc("set_cost_item_archived", { p_id: library.itemId, p_archived: true }),
+        set_assembly_archived: () => client.rpc("set_assembly_archived", { p_id: library.assemblyId, p_archived: true }),
+        library_lines: () => client.rpc("library_lines", { p_item: library.itemId, p_qty_milli: 1000 }),
+        current_labor_rate_cents: () => client.rpc("current_labor_rate_cents", { p_role: "crew" }),
+        start_estimate: () => client.rpc("start_estimate", { p_lead: ids.lead }),
+        save_estimate_draft: () => client.rpc("save_estimate_draft", { p_estimate: ids.estimate, p_expected: expected, p_title: "Refused", p_sections: [] }),
+        save_estimate_version: () => client.rpc("save_estimate_version", { p_estimate: ids.estimate, p_expected: expected }),
+        copy_version_to_draft: () => client.rpc("copy_version_to_draft", { p_version: ids.version, p_expected: expected }),
+        save_estimate_template: () => client.rpc("save_estimate_template", { p_from_version: ids.version, p_name: `Refused ${RUN3A}` }),
+        delete_estimate_template: () => client.rpc("delete_estimate_template", { p_id: ids.template }),
+      };
+      for (const [name, call] of Object.entries(calls)) {
+        const { error } = await call();
+        expect(error?.code, `${person.role} ${name}`).toBe("42501");
+      }
+    }
+    const admin = adminClient();
+    const after = await admin.from("estimates").select("draft_saved_at").eq("id", ids.estimate).single();
+    expect(Date.parse(after.data?.draft_saved_at ?? "")).toBe(Date.parse(expected));
+    expect((await admin.from("estimate_versions").select("id").eq("estimate_id", ids.estimate)).data).toHaveLength(1);
+    expect((await admin.from("cost_codes").select("id").eq("code", `Y-${RUN3A}`)).data).toHaveLength(0);
+    expect((await admin.from("estimate_templates").select("id").eq("name", `Refused ${RUN3A}`)).data).toHaveLength(0);
+    const archived = await admin.from("cost_items").select("archived_at").eq("id", library.itemId).single();
+    expect(archived.data?.archived_at).toBeNull();
+  });
+
+  it("the secret key cannot write the saved-version tables: a saved version never changes", async () => {
+    const admin = adminClient();
+    const version = await admin.from("estimate_versions").update({ label: "Rewritten" }).eq("id", ids.version).select("id");
+    expect(version.error).not.toBeNull();
+    const lines = await admin.from("estimate_version_lines").delete().in("id", ids.versionLines).select("id");
+    expect(lines.error).not.toBeNull();
+    expect((await admin.from("estimate_version_lines").select("id").in("id", ids.versionLines)).data).toHaveLength(1);
+    const kept = await admin.from("estimate_versions").select("label").eq("id", ids.version).single();
+    expect(kept.data?.label).toBeNull();
   });
 });
 

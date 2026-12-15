@@ -282,6 +282,8 @@ Estimates are built from the contractor's own costs, so the numbers are theirs a
 
 **Built in two signed-off parts (Chris, 14 Dec 2026):** 3A, the office side (cost library, assemblies, templates, the phone-first estimate builder and frozen versions; spec `docs/superpowers/specs/2026-12-14-phase-3a-estimating-design.md`), then 3B (sending, the homeowner's proposal page and PDF, expiry, acceptance, and Win carrying the accepted proposal).
 
+**Status (14 Dec 2026):** 3A **in progress**: built (migration 0035; Cost library, estimate builder, Estimate cards on the lead and job panels; handoff `docs/superpowers/handoffs/2026-12-14-phase-3a-handoff.md`) and waiting on Chris's database and browser test runs and phone check before acceptance. 3B **planned**.
+
 ### Cost library (owner and office)
 
 - Items: materials, labor, subcontract, equipment, permit and fee lines. Each has a unit, a unit cost, a markup and a cost code.
@@ -835,6 +837,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 14 Dec 2026 | Phase 3 split into 3A (office: cost library, assemblies, templates, estimate builder, frozen versions) and 3B (sending, proposal page and PDF, acceptance), each signed off. Versions are complete frozen copies; library prices are copied into lines when added; the database computes totals. Estimates are built phone-first; the Cost library sits in the account menu beside People (spec `docs/superpowers/specs/2026-12-14-phase-3a-estimating-design.md`) | Chris | Phase 3 · Estimating and proposals |
 | 14 Dec 2026 | Quick jobs added for small calls: no estimate or contract, one flat total per job, paid by card at the time of the job through a Stripe pay link or QR code on the customer's phone; built with Phase 5 | Chris | Phase 5 · Payments (Quick jobs) |
 | 14 Dec 2026 | Email sender for now is "John Osborn <chris@allencodeco.com>" (Chris's live domain) until John's own address on johnosbornrenovations.com is set up; Supabase Auth's sign-in emails need custom SMTP (Resend) with the same sender | Chris | Phase 1 · Notifications; Open questions |
+| 14 Dec 2026 | Phase 3A mockups locked (`docs/design/2026-12-14-phase-3a-mockups/`): phone-first estimate builder with Good/Better/Best tabs and pinned totals, Add from library, Versions with Save as template, Cost library in the account menu, Add item, desktop builder, Estimate cards on the lead and job panels | Chris | Locked decisions (Visual system); Phase 3 |
 
 ## Optional client work after the core
 

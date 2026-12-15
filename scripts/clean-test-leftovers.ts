@@ -1,14 +1,19 @@
 // Removes what a test run left behind in Osborn Testing when its cleanup didn't finish: the throwaway users
-// tests create (t-<uuid>@example.test), the files they uploaded, and jobs whose only members were those users.
+// tests create (t-<uuid>@example.test), the files they uploaded, jobs whose only members were those users, and the
+// customers of leads those users own (leads, houses, estimates and their saved versions, visits, photos, notifications
+// and queued email about them). A lead's estimate versions can't be removed with the secret key (0035), so customers
+// go through delete_customer in a short-lived owner session made for the purpose and removed again.
 // Run it only while no test suite is running, or it removes that run's users mid-test.
 //   npm run test:clean-leftovers -- --dry-run   list what would be removed
 //   npm run test:clean-leftovers                remove it
+import { randomBytes, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../app/lib/database.types.ts";
 import { assertNotProduction } from "./lib/production-guard.ts";
 
 const url = process.env.TEST_SUPABASE_URL ?? "";
 const secret = process.env.TEST_SUPABASE_SECRET_KEY ?? "";
+const publishable = process.env.TEST_SUPABASE_PUBLISHABLE_KEY ?? "";
 assertNotProduction(url, "TEST_SUPABASE_URL");
 if (secret === "") throw new Error("TEST_SUPABASE_SECRET_KEY is missing from .env.local.");
 const admin = createClient<Database>(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -38,17 +43,35 @@ if (users.length === 0) {
   process.exit(0);
 }
 
+// Leads the test users own, and the customers whose every lead is one of them (a customer with a real lead stays).
+const testLeads = must("read leads", await admin.from("leads").select("id, customer_id").in("owner_id", users)) ?? [];
+const customerIds = [...new Set(testLeads.map((l) => l.customer_id))];
+const realLeads =
+  customerIds.length === 0
+    ? []
+    : (must("read other leads", await admin.from("leads").select("customer_id, owner_id").in("customer_id", customerIds)) ?? []).filter(
+        (l) => !users.includes(l.owner_id),
+      );
+const customers = customerIds.filter((id) => !realLeads.some((l) => l.customer_id === id));
+const leadJobs =
+  testLeads.length === 0
+    ? []
+    : (must("read lead jobs", await admin.from("jobs").select("id").in("lead_id", testLeads.map((l) => l.id))) ?? []).map((j) => j.id);
+if (customers.length > 0 && publishable === "") throw new Error("TEST_SUPABASE_PUBLISHABLE_KEY is missing from .env.local.");
+
 const files = must("read files", await admin.from("files").select("id, bucket, path").in("uploaded_by", users)) ?? [];
 const memberships = must("read memberships", await admin.from("job_members").select("job_id, user_id")) ?? [];
 const leftover = new Set(users);
 const jobsTouched = new Set(memberships.filter((m) => leftover.has(m.user_id)).map((m) => m.job_id));
-const jobs = [...jobsTouched].filter((job) => memberships.filter((m) => m.job_id === job).every((m) => leftover.has(m.user_id)));
+const jobs = [
+  ...new Set([...[...jobsTouched].filter((job) => memberships.filter((m) => m.job_id === job).every((m) => leftover.has(m.user_id))), ...leadJobs]),
+];
 const logo = must("read logo", await admin.from("company_settings").select("logo_file_id").maybeSingle());
 const logoAffected = logo !== null && logo.logo_file_id !== null && files.some((f) => f.id === logo.logo_file_id);
 
 const queued = must("read queued emails", await admin.from("outbound_operations").select("id").in("recipient", emails)) ?? [];
 console.log(
-  `${String(users.length)} test user(s), ${String(files.length)} file(s), ${String(jobs.length)} job(s), ${String(queued.length)} queued email(s).`,
+  `${String(users.length)} test user(s), ${String(files.length)} file(s), ${String(jobs.length)} job(s), ${String(queued.length)} queued email(s), ${String(customers.length)} test customer(s) with their leads and estimates.`,
 );
 if (logoAffected) console.log("One of these files is the current company logo; removing it clears the logo.");
 if (dryRun) process.exit(0);
@@ -68,6 +91,38 @@ if (files.length > 0) {
 if (jobs.length > 0) {
   const deleted = must("delete jobs", await admin.from("jobs").delete().in("id", jobs).select("id")) ?? [];
   console.log(`Removed ${String(deleted.length)} job(s).`);
+}
+if (customers.length > 0) {
+  // A short-lived owner (a test address, so this script would also find it later) removes each customer with
+  // delete_customer: the one path past the saved-version lock. Their jobs are gone above, which delete_customer needs.
+  const email = `t-${randomUUID()}@example.test`;
+  const password = randomBytes(18).toString("base64url");
+  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (created.error !== null) throw new Error(`cleanup owner: ${created.error.message}`);
+  const ownerId = created.data.user.id;
+  try {
+    must("cleanup owner profile", await admin.from("profiles").insert({ id: ownerId, role: "owner", display_name: "Test cleanup" }));
+    const session = createClient<Database>(url, publishable, { auth: { persistSession: false, autoRefreshToken: false } });
+    const signedIn = await session.auth.signInWithPassword({ email, password });
+    if (signedIn.error !== null) throw new Error(`cleanup owner sign-in: ${signedIn.error.message}`);
+    const named = must("read customers", await admin.from("customers").select("id, display_name").in("id", customers)) ?? [];
+    let removed = 0;
+    for (const c of named) {
+      const result = await session.rpc("delete_customer", { p_customer: c.id, p_confirm_name: c.display_name });
+      if (result.error !== null) throw new Error(`delete customer ${c.id}: ${result.error.message}`);
+      // delete_customer returns the stored photo paths for the caller to remove (0031).
+      const paths = result.data;
+      if (paths.length > 0) {
+        const objects = await admin.storage.from("private-files").remove(paths);
+        if (objects.error !== null) throw objects.error;
+      }
+      removed += 1;
+    }
+    console.log(`Removed ${String(removed)} test customer(s) with their leads and estimates.`);
+  } finally {
+    const gone = await admin.auth.admin.deleteUser(ownerId);
+    if (gone.error !== null) console.error(`Remove the cleanup owner ${email} by hand: ${gone.error.message}`);
+  }
 }
 if (queued.length > 0) {
   const deleted = must("delete queued emails", await admin.from("outbound_operations").delete().in("recipient", emails).select("id")) ?? [];

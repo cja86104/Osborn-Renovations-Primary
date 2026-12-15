@@ -12,8 +12,16 @@ import {
   createSubCompany,
   disposeIdentities,
   jobSite,
+  signInAs,
   type TestIdentity,
 } from "../integration/support/identities";
+import {
+  createLeadFixture,
+  createTemplateFixture,
+  disposeLeads,
+  disposeTemplates,
+  estimateWithVersionFixture,
+} from "../integration/support/leads";
 // (the address lookup tests below call the live US Census service)
 import { signIn, signInThroughUi } from "./support/auth";
 
@@ -99,6 +107,9 @@ test.afterAll(async () => {
   const failures: string[] = [];
   for (const [name, run] of [
     ["restore map view", () => setTestMapView(savedView)],
+    // A won lead with an estimate: its job goes with the lead, its customer through the owner's delete_customer (0035).
+    ["dispose leads", () => disposeLeads(owner)],
+    ["dispose templates", () => disposeTemplates()],
     ["dispose identities", () => disposeIdentities()],
   ] as const) {
     try {
@@ -421,4 +432,24 @@ test("a delete refused because the job is already gone says so inside the dialog
   expect(gone.data).toHaveLength(1);
   await page.getByRole("dialog").getByRole("button", { name: "Delete job" }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("This job no longer exists.");
+});
+
+test("after Win the job panel shows the estimate read-only", async ({ page }) => {
+  const { leadId } = await createLeadFixture({ name: `Panel Estimate Lowe ${RUN}`, ownerId: office.id, description: "Porch" });
+  const templateId = await createTemplateFixture(`Porch basic ${RUN}`, 1_000_000);
+  await estimateWithVersionFixture(office, leadId, templateId);
+  const won = await (await signInAs(office)).rpc("win_lead", { p_lead: leadId, p_job_name: `Panel Porch ${RUN}` });
+  if (won.error !== null) throw new Error(won.error.message);
+
+  await signInThroughUi(page, office);
+  await page.goto(`/office/jobs/${won.data}`);
+  const card = page.getByRole("region", { name: "Estimate" });
+  await expect(card).toContainText("Read-only");
+  await expect(card).toContainText("Version 1");
+  await expect(card).toContainText("$12,500.00");
+  await expect(card).toContainText("Cost $10,000.00 · margin 20.0%");
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await card.getByRole("link", { name: "View estimate" }).click();
+  await expect(page).toHaveURL(new RegExp(`/office/leads/${leadId}/estimate\\?version=`));
+  await expect(page.getByText("Version 1 · read-only").filter({ visible: true })).toBeVisible();
 });

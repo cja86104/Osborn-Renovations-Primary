@@ -5,6 +5,7 @@ import type { Json } from "~/lib/database.types";
 import { ITEM_KINDS, LIMITS, LINE_KINDS, UNITS, linePriceCents, optionPriceIsValid } from "~/lib/estimate-math";
 import {
   canonicalDraft,
+  draftDiffersFromVersion,
   stampsEqual,
   versionToDraft,
   type Draft,
@@ -17,6 +18,7 @@ import {
   type VersionOption,
   type VersionSection,
   type VersionSummary,
+  type EstimateSummary,
 } from "~/lib/estimates";
 import { normalizeId } from "~/lib/ids";
 import { charCount } from "~/lib/jobs";
@@ -233,9 +235,12 @@ export type TemplateInput = z.input<typeof templateSchema>;
 
 /** A change the database refused or that saved nothing, with what people see. */
 export class EstimateError extends Error {
-  constructor(message: string) {
+  /** The database changed before this was refused (a draft saved, then a read-back or a version refused): reload. */
+  readonly committed: boolean;
+  constructor(message: string, options: { committed?: boolean } = {}) {
     super(message);
     this.name = "EstimateError";
+    this.committed = options.committed ?? false;
   }
 }
 
@@ -658,7 +663,8 @@ export async function startEstimate(ctx: ServerCtx, leadId: string, templateId?:
  * saved since, nothing is written and the person is told to reload. The draft is checked again here and read back;
  * returns the new stamp as the database gave it.
  */
-export async function saveDraft(ctx: ServerCtx, estimateId: string, expectedIso: string, draft: Draft): Promise<string> {
+/** Saves the whole draft. `draft` is whatever the screen posted; draftSchema checks it before anything is written. */
+export async function saveDraft(ctx: ServerCtx, estimateId: string, expectedIso: string, draft: unknown): Promise<string> {
   estimateId = mustId(estimateId, GONE_ESTIMATE);
   const stamp = stampSchema.safeParse(expectedIso);
   if (!stamp.success) refuse(stamp.error);
@@ -677,10 +683,15 @@ export async function saveDraft(ctx: ServerCtx, estimateId: string, expectedIso:
   if (error !== null) fail(error);
   if (typeof data !== "string") throw new EstimateError(NOT_SAVED);
 
-  const stored = await readDraft(ctx, estimateId);
+  // The save committed: any refusal from here on says so, so the screen reloads onto what is stored now.
+  const stored = await readDraft(ctx, estimateId).catch((e: unknown) => {
+    if (e instanceof EstimateError) throw new EstimateError(e.message, { committed: true });
+    throw e;
+  });
   // A stamp that has moved on means someone saved after this save: what is stored is theirs, so it can't be compared.
-  if (!stampsEqual(stored.row.draft_saved_at, data)) throw new EstimateError(RELOAD);
-  if (JSON.stringify(canonicalDraft(stored.draft)) !== JSON.stringify(canonicalDraft(checked))) throw new EstimateError(NOT_SAVED);
+  if (!stampsEqual(stored.row.draft_saved_at, data)) throw new EstimateError(RELOAD, { committed: true });
+  if (JSON.stringify(canonicalDraft(stored.draft)) !== JSON.stringify(canonicalDraft(checked)))
+    throw new EstimateError(NOT_SAVED, { committed: true });
   return data;
 }
 
@@ -833,4 +844,58 @@ export async function saveTemplate(ctx: ServerCtx, input: TemplateInput): Promis
   }
   if (expected !== null && !sameSections(stored, expected)) throw new EstimateError(NOT_SAVED);
   return data;
+}
+
+/**
+ * Renames a template or changes its trade (the library's Edit; spec §5.7), keeping its sections exactly: the stored
+ * body is read and sent back whole, and saveTemplate reads the row back.
+ */
+export async function renameTemplate(ctx: ServerCtx, templateId: string, name: string, trade: string): Promise<string> {
+  const id = mustId(templateId, "That template no longer exists. Reload the page.");
+  const row = await ctx.supabase.from("estimate_templates").select("body").eq("id", id).maybeSingle();
+  if (row.error !== null) throw row.error;
+  if (row.data === null) throw new EstimateError("That template no longer exists. Reload the page.");
+  const sections = sectionsOfBody(row.data.body);
+  if (sections === null) throw new EstimateError(NOT_SAVED);
+  return saveTemplate(ctx, { id, name, trade, source: { from: "body", sections } });
+}
+
+// ───────────────────────── Lead and job panels (Task 10) ─────────────────────────
+
+async function summaryOfEstimate(ctx: ServerCtx, row: { id: string; lead_id: string }): Promise<EstimateSummary> {
+  const latest = await ctx.supabase
+    .from("estimate_versions")
+    .select(VERSION_COLUMNS)
+    .eq("estimate_id", row.id)
+    .order("number", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (latest.error !== null) throw latest.error;
+  const version = latest.data === null ? null : summaryOf(latest.data);
+  // Compared by content, as Win and Save version compare (estimate_has_unsaved_changes), never by stamps.
+  const [draft, detail] = await Promise.all([readDraft(ctx, row.id), version === null ? null : loadVersion(ctx, version.id)]);
+  return {
+    estimateId: row.id,
+    leadId: row.lead_id,
+    latest: version,
+    draftChanged: draftDiffersFromVersion(draft.draft, detail === null ? null : versionToDraft(detail)),
+  };
+}
+
+/** The lead's estimate for its panel, or null when it has none (or the id isn't one). */
+export async function estimateSummaryForLead(ctx: ServerCtx, leadId: string): Promise<EstimateSummary | null> {
+  const id = idOf(leadId);
+  if (id === null) return null;
+  const row = await ctx.supabase.from("estimates").select("id, lead_id").eq("lead_id", id).maybeSingle();
+  if (row.error !== null) throw row.error;
+  return row.data === null ? null : summaryOfEstimate(ctx, row.data);
+}
+
+/** The estimate a job was won with, for the job panel, or null when the job has none. */
+export async function estimateSummaryForJob(ctx: ServerCtx, jobId: string): Promise<EstimateSummary | null> {
+  const id = idOf(jobId);
+  if (id === null) return null;
+  const row = await ctx.supabase.from("estimates").select("id, lead_id").eq("job_id", id).maybeSingle();
+  if (row.error !== null) throw row.error;
+  return row.data === null ? null : summaryOfEstimate(ctx, row.data);
 }

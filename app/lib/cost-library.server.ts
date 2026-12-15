@@ -569,3 +569,54 @@ export async function deleteTemplate(ctx: ServerCtx, id: string): Promise<void> 
   if (row.error !== null) throw row.error;
   if (row.data !== null) throw new LibraryError(NOT_SAVED);
 }
+
+// ───────────────────────── Library screen (Task 8) ─────────────────────────
+
+const CODE_ROWS_PER_REQUEST = 1000;
+const NAMES_PER_REQUEST = 100;
+
+/**
+ * Every cost code, current and archived, for the screen's pick list and for naming the code on each row (an item
+ * keeps an archived code). Read in pages of up to 1,000 and checked against the count PostgREST gave.
+ */
+export async function listAllCostCodes(ctx: ServerCtx): Promise<CostCode[]> {
+  const codes: CostCode[] = [];
+  let expected: number | null = null;
+  for (;;) {
+    const { data, error, count } = await ctx.supabase
+      .from("cost_codes")
+      .select("id, code, name, archived_at", { count: "exact" })
+      .order("code")
+      .order("id")
+      .range(codes.length, codes.length + CODE_ROWS_PER_REQUEST - 1);
+    if (error !== null) throw error;
+    expected ??= count;
+    for (const c of data) codes.push({ id: c.id, code: c.code, name: c.name, archivedAt: c.archived_at });
+    if (data.length < CODE_ROWS_PER_REQUEST || (expected !== null && codes.length >= expected)) break;
+  }
+  if (expected !== null && codes.length !== expected) throw new Error(`Cost codes read ${String(codes.length)} of ${String(expected)}`);
+  return codes;
+}
+
+/** The names of the given items (an assembly may hold items not in the listed page, archived ones included). */
+export async function itemNamesById(ctx: ServerCtx, ids: readonly string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids)];
+  const names = new Map<string, string>();
+  for (let i = 0; i < unique.length; i += NAMES_PER_REQUEST) {
+    const { data, error } = await ctx.supabase.from("cost_items").select("id, name").in("id", unique.slice(i, i + NAMES_PER_REQUEST));
+    if (error !== null) throw error;
+    for (const row of data) names.set(row.id, row.name);
+  }
+  return names;
+}
+
+/** Each staff role's labor rate in force on the company's today, as Postgres copies it into estimates (null: none set). */
+export async function currentLaborRates(ctx: ServerCtx): Promise<Record<LaborRole, number | null>> {
+  const rateOf = async (role: LaborRole): Promise<number | null> => {
+    const { data, error } = await ctx.supabase.rpc("current_labor_rate_cents", { p_role: role });
+    if (error !== null) throw error;
+    return typeof data === "number" ? data : null;
+  };
+  const [owner, office, crewLead, crew] = await Promise.all([rateOf("owner"), rateOf("office"), rateOf("crew_lead"), rateOf("crew")]);
+  return { owner, office, crew_lead: crewLead, crew };
+}

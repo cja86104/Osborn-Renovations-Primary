@@ -3,6 +3,7 @@
  * builder needs. The Zod schemas that check a draft live in estimates.server.ts, as cost-library.server.ts holds the
  * library's. Money is integer cents, markup basis points and quantities thousandths (estimate-math.ts).
  */
+import { formatCents } from "~/lib/money";
 import { estimateTotals, type EstimateTotals, type ItemKind, type LineKind, type Unit } from "~/lib/estimate-math";
 
 export type DraftLine = {
@@ -21,10 +22,18 @@ export type DraftLine = {
   sourceAssemblyId: string | null;
   assemblyGroup: string | null;
   archivedSource: boolean;
+  /** Screen-only: a stable key for the builder's list (never saved; canonicalDraft drops it). */
+  clientKey?: string;
 };
 
 export type DraftOption = { name: string; lines: DraftLine[] };
-export type DraftSection = { name: string; recommendedOptionIndex: number; options: DraftOption[] };
+export type DraftSection = {
+  name: string;
+  recommendedOptionIndex: number;
+  options: DraftOption[];
+  /** Screen-only: a stable key for the builder's list (never saved; canonicalDraft drops it). */
+  clientKey?: string;
+};
 export type Draft = { title: string; exclusions: string | null; notes: string | null; sections: DraftSection[] };
 
 /** The estimate row a screen keeps: `draftSavedAt` is the stamp to send back exactly as the database gave it. */
@@ -146,4 +155,117 @@ export function draftTotals(draft: Draft, overheadBps: number | null): EstimateT
     if (error instanceof RangeError) return null;
     throw error;
   }
+}
+
+// ───────────────────────── Builder helpers (Task 9) ─────────────────────────
+
+/** Thousandths as a person types the quantity: 12500 → "12.5", 1000 → "1". */
+export function quantityText(milli: number): string {
+  const whole = Math.floor(milli / 1000);
+  const rest = milli % 1000;
+  return rest === 0 ? String(whole) : `${String(whole)}.${String(rest).padStart(3, "0").replace(/0+$/, "")}`;
+}
+
+/** Basis points as a percent: 2500 → "25%", 1225 → "12.25%", 1250 → "12.5%". */
+export function percentText(bps: number): string {
+  const whole = Math.floor(bps / 100);
+  const rest = bps % 100;
+  return rest === 0 ? `${String(whole)}%` : `${String(whole)}.${String(rest).padStart(2, "0").replace(/0+$/, "")}%`;
+}
+
+/**
+ * A new line the builder adds by hand. Allowances and credits are one lump sum with no markup (spec §5.2, §5.5; the
+ * database refuses anything else); an item starts at quantity 1 each with the company's default markup (0 if not set).
+ */
+export function blankLine(kind: DraftLine["kind"], defaultMarkupBps: number | null): DraftLine {
+  const lump = kind !== "item";
+  return {
+    kind,
+    itemKind: lump ? null : "material",
+    description: "",
+    unit: lump ? "lump_sum" : "each",
+    qtyMilli: 1000,
+    unitCostCents: 0,
+    markupBps: lump ? 0 : (defaultMarkupBps ?? 0),
+    costCodeId: null,
+    specialOrder: false,
+    specialOrderNote: null,
+    sourceItemId: null,
+    sourceAssemblyId: null,
+    assemblyGroup: null,
+    archivedSource: false,
+  };
+}
+
+const OPTION_NAMES = ["Good", "Better", "Best"] as const;
+
+/** The name a new option gets by its place: Good, Better, Best. */
+export function newOptionName(index: number): string {
+  return OPTION_NAMES[index] ?? `Option ${String(index + 1)}`;
+}
+
+/** What the lead and job panels show of an estimate (owner and office only, as every 3A read). */
+export type EstimateSummary = {
+  estimateId: string;
+  leadId: string;
+  /** The newest saved version, or null when none is saved yet. */
+  latest: VersionSummary | null;
+  /** The draft was saved after the latest version (or there is no version yet). */
+  draftChanged: boolean;
+};
+
+// ───────────────────────── Builder helpers (final review) ─────────────────────────
+
+let keySeed = 0;
+/** A key for a section or line the builder shows, unique on this page. */
+export function newClientKey(): string {
+  keySeed += 1;
+  return `k${String(keySeed)}`;
+}
+
+/** The draft with a stable client key on every section and line, so lists keep their rows when one is removed. */
+export function withClientKeys(draft: Draft): Draft {
+  return {
+    ...draft,
+    sections: draft.sections.map((s) => ({
+      ...s,
+      clientKey: s.clientKey ?? newClientKey(),
+      options: s.options.map((o) => ({ ...o, lines: o.lines.map((l) => ({ ...l, clientKey: l.clientKey ?? newClientKey() })) })),
+    })),
+  };
+}
+
+/**
+ * Whether the draft says something the version doesn't (the database's estimate_has_unsaved_changes): a draft with no
+ * line is never a change, and with no version any line is.
+ */
+export function draftDiffersFromVersion(draft: Draft, version: Draft | null): boolean {
+  if (!draft.sections.some((s) => s.options.some((o) => o.lines.length > 0))) return false;
+  return version === null || !draftsEqual(draft, version);
+}
+
+/** Dollars without cents when the cents are zero: "$13,700"; "$13,700.50" otherwise (mockups' option ranges). */
+export function formatWholeCents(cents: number): string {
+  const text = formatCents(cents);
+  return text.endsWith(".00") ? text.slice(0, -3) : text;
+}
+
+/** "just now" or "4 min ago" for a save within the hour before `nowIso`; null otherwise (show the time instead). */
+export function editedAgoText(savedIso: string, nowIso: string): string | null {
+  const saved = Date.parse(savedIso);
+  const now = Date.parse(nowIso);
+  if (Number.isNaN(saved) || Number.isNaN(now)) return null;
+  const minutes = Math.floor((now - saved) / 60_000);
+  if (minutes < 0 || minutes >= 60) return null;
+  return minutes === 0 ? "just now" : `${String(minutes)} min ago`;
+}
+
+/**
+ * When the database has a newer draft than the builder took in: "keep" what the screen shows when it already says
+ * what is stored, or when the stored draft is exactly what this screen posted (its own save) and the person has typed
+ * since; otherwise "take" the stored draft (another person's save, Start again from a version).
+ */
+export function draftOnReload(screen: Draft, stored: Draft, posted: Draft | null): "keep" | "take" {
+  if (draftsEqual(screen, stored)) return "keep";
+  return posted !== null && draftsEqual(stored, posted) ? "keep" : "take";
 }

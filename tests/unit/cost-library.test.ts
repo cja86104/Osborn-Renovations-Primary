@@ -6,10 +6,13 @@ import {
   assemblySchema,
   costCodeSchema,
   costItemSchema,
+  currentLaborRates,
   deleteTemplate,
   ilikeAny,
+  itemNamesById,
   libraryErrorFor,
   likePattern,
+  listAllCostCodes,
   listLibrary,
   saveAssembly,
   saveCostCode,
@@ -496,5 +499,64 @@ describe("ids are checked before the database (branch review M-5)", () => {
     };
     await setCostItemArchived({ supabase } as unknown as ServerCtx, `  ${ID.toUpperCase()} `, true);
     expect(ids).toEqual([ID, ID]);
+  });
+});
+
+describe("cost library screen helpers (Task 8)", () => {
+  it("listAllCostCodes reads every code, current and archived, in pages and checks the count", async () => {
+    const rows = (from: number, n: number) => Array.from({ length: n }, (_, k) => ({ ...codeRow(from + k), archived_at: k === 0 ? "2026-12-01T00:00:00Z" : null }));
+    const { ctx, queries } = scriptedCtx((table, calls) => {
+      const range = calls.find((c) => c[0] === "range");
+      return range?.[1] === 0 ? { data: rows(0, 1000), count: 1200 } : { data: rows(1000, 200), count: 1200 };
+    });
+    const codes = await listAllCostCodes(ctx);
+    expect(codes).toHaveLength(1200);
+    expect(codes[0]).toMatchObject({ id: "c0", code: "C0", archivedAt: "2026-12-01T00:00:00Z" });
+    const calls = callsOf(queries, "cost_codes");
+    expect(calls.map((c) => c.find((x) => x[0] === "range"))).toEqual([["range", 0, 999], ["range", 1000, 1999]]);
+    expect(calls[0]?.some((c) => c[0] === "is" || c[0] === "not")).toBe(false);
+  });
+
+  it("listAllCostCodes refuses a short read", async () => {
+    const { ctx } = scriptedCtx(() => ({ data: [codeRow(1)], count: 2 }));
+    await expect(listAllCostCodes(ctx)).rejects.toThrow("Cost codes read 1 of 2");
+  });
+
+  it("itemNamesById asks for the names in groups of 100 ids", async () => {
+    const ids = Array.from({ length: 150 }, (_, k) => `8d7a3c1e-2f4b-4c6d-9e8f-${String(k).padStart(12, "0")}`);
+    const { ctx, queries } = scriptedCtx((table, calls) => {
+      const asked = calls.find((c) => c[0] === "in")?.[2] as string[] | undefined;
+      return { data: (asked ?? []).map((id) => ({ id, name: `Item ${id.slice(-3)}` })) };
+    });
+    const names = await itemNamesById(ctx, [...ids, ids[0] ?? ""]);
+    expect(names.size).toBe(150);
+    expect(names.get(ids[149] ?? "")).toBe("Item 149");
+    const calls = callsOf(queries, "cost_items");
+    expect(calls).toHaveLength(2);
+    expect((calls[0]?.find((c) => c[0] === "in")?.[2] as string[]).length).toBe(100);
+  });
+
+  it("itemNamesById makes no request for no ids", async () => {
+    const { ctx, queries } = scriptedCtx(() => ({ data: [] }));
+    expect((await itemNamesById(ctx, [])).size).toBe(0);
+    expect(queries).toHaveLength(0);
+  });
+
+  it("currentLaborRates asks Postgres for each staff role's rate in force today", async () => {
+    const asked: unknown[] = [];
+    const supabase = {
+      rpc: (name: string, args: { p_role: string }) => {
+        asked.push([name, args.p_role]);
+        return Promise.resolve({ data: args.p_role === "crew_lead" ? 6200 : null, error: null });
+      },
+    };
+    const rates = await currentLaborRates({ supabase } as unknown as ServerCtx);
+    expect(rates).toEqual({ owner: null, office: null, crew_lead: 6200, crew: null });
+    expect(asked).toEqual([
+      ["current_labor_rate_cents", "owner"],
+      ["current_labor_rate_cents", "office"],
+      ["current_labor_rate_cents", "crew_lead"],
+      ["current_labor_rate_cents", "crew"],
+    ]);
   });
 });

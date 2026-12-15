@@ -30,6 +30,12 @@ const GLYPHS: Record<NavIconKey, React.ReactNode> = {
       <path d="M24 21l4 4 8-8" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" />
     </>
   ),
+  library: (
+    <>
+      <path d="M14 6h11v24H14z" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <path d="M31 6h11v10H31zM31 21h11v9H31z" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" />
+    </>
+  ),
   people: (
     <>
       <circle cx="24" cy="11" r="4.5" fill="none" stroke="currentColor" strokeWidth="2" />
