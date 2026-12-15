@@ -850,6 +850,8 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 14 Dec 2026 | Phase 3A mockups locked (`docs/design/2026-12-14-phase-3a-mockups/`): phone-first estimate builder with Good/Better/Best tabs and pinned totals, Add from library, Versions with Save as template, Cost library in the account menu, Add item, desktop builder, Estimate cards on the lead and job panels | Chris | Locked decisions (Visual system); Phase 3 |
 | 15 Dec 2026 | A cost code says what goes in it: optional "What goes in it" on the cost code form (up to 500 characters), shown on the code's row and searched (migration 0036) | Chris | Phase 3A · Cost library |
 | 15 Dec 2026 | The cost library (codes, items, assemblies, templates) is among the AI assistant's first tool tasks when it is set up in Phase 13; it uses the screen's database functions and every change waits for a confirm tap | Chris | Phase 13 · First tool tasks |
+| 15 Dec 2026 | Staff pay: the owner enters each staff member's real pay (Hourly, Daily, Weekly, Monthly, Yearly salary, Per job or contract) when inviting or adding them, and changes it on People › Staff; only owners see it. Wherever the app needs what a person costs it uses that pay, else the role's labor rate. Payroll stays in QuickBooks; estimates still price labor by role (migration 0037) | Chris | Phase 1 · People |
+| 15 Dec 2026 | Add staff: the owner can put a staff member in without sending an invitation; they are active at once and sign in by email link, and People shows NO SIGN-IN YET with Send sign-in email until they do (migration 0037) | Chris | Phase 1 · People |
 
 ## Optional client work after the core
 

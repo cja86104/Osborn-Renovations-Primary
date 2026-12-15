@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>People staff with pay</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#c8a46e}a:hover{color:#e2c48f}
+select,input{font:inherit}
+</style>
+</helmet>
+<div style="width: 960px; height: 980px; box-sizing: border-box; padding: 48px 56px; background: #0b1120; color: #ece6da; font-family: 'Segoe UI', system-ui, sans-serif; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-family: Georgia, serif; font-weight: 400; font-size: 30px">People · Staff, as the owner sees it</h1>
+    <p style="margin: 0; font-size: 14px; color: #a7b0bd">Each person's pay sits under their name. Office sees this same list with no pay lines and no Edit pay. Add staff (owner only) puts someone in without emailing them.</p>
+  </div>
+  <section style="border: 1px solid #8c7550; background: #101a2c; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px))">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid #3a3a3a">
+      <h2 style="margin: 0; font-family: Georgia, serif; font-style: italic; font-weight: 400; font-size: 32px">People</h2>
+      <div style="display: flex; gap: 8px"><button type="button" style="height: 44px; padding: 0 16px; background: transparent; color: #ece6da; border: 1px solid #c8a46e; border-radius: 4px; font-weight: 700; font-size: 14px">Add staff</button><button type="button" style="height: 44px; padding: 0 18px; background: #c8a46e; color: #14110b; border: 0; border-radius: 4px; font-weight: 700; font-size: 14px">Invite someone</button></div>
+    </div>
+    <div style="display: flex; gap: 6px">
+      <span style="padding: 8px 12px; border: 1px solid #c8a46e; font-size: 11px; letter-spacing: 0.14em">STAFF</span>
+      <span style="padding: 8px 12px; border: 1px solid #4a4f5a; font-size: 11px; letter-spacing: 0.14em; color: #a7b0bd">HOMEOWNERS</span>
+      <span style="padding: 8px 12px; border: 1px solid #4a4f5a; font-size: 11px; letter-spacing: 0.14em; color: #a7b0bd">INVITATIONS</span>
+    </div>
+    <ul style="margin: 0; padding: 0; list-style: none; border: 1px solid #3a3a3a">
+
+      <li style="padding: 12px 16px; border-bottom: 1px solid #2a3140; display: flex; align-items: center; gap: 16px">
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 16px">John Osborn <span style="color: #a7b0bd">(you)</span></span>
+          <span style="font-size: 13px; color: #a7b0bd">Pay: <span style="color: #ece6da; font-variant-numeric: tabular-nums">$85,000.00 a year</span></span>
+        </div>
+        <span style="width: 80px; font-size: 11px; letter-spacing: 0.12em; color: #a7b0bd">OWNER</span>
+        <span style="padding: 5px 10px; border: 1px solid #6f9e5a; color: #a9d69a; font-size: 11px; font-weight: 700; letter-spacing: 0.1em">ACTIVE</span>
+        <button type="button" aria-label="Edit pay for John Osborn" style="height: 36px; padding: 0 12px; background: transparent; color: #ece6da; border: 1px solid #5d5647; border-radius: 4px; font-size: 13px">Edit pay</button>
+      </li>
+
+      <li style="padding: 12px 16px; border-bottom: 1px solid #2a3140; display: flex; align-items: center; gap: 16px">
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 16px">Dana Kline</span>
+          <span style="font-size: 13px; color: #a7b0bd">Pay: <span style="color: #ece6da; font-variant-numeric: tabular-nums">$1,150.00 a week</span></span>
+        </div>
+        <span style="width: 80px; font-size: 11px; letter-spacing: 0.12em; color: #a7b0bd">OFFICE</span>
+        <span style="padding: 5px 10px; border: 1px solid #6f9e5a; color: #a9d69a; font-size: 11px; font-weight: 700; letter-spacing: 0.1em">ACTIVE</span>
+        <button type="button" aria-label="Edit pay for Dana Kline" style="height: 36px; padding: 0 12px; background: transparent; color: #ece6da; border: 1px solid #5d5647; border-radius: 4px; font-size: 13px">Edit pay</button>
+      </li>
+      <li style="padding: 12px 16px; border-bottom: 1px solid #2a3140; display: flex; align-items: center; gap: 16px">
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 16px">Maria Lopez</span>
+          <span style="font-size: 13px; color: #a7b0bd">Pay: <span style="color: #ece6da; font-variant-numeric: tabular-nums">$22.00 an hour</span> · <a href="#">Send sign-in email</a></span>
+        </div>
+        <span style="width: 80px; font-size: 11px; letter-spacing: 0.12em; color: #a7b0bd">OFFICE</span>
+        <span style="padding: 5px 10px; border: 1px solid #c8a46e; color: #e2c48f; font-size: 11px; font-weight: 700; letter-spacing: 0.1em">NO SIGN-IN YET</span>
+        <button type="button" aria-label="Edit pay for Maria Lopez" style="height: 36px; padding: 0 12px; background: transparent; color: #ece6da; border: 1px solid #5d5647; border-radius: 4px; font-size: 13px">Edit pay</button>
+      </li>
+
+      <li style="padding: 12px 16px; border-bottom: 1px solid #2a3140; display: flex; align-items: center; gap: 16px">
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 16px">Jack Turner</span>
+          <span style="font-size: 13px; color: #a7b0bd">Pay: uses the Crew rate ($25.00 an hour)</span>
+        </div>
+        <span style="width: 80px; font-size: 11px; letter-spacing: 0.12em; color: #a7b0bd">CREW</span>
+        <span style="padding: 5px 10px; border: 1px solid #6f9e5a; color: #a9d69a; font-size: 11px; font-weight: 700; letter-spacing: 0.1em">ACTIVE</span>
+        <button type="button" aria-label="Edit pay for Jack Turner" style="height: 36px; padding: 0 12px; background: transparent; color: #ece6da; border: 1px solid #5d5647; border-radius: 4px; font-size: 13px">Edit pay</button>
+      </li>
+
+      <li style="padding: 12px 16px 16px; border-bottom: 1px solid #2a3140; display: flex; flex-direction: column; gap: 14px; background: #0e1728">
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 16px">Patty Ruiz</span>
+            <span style="font-size: 13px; color: #a7b0bd">Pay: <span style="color: #ece6da; font-variant-numeric: tabular-nums">$37.00 an hour</span></span>
+          </div>
+          <span style="width: 80px; font-size: 11px; letter-spacing: 0.12em; color: #a7b0bd">CREW</span>
+          <span style="padding: 5px 10px; border: 1px solid #6f9e5a; color: #a9d69a; font-size: 11px; font-weight: 700; letter-spacing: 0.1em">ACTIVE</span>
+          <button type="button" tabindex="-1" aria-hidden="true" style="visibility: hidden; height: 36px; padding: 0 12px; border: 1px solid transparent; font-size: 13px">Edit pay</button>
+        </div>
+        <div style="border: 1px solid #c8a46e; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
+          <span style="font-size: 11px; letter-spacing: 0.16em; color: #c8a46e; font-weight: 700">EDIT PAY · PATTY RUIZ</span>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <label for="pt" style="font-size: 14px; font-weight: 600">Pay type</label>
+              <select id="pt" style="height: 44px; padding: 0 10px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px"><option>Hourly</option></select>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <label for="am" style="font-size: 14px; font-weight: 600">Amount</label>
+              <div style="display: flex; align-items: center; gap: 8px">
+                <input id="am" value="$37.00" style="flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">
+                <span style="font-size: 14px; color: #a7b0bd">an hour</span>
+              </div>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; color: #a7b0bd">A change starts today. Hours worked before today keep the old pay.</p>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap">
+            <button type="button" style="height: 44px; padding: 0 18px; background: #c8a46e; color: #14110b; border: 0; border-radius: 6px; font-weight: 700">Save pay</button>
+            <button type="button" style="height: 44px; padding: 0 16px; background: transparent; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">Clear pay (use the Crew rate)</button>
+            <button type="button" style="height: 44px; padding: 0 14px; background: transparent; color: #ece6da; border: 0">Cancel</button>
+          </div>
+        </div>
+      </li>
+
+      <li style="padding: 12px 16px; display: flex; align-items: center; gap: 16px">
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 16px">Dale Morgan</span>
+          <span style="font-size: 13px; color: #a7b0bd">Pay: <span style="color: #ece6da; font-variant-numeric: tabular-nums">$240.00 a day</span></span>
+        </div>
+        <span style="width: 80px; font-size: 11px; letter-spacing: 0.12em; color: #a7b0bd">CREW LEAD</span>
+        <span style="padding: 5px 10px; border: 1px solid #6f9e5a; color: #a9d69a; font-size: 11px; font-weight: 700; letter-spacing: 0.1em">ACTIVE</span>
+        <button type="button" aria-label="Edit pay for Dale Morgan" style="height: 36px; padding: 0 12px; background: transparent; color: #ece6da; border: 1px solid #5d5647; border-radius: 4px; font-size: 13px">Edit pay</button>
+      </li>
+    </ul>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":980}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 /**
- * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos. Fresh identities for every role sign in and query tables and storage
+ * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos, and staff pay (0037). Fresh identities for every role sign in and query tables and storage
  * directly. Every refusal is paired with a control that shows the same query returning data for someone who
  * should see it, so a refusal can't pass because the query itself was broken.
  */
@@ -503,6 +503,91 @@ describe("field roles cannot select company_financial_settings or labor_rates", 
       expect(financial.data ?? [], `${person.role} company_financial_settings`).toHaveLength(0);
       const rates = await client.from("labor_rates").select("id");
       expect(rates.data ?? [], `${person.role} labor_rates`).toHaveLength(0);
+    }
+  });
+});
+
+describe("staff pay is owner only (0037)", () => {
+  let invitationId = "";
+  beforeAll(async () => {
+    const admin = adminClient();
+    const pay = await admin.from("staff_pay").insert({ profile_id: crew.id, starts_on: "2026-01-01", pay_type: "hourly", amount_cents: 3700 });
+    if (pay.error !== null) throw new Error(pay.error.message);
+    const email = `p-${crypto.randomUUID()}@example.test`;
+    invitedEmails.push(email);
+    const { tokenHash } = createInvitationToken();
+    const made = await admin
+      .from("invitations")
+      .insert({ email, display_name: "Pay Proof", intended_role: "crew", token_hash: tokenHash, expires_at: new Date(Date.now() + 86_400_000).toISOString(), invited_by: owner.id })
+      .select("id")
+      .single();
+    if (made.error !== null) throw new Error(made.error.message);
+    invitationId = made.data.id;
+    const invPay = await admin.from("invitation_pay").insert({ invitation_id: invitationId, pay_type: "daily", amount_cents: 24000 });
+    if (invPay.error !== null) throw new Error(invPay.error.message);
+  });
+
+  it("control: the owner reads both tables", async () => {
+    const client = await signInAs(owner);
+    expect((await client.from("staff_pay").select("id").eq("profile_id", crew.id)).data).toHaveLength(1);
+    expect((await client.from("invitation_pay").select("invitation_id").eq("invitation_id", invitationId)).data).toHaveLength(1);
+  });
+
+  it("office, crew lead, crew, sub and homeowner read neither, their own pay included", async () => {
+    for (const person of [office, crewLead, crew, sub1, homeowner]) {
+      const client = await signInAs(person);
+      expect((await client.from("staff_pay").select("id")).data ?? [], `${person.role} staff_pay`).toHaveLength(0);
+      expect((await client.from("invitation_pay").select("invitation_id")).data ?? [], `${person.role} invitation_pay`).toHaveLength(0);
+    }
+  });
+
+  it("nobody writes either table directly, the owner included", async () => {
+    for (const person of [owner, office, crew]) {
+      const client = await signInAs(person);
+      const insert = await client.from("staff_pay").insert({ profile_id: crew.id, starts_on: "2026-02-01", pay_type: "hourly", amount_cents: 1 });
+      expect(insert.error?.code, `${person.role} insert staff_pay`).toBe("42501");
+      const update = await client.from("invitation_pay").update({ amount_cents: 1 }).eq("invitation_id", invitationId).select("invitation_id");
+      expect(update.data ?? [], `${person.role} update invitation_pay`).toHaveLength(0);
+    }
+    const still = await adminClient().from("invitation_pay").select("amount_cents").eq("invitation_id", invitationId).single();
+    expect(still.data?.amount_cents).toBe(24000);
+  });
+
+  it("everyone but the owner is refused by the pay functions (42501), and nothing changes", async () => {
+    for (const person of [office, crewLead, crew, sub1, homeowner]) {
+      const client = await signInAs(person);
+      const calls = {
+        set_staff_pay: () => client.rpc("set_staff_pay", { p_person: crew.id, p_type: "hourly", p_amount_cents: 1 }),
+        staff_pay_now: () => client.rpc("staff_pay_now", { p_person: crew.id, p_day: "2026-06-01" }),
+        invite_staff_with_pay: () =>
+          client.rpc("invite_staff_with_pay", {
+            p_email: `p-${crypto.randomUUID()}@example.test`,
+            p_display_name: "Refused",
+            p_role: "crew",
+            p_token: createInvitationToken().token,
+            p_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+            p_pay_type: "hourly",
+            p_amount_cents: 1,
+          }),
+        add_staff_member: () => client.rpc("add_staff_member", { p_user: crypto.randomUUID(), p_email: "refused@example.test", p_display_name: "Refused", p_role: "crew" }),
+      };
+      for (const [name, call] of Object.entries(calls)) {
+        const { error } = await call();
+        expect(error?.code, `${person.role} ${name}`).toBe("42501");
+      }
+    }
+    const pay = await adminClient().from("staff_pay").select("amount_cents").eq("profile_id", crew.id);
+    expect(pay.data).toEqual([{ amount_cents: 3700 }]);
+  });
+
+  it("only owner and office list who has never signed in", async () => {
+    for (const person of [owner, office]) {
+      const { error } = await (await signInAs(person)).rpc("staff_never_signed_in");
+      expect(error, `${person.role} staff_never_signed_in`).toBeNull();
+    }
+    for (const person of [crewLead, crew, sub1, homeowner]) {
+      const { error } = await (await signInAs(person)).rpc("staff_never_signed_in");
+      expect(error?.code, `${person.role} staff_never_signed_in`).toBe("42501");
     }
   });
 });

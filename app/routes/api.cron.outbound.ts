@@ -9,7 +9,8 @@ import type { Route } from "./+types/api.cron.outbound";
 
 /**
  * Vercel Cron (every 5 minutes): raises lead reminders and queues due homeowner messages (0027), removes lead photo
- * uploads abandoned for more than a day (deep review), then sends queued email. Requires Authorization: Bearer
+ * uploads abandoned for more than a day (deep review) and pay left on expired invitations (0037), then sends queued
+ * email. Requires Authorization: Bearer
  * CRON_SECRET. A failed sweep is reported and never holds up delivery.
  */
 export async function loader({ request }: Route.LoaderArgs) {
@@ -28,6 +29,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     console.error("Abandoned upload sweep failed:", message);
     uploads = { error: message };
   }
+  const expiredPay = await admin.rpc("sweep_expired_invitation_pay");
+  if (expiredPay.error !== null) console.error("Expired invitation pay sweep failed:", expiredPay.error.message);
   const summary = await deliverDue(admin, { limit: 50, leaseSeconds: 120, publicOrigin: env.PUBLIC_ORIGIN }, resendTransportFromEnv());
   return data(
     {
@@ -35,6 +38,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       leadReminders: sweep.error === null ? sweep.data : null,
       ...(sweep.error === null ? {} : { leadSweepError: sweep.error.message }),
       abandonedUploads: uploads,
+      expiredInvitationPay: expiredPay.error === null ? expiredPay.data : { error: expiredPay.error.message },
     },
     { headers: { "Cache-Control": "no-store" } },
   );

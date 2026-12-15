@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone staff pay</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#c8a46e}a:hover{color:#e2c48f}
+select,input{font:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 20px 16px; background: #0b1120; color: #ece6da; font-family: 'Segoe UI', system-ui, sans-serif; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
+  <h1 style="margin: 0; font-family: Georgia, serif; font-style: italic; font-weight: 400; font-size: 28px">People</h1>
+  <div style="display: flex; gap: 8px"><a href="#" style="flex: 1; height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid #c8a46e; color: #ece6da; border-radius: 4px; font-weight: 700; font-size: 14px; text-decoration: none">Add staff</a><a href="#" style="flex: 1; height: 44px; display: flex; align-items: center; justify-content: center; background: #c8a46e; color: #14110b; border-radius: 4px; font-weight: 700; font-size: 14px; text-decoration: none">Invite someone</a></div>
+  <div style="display: flex; gap: 6px">
+    <span style="padding: 8px 10px; border: 1px solid #c8a46e; font-size: 11px; letter-spacing: 0.12em">STAFF</span>
+    <span style="padding: 8px 10px; border: 1px solid #4a4f5a; font-size: 11px; letter-spacing: 0.12em; color: #a7b0bd">HOMEOWNERS</span>
+    <span style="padding: 8px 10px; border: 1px solid #4a4f5a; font-size: 11px; letter-spacing: 0.12em; color: #a7b0bd">INVITATIONS</span>
+  </div>
+
+  <div style="border: 1px solid #3a3a3a; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+      <span style="font-size: 16px">Jack Turner</span>
+      <span style="padding: 4px 8px; border: 1px solid #6f9e5a; color: #a9d69a; font-size: 11px; font-weight: 700; letter-spacing: 0.1em">ACTIVE</span>
+    </div>
+    <span style="font-size: 11px; letter-spacing: 0.12em; color: #a7b0bd">CREW</span>
+    <span style="font-size: 13px; color: #a7b0bd">Pay: uses the Crew rate ($25.00 an hour)</span>
+    <button type="button" aria-label="Edit pay for Jack Turner" style="align-self: flex-start; height: 44px; padding: 0 14px; background: transparent; color: #ece6da; border: 1px solid #5d5647; border-radius: 4px; font-size: 14px">Edit pay</button>
+  </div>
+
+  <div style="border: 1px solid #c8a46e; background: #0e1728; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+      <span style="font-size: 16px">Patty Ruiz</span>
+      <span style="padding: 4px 8px; border: 1px solid #6f9e5a; color: #a9d69a; font-size: 11px; font-weight: 700; letter-spacing: 0.1em">ACTIVE</span>
+    </div>
+    <span style="font-size: 11px; letter-spacing: 0.12em; color: #a7b0bd">CREW · PAY $37.00 AN HOUR</span>
+    <span style="font-size: 11px; letter-spacing: 0.16em; color: #c8a46e; font-weight: 700">EDIT PAY</span>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="ppt" style="font-size: 14px; font-weight: 600">Pay type</label>
+      <select id="ppt" style="height: 44px; padding: 0 10px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px"><option>Hourly</option></select>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="pam" style="font-size: 14px; font-weight: 600">Amount</label>
+      <div style="display: flex; align-items: center; gap: 8px">
+        <input id="pam" value="$37.00" style="flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">
+        <span style="font-size: 14px; color: #a7b0bd">an hour</span>
+      </div>
+    </div>
+    <p style="margin: 0; font-size: 13px; color: #a7b0bd">A change starts today.</p>
+    <button type="button" style="height: 44px; background: #c8a46e; color: #14110b; border: 0; border-radius: 6px; font-weight: 700; font-size: 15px">Save pay</button>
+    <div style="display: flex; gap: 8px">
+      <button type="button" style="flex: 1; height: 44px; background: transparent; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px; font-size: 14px">Clear pay</button>
+      <button type="button" style="flex: 1; height: 44px; background: transparent; color: #ece6da; border: 0; font-size: 14px">Cancel</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

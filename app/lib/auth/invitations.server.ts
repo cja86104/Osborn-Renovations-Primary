@@ -3,6 +3,7 @@ import type { ServerCtx } from "~/lib/auth/session.server";
 import { createInvitationToken, INVITATION_TTL_DAYS } from "~/lib/auth/tokens.server";
 import { getCompanyPublic } from "~/lib/company.server";
 import { getServerEnv } from "~/lib/env.server";
+import type { Pay } from "~/lib/staff-pay";
 import { deliverDue } from "~/lib/outbound/queue.server";
 import { resendTransportFromEnv } from "~/lib/outbound/resend.server";
 import { createSupabaseAdminClient } from "~/lib/supabase/server.server";
@@ -13,6 +14,8 @@ export type CreateInvitationInput = {
   role: AppRole;
   jobId: string | null;
   subCompanyId: string | null;
+  /** Owner inviting a staff role only (0037); null for everyone else. */
+  pay: Pay | null;
 };
 
 export class InvitationError extends Error {
@@ -51,15 +54,28 @@ export async function inviteUser(ctx: ServerCtx, input: CreateInvitationInput): 
   if (company === null) throw new InvitationError("Set up the company before inviting people.", "company_missing");
   const { token } = createInvitationToken();
   const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 60 * 60 * 1000);
-  const { data: invitationId, error } = await ctx.supabase.rpc("create_invitation_with_email", {
-    p_email: input.email,
-    p_display_name: input.displayName,
-    p_role: input.role,
-    p_token: token,
-    p_expires_at: expiresAt.toISOString(),
-    ...(input.jobId !== null ? { p_job: input.jobId } : {}),
-    ...(input.subCompanyId !== null ? { p_sub_company: input.subCompanyId } : {}),
-  });
+  // With pay, invite_staff_with_pay (0037) makes the same invitation and keeps the pay apart from it, owner only.
+  const { data: invitationId, error } =
+    input.pay === null
+      ? await ctx.supabase.rpc("create_invitation_with_email", {
+          p_email: input.email,
+          p_display_name: input.displayName,
+          p_role: input.role,
+          p_token: token,
+          p_expires_at: expiresAt.toISOString(),
+          ...(input.jobId !== null ? { p_job: input.jobId } : {}),
+          ...(input.subCompanyId !== null ? { p_sub_company: input.subCompanyId } : {}),
+        })
+      : await ctx.supabase.rpc("invite_staff_with_pay", {
+          p_email: input.email,
+          p_display_name: input.displayName,
+          p_role: input.role,
+          p_token: token,
+          p_expires_at: expiresAt.toISOString(),
+          ...(input.jobId !== null ? { p_job: input.jobId } : {}),
+          p_pay_type: input.pay.type,
+          p_amount_cents: input.pay.cents,
+        });
   if (error !== null) throw new InvitationError(error.message, error.code);
   const operationKey = `invitation:${invitationId}`;
   await deliverDue(

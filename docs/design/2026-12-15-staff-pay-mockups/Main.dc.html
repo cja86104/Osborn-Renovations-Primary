@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Invite someone with pay</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#c8a46e}a:hover{color:#e2c48f}
+select,input{font:inherit}
+</style>
+</helmet>
+<div style="width: 960px; height: 760px; box-sizing: border-box; padding: 48px 56px; background: #0b1120; color: #ece6da; font-family: 'Segoe UI', system-ui, sans-serif; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-family: Georgia, serif; font-weight: 400; font-size: 30px">People · Invite someone</h1>
+    <p style="margin: 0; font-size: 14px; color: #a7b0bd">An owner inviting crew, office, a crew lead or another owner sees the Pay box. Office inviting crew does not: that person uses the role rate until the owner sets their pay.</p>
+  </div>
+  <section style="border: 1px solid #8c7550; background: #101a2c; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px))">
+    <h2 style="margin: 0; font-family: Georgia, serif; font-style: italic; font-weight: 400; font-size: 26px; padding-bottom: 12px; border-bottom: 1px solid #3a3a3a">Invite someone</h2>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="email" style="font-size: 14px; font-weight: 600">Email</label>
+        <input id="email" value="patty.ruiz@example.com" style="height: 44px; box-sizing: border-box; padding: 0 12px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="name" style="font-size: 14px; font-weight: 600">Name</label>
+        <input id="name" value="Patty Ruiz" style="height: 44px; box-sizing: border-box; padding: 0 12px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="role" style="font-size: 14px; font-weight: 600">Role</label>
+        <select id="role" style="height: 44px; padding: 0 10px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">
+          <option>Crew</option>
+        </select>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="job" style="font-size: 14px; font-weight: 600">Job (optional)</label>
+        <select id="job" style="height: 44px; padding: 0 10px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">
+          <option>Choose a job</option>
+        </select>
+      </div>
+    </div>
+
+    <fieldset style="margin: 0; border: 1px solid #c8a46e; background: #0e1728; padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 14px">
+      <legend style="padding: 0 8px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #c8a46e; font-weight: 700">Pay · only owners see this</legend>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="paytype" style="font-size: 14px; font-weight: 600">Pay type</label>
+          <select id="paytype" style="height: 44px; padding: 0 10px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">
+            <option>Hourly</option>
+            <option>Daily</option>
+            <option>Weekly</option>
+            <option>Monthly</option>
+            <option>Yearly salary</option>
+            <option>Per job or contract</option>
+          </select>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="amount" style="font-size: 14px; font-weight: 600">Amount</label>
+          <div style="display: flex; align-items: center; gap: 8px">
+            <input id="amount" value="$37.00" style="flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px; font-variant-numeric: tabular-nums">
+            <span style="font-size: 14px; color: #a7b0bd; white-space: nowrap">an hour</span>
+          </div>
+        </div>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #a7b0bd">Leave empty to use the company rate for the role: Crew $25.00 an hour (Settings · Labor rates). You can change it later in People · Staff.</p>
+    </fieldset>
+
+    <div style="display: flex; gap: 10px">
+      <button type="button" style="height: 44px; padding: 0 20px; background: #c8a46e; color: #14110b; border: 0; border-radius: 6px; font-weight: 700; font-size: 15px">Send invitation</button>
+      <button type="button" style="height: 44px; padding: 0 16px; background: transparent; color: #ece6da; border: 0; border-radius: 6px; font-size: 15px">Cancel</button>
+    </div>
+  </section>
+  <p style="margin: 0; font-size: 13px; color: #a7b0bd">The pay is kept apart from the invitation (office can read invitations) and becomes Patty's pay the day she accepts.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

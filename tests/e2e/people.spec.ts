@@ -2,6 +2,7 @@
 // Invitations made through the screen send a real email at once, so their addresses are Resend's test inbox
 // (delivered+<label>@resend.dev), which keeps test sends off the domain's reputation. The emailed token is wiped
 // once sent, so the acceptance step uses an invitation made with a known token (create_invitation, no email).
+import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { createInvitationToken } from "~/lib/auth/tokens.server";
 import { adminClient } from "../integration/support/clients";
@@ -14,6 +15,7 @@ import {
   disposeIdentities,
   signInAs,
   type TestIdentity,
+  trackUser,
 } from "../integration/support/identities";
 import { signIn, signInThroughUi } from "./support/auth";
 
@@ -247,4 +249,103 @@ test("Invite on a complete job still presets that job", async ({ page }) => {
   await page.goto(`/office/people?invite=1&job=${done}`);
   await main(page).getByLabel("Role", { exact: true }).selectOption("homeowner");
   await expect(main(page).getByLabel("Job", { exact: true })).toHaveValue(done);
+});
+
+// Staff pay and Add staff (0037; locked mockups docs/design/2026-12-15-staff-pay-mockups/). Only owners see pay.
+
+test("owner invites crew with pay; the pay is kept owner-only and shows on the invitation", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto("/office/people?invite=1");
+  await main(page).getByLabel("Email", { exact: true }).fill(testInbox("paid"));
+  await main(page).getByLabel("Name", { exact: true }).fill("Patty Paid");
+  await main(page).getByLabel("Role", { exact: true }).selectOption("crew");
+  await expect(main(page).getByText(/^Leave empty to use the company rate for the role: Crew /)).toBeVisible();
+  await main(page).getByLabel("Pay type", { exact: true }).selectOption({ label: "Hourly" });
+  await main(page).getByLabel("Amount", { exact: true }).fill("37");
+  await page.getByRole("button", { name: "Send invitation" }).click();
+  await expect(main(page).getByRole("status")).toHaveText(`Invitation sent to ${testInbox("paid")}.`);
+  const invitation = await adminClient().from("invitations").select("id").eq("email", testInbox("paid")).single();
+  if (invitation.error !== null) throw new Error(invitation.error.message);
+  const pay = await adminClient().from("invitation_pay").select("pay_type, amount_cents").eq("invitation_id", invitation.data.id);
+  expect(pay.data).toEqual([{ pay_type: "hourly", amount_cents: 3700 }]);
+  await page.goto("/office/people?tab=invitations");
+  await expect(main(page).getByRole("listitem").filter({ hasText: testInbox("paid") })).toContainText("Pay: $37.00 an hour");
+});
+
+test("owner adds office staff without an invite and sees their pay and NO SIGN-IN YET", async ({ page }) => {
+  const address = `t-${randomUUID()}@example.test`;
+  const name = `Maria Added ${RUN}`;
+  await signInThroughUi(page, owner);
+  await page.goto("/office/people");
+  await page.getByRole("button", { name: "Add staff" }).click();
+  await main(page).getByLabel("Email", { exact: true }).fill(address);
+  await main(page).getByLabel("Name", { exact: true }).fill(name);
+  await main(page).getByLabel("Role", { exact: true }).selectOption("office");
+  await main(page).getByLabel("Pay type", { exact: true }).selectOption({ label: "Weekly" });
+  await main(page).getByLabel("Amount", { exact: true }).fill("1,150");
+  await main(page).getByRole("button", { name: "Add staff", exact: true }).last().click();
+  await expect(main(page).getByRole("status")).toHaveText(`Added ${name}. No email was sent.`);
+  const profile = await adminClient().from("profile_contacts").select("profile_id").eq("email", address).single();
+  if (profile.error !== null) throw new Error(profile.error.message);
+  trackUser(profile.data.profile_id);
+  const row = main(page).getByRole("listitem").filter({ hasText: name });
+  await expect(row).toContainText("Pay: $1,150.00 a week");
+  await expect(row).toContainText("No sign-in yet");
+  await expect(row.getByRole("button", { name: `Send sign-in email to ${name}` })).toBeVisible();
+  const sent = await adminClient().from("outbound_operations").select("id").eq("recipient", address);
+  expect(sent.data).toEqual([]);
+});
+
+test("owner edits and clears a crew member's pay", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto("/office/people");
+  const row = main(page).getByRole("listitem").filter({ hasText: `People Crew ${RUN}` });
+  await row.getByRole("button", { name: `Edit pay for People Crew ${RUN}` }).click();
+  await row.getByLabel("Pay type", { exact: true }).selectOption({ label: "Hourly" });
+  await row.getByLabel("Amount", { exact: true }).fill("37");
+  await row.getByRole("button", { name: "Save pay" }).click();
+  await expect(row.getByRole("status")).toHaveText("Pay saved.");
+  await expect(row).toContainText("Pay: $37.00 an hour");
+  await row.getByRole("button", { name: `Edit pay for People Crew ${RUN}` }).click();
+  await row.getByRole("button", { name: /^Clear pay/ }).click();
+  await expect(row.getByRole("status")).toHaveText("Pay cleared.");
+  await expect(row).toContainText(/Pay: uses the Crew rate \(/);
+});
+
+test("Cancel closes Edit pay after the server refused it", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto("/office/people");
+  const row = main(page).getByRole("listitem").filter({ hasText: `People Crew ${RUN}` });
+  await row.getByRole("button", { name: `Edit pay for People Crew ${RUN}` }).click();
+  await row.getByLabel("Pay type", { exact: true }).selectOption({ label: "Daily" });
+  await row.getByLabel("Amount", { exact: true }).fill("");
+  await row.getByRole("button", { name: "Save pay" }).click();
+  await expect(row.getByRole("alert")).toHaveText("Enter the amount.");
+  await row.getByRole("button", { name: "Cancel" }).click();
+  await expect(row.getByRole("button", { name: "Save pay" })).toHaveCount(0);
+  await expect(row.getByRole("button", { name: `Edit pay for People Crew ${RUN}` })).toBeVisible();
+});
+
+test("office sees no pay, no Add staff and no Edit pay", async ({ page }) => {
+  await signInThroughUi(page, office);
+  await page.goto("/office/people");
+  await expect(page.getByRole("button", { name: "Invite someone" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add staff" })).toHaveCount(0);
+  await expect(main(page).getByText(/^Pay: /)).toHaveCount(0);
+  await expect(main(page).getByRole("button", { name: /^Edit pay/ })).toHaveCount(0);
+  await page.goto("/office/people?tab=invitations");
+  await expect(main(page).getByText(/Pay: /)).toHaveCount(0);
+  await page.goto("/office/people?invite=1");
+  await expect(main(page).getByLabel("Pay type", { exact: true })).toHaveCount(0);
+});
+
+test("office posting add-staff directly is refused and nothing is made", async ({ page }) => {
+  const address = `t-${randomUUID()}@example.test`;
+  await signInThroughUi(page, office);
+  const response = await page.request.post("/office/people", {
+    form: { intent: "add-staff", email: address, displayName: "Sneaky Add", role: "crew", jobId: "", payType: "", payAmount: "" },
+  });
+  expect(response.status()).toBe(403);
+  const users = await adminClient().from("profile_contacts").select("profile_id").eq("email", address);
+  expect(users.data).toEqual([]);
 });

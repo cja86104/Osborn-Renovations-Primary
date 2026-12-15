@@ -493,6 +493,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"invitation_pay": {
+                  Row: {
+                    "amount_cents": number,"invitation_id": string,"pay_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"invitation_id": string,"pay_type": string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"invitation_id"?: string,"pay_type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invitation_pay_invitation_id_fkey"
+      columns: ["invitation_id"]
+isOneToOne: true
+      referencedRelation: "invitations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"invitations": {
                   Row: {
                     "created_at": string,"display_name": string,"email": string,"expires_at": string,"id": string,"intended_role": Database["public"]['Enums']["app_role"],"invited_by": string,"job_id": string | null,"redeemed_at": string | null,"redeemed_by": string | null,"revoked_at": string | null,"revoked_by": string | null,"sub_company_id": string | null,"token_hash": string
@@ -809,6 +829,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"staff_pay": {
+                  Row: {
+                    "amount_cents": number | null,"created_at": string,"created_by": string | null,"id": string,"pay_type": string | null,"profile_id": string,"starts_on": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"pay_type"?: string | null,"profile_id": string,"starts_on": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "amount_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"pay_type"?: string | null,"profile_id"?: string,"starts_on"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_pay_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"sub_companies": {
                   Row: {
                     "address_line1": string | null,"address_line2": string | null,"city": string | null,"contact_name": string | null,"created_at": string,"created_by": string | null,"email": string | null,"id": string,"name": string,"phone": string | null,"postal_code": string | null,"region": string | null,"status": string,"trade": string | null,"updated_at": string
@@ -875,6 +915,9 @@ isOneToOne: false
 "add_lead_note":
 { Args: { "p_body": string,"p_kind": string,"p_lead": string }; Returns: string
                            },
+"add_staff_member":
+{ Args: { "p_amount_cents"?: number,"p_display_name": string,"p_email": string,"p_job"?: string,"p_pay_type"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_user": string }; Returns: undefined
+                           },
 "address_key":
 { Args: { "p_city": string,"p_line1": string,"p_postal": string,"p_region": string }; Returns: string
                            },
@@ -910,6 +953,9 @@ isOneToOne: false
                            },
 "can_write_object":
 { Args: { "p_bucket": string,"p_name": string }; Returns: boolean
+                           },
+"check_pay":
+{ Args: { "p_amount_cents": number,"p_type": string }; Returns: undefined
                            },
 "claim_outbound":
 { Args: { "p_key_prefix"?: string,"p_lease_seconds": number,"p_limit": number }; Returns: {
@@ -1051,6 +1097,9 @@ isOneToOne: false
                            },
 "homeowner_message_still_due":
 { Args: { "p_key": string }; Returns: boolean
+                           },
+"invite_staff_with_pay":
+{ Args: { "p_amount_cents"?: number,"p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_pay_type"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_token": string }; Returns: string
                            },
 "is_job_member":
 { Args: { "p_job": string }; Returns: boolean
@@ -1259,6 +1308,9 @@ isOneToOne: false
 "set_lead_stage":
 { Args: { "p_lead": string,"p_stage": string }; Returns: undefined
                            },
+"set_staff_pay":
+{ Args: { "p_amount_cents"?: number,"p_person": string,"p_type"?: string }; Returns: undefined
+                           },
 "set_user_role":
 { Args: { "p_role": Database["public"]['Enums']["app_role"],"p_user": string }; Returns: undefined
                            },
@@ -1268,8 +1320,19 @@ isOneToOne: false
 "shares_job_with":
 { Args: { "p_user": string }; Returns: boolean
                            },
+"staff_never_signed_in":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"staff_pay_now":
+{ Args: { "p_day": string,"p_person": string }; Returns: {
+              "amount_cents": number,"pay_type": string
+            }[]
+                           },
 "start_estimate":
 { Args: { "p_lead": string,"p_template"?: string }; Returns: string
+                           },
+"sweep_expired_invitation_pay":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "trim_whitespace":
 { Args: { "p": string }; Returns: string

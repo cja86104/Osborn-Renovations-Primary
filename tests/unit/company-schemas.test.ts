@@ -176,6 +176,7 @@ describe("notificationDefaultsSchema", () => {
       lead_overdue: { inApp: false, email: false },
       estimate_started: { inApp: false, email: false },
       estimate_version_saved: { inApp: false, email: false },
+      staff_added: { inApp: false, email: false },
     });
   });
 });

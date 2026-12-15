@@ -97,6 +97,10 @@ export function trackJob(id: string): void {
 export function trackSubCompany(id: string): void {
   createdSubCompanies.push(id);
 }
+/** A login the app made (Add staff, 0037): deleted with the rest, with the notifications about it (staff_added). */
+export function trackUser(id: string): void {
+  createdUsers.push(id);
+}
 
 /**
  * Notifications about the jobs and companies a test created go to every other active owner and office in Osborn
@@ -194,7 +198,7 @@ export async function disposeIdentities(): Promise<void> {
     const { error } = await admin.from("outbound_operations").delete().in("recipient", emails);
     if (error !== null) fail("disposeIdentities queued emails", error);
   }
-  await removeNotificationsAbout([...createdJobs, ...createdSubCompanies]);
+  await removeNotificationsAbout([...createdJobs, ...createdSubCompanies, ...createdUsers]);
   if (createdJobs.length > 0) {
     const ids = createdJobs.splice(0);
     // Their properties (0024) go too, unless another job still points to one.

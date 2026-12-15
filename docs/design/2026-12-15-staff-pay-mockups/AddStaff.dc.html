@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add staff</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#c8a46e}a:hover{color:#e2c48f}
+select,input{font:inherit}
+</style>
+</helmet>
+<div style="width: 960px; height: 800px; box-sizing: border-box; padding: 48px 56px; background: #0b1120; color: #ece6da; font-family: 'Segoe UI', system-ui, sans-serif; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-family: Georgia, serif; font-weight: 400; font-size: 30px">People · Add staff</h1>
+    <p style="margin: 0; font-size: 14px; color: #a7b0bd">Owner only. Puts a staff member in the app without emailing them, so John can load his whole team at setup. They can be put on jobs and their pay is used straight away.</p>
+  </div>
+  <section style="border: 1px solid #8c7550; background: #101a2c; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px))">
+    <h2 style="margin: 0; font-family: Georgia, serif; font-style: italic; font-weight: 400; font-size: 26px; padding-bottom: 12px; border-bottom: 1px solid #3a3a3a">Add staff</h2>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="email" style="font-size: 14px; font-weight: 600">Email</label>
+        <input id="email" value="maria.lopez@example.com" style="height: 44px; box-sizing: border-box; padding: 0 12px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="name" style="font-size: 14px; font-weight: 600">Name</label>
+        <input id="name" value="Maria Lopez" style="height: 44px; box-sizing: border-box; padding: 0 12px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="role" style="font-size: 14px; font-weight: 600">Role</label>
+        <select id="role" style="height: 44px; padding: 0 10px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">
+          <option>Office</option>
+        </select>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="job" style="font-size: 14px; font-weight: 600">Job (optional)</label>
+        <select id="job" style="height: 44px; padding: 0 10px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">
+          <option>Choose a job</option>
+        </select>
+      </div>
+    </div>
+
+    <fieldset style="margin: 0; border: 1px solid #c8a46e; background: #0e1728; padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 14px">
+      <legend style="padding: 0 8px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #c8a46e; font-weight: 700">Pay · only owners see this</legend>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="paytype" style="font-size: 14px; font-weight: 600">Pay type</label>
+          <select id="paytype" style="height: 44px; padding: 0 10px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px">
+            <option>Hourly</option>
+            <option>Daily</option>
+            <option>Weekly</option>
+            <option>Monthly</option>
+            <option>Yearly salary</option>
+            <option>Per job or contract</option>
+          </select>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="amount" style="font-size: 14px; font-weight: 600">Amount</label>
+          <div style="display: flex; align-items: center; gap: 8px">
+            <input id="amount" value="$22.00" style="flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; background: #0b1120; color: #ece6da; border: 1px solid #5d5647; border-radius: 6px; font-variant-numeric: tabular-nums">
+            <span style="font-size: 14px; color: #a7b0bd; white-space: nowrap">an hour</span>
+          </div>
+        </div>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #a7b0bd">Leave empty to use the company rate for the role: Office (Settings · Labor rates). You can change it later in People · Staff.</p>
+    </fieldset>
+
+    <div style="display: flex; gap: 10px">
+      <button type="button" style="height: 44px; padding: 0 20px; background: #c8a46e; color: #14110b; border: 0; border-radius: 6px; font-weight: 700; font-size: 15px">Add staff</button>
+      <button type="button" style="height: 44px; padding: 0 16px; background: transparent; color: #ece6da; border: 0; border-radius: 6px; font-size: 15px">Cancel</button>
+    </div>
+  </section>
+  <p style="margin: 0; font-size: 13px; color: #a7b0bd">No email goes out. Maria shows on Staff as NO SIGN-IN YET until she first signs in. She signs in with an email link to this address (like John did at setup): from the sign-in page, or from the link John sends with Send sign-in email.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

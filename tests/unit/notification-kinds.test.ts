@@ -17,6 +17,7 @@ describe("notification kinds", () => {
       lead_overdue: ["owner", "office"],
       estimate_started: ["owner", "office"],
       estimate_version_saved: ["owner", "office"],
+      staff_added: ["owner", "office"],
     });
   });
 
@@ -24,5 +25,6 @@ describe("notification kinds", () => {
     const labels = Object.fromEntries(NOTIFICATION_KINDS.map((k) => [k.kind, k.label]));
     expect(labels.estimate_started).toBe("When an estimate is started");
     expect(labels.estimate_version_saved).toBe("When someone saves a version of my lead's estimate");
+    expect(labels.staff_added).toBe("When staff are added");
   });
 });

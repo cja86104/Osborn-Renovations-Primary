@@ -1,6 +1,10 @@
 import { z } from "zod";
-import { APP_ROLES, type AppRole } from "~/lib/auth/roles";
+import { APP_ROLES, type AppRole, STAFF_ROLES } from "~/lib/auth/roles";
 import type { ServerCtx } from "~/lib/auth/session.server";
+import { getServerEnv } from "~/lib/env.server";
+import { currentRateIds } from "~/lib/labor-rates";
+import { currentPay, isPayType, type Pay, readPayAmount } from "~/lib/staff-pay";
+import { createSupabaseAdminClient, createSupabaseAnonClient } from "~/lib/supabase/server.server";
 
 /** A change the database refused or that saved nothing, with what people see. */
 export class PeopleError extends Error {
@@ -55,7 +59,54 @@ export const inviteFormSchema = z
     subCompanyId: v.role === "sub" ? v.subCompanyId : null,
   }));
 
-export type InviteFieldErrors = Partial<Record<"email" | "displayName" | "role" | "jobId" | "subCompanyId", string>>;
+export type InviteFieldErrors = Partial<Record<"email" | "displayName" | "role" | "jobId" | "subCompanyId" | "payType" | "payAmount", string>>;
+
+/**
+ * The Pay box (0037), owners only: both empty is no pay (the role's labor rate applies); otherwise both are needed.
+ */
+export const payFieldsSchema = z
+  .object({ payType: z.string().optional(), payAmount: z.string().optional() })
+  .transform((v, ctx): { pay: Pay | null } => {
+    const type = (v.payType ?? "").trim();
+    const amount = (v.payAmount ?? "").trim();
+    if (type === "" && amount === "") return { pay: null };
+    if (!isPayType(type)) {
+      ctx.addIssue({ code: "custom", path: ["payType"], message: "Choose how they're paid." });
+      return z.NEVER;
+    }
+    const read = readPayAmount(amount);
+    if ("error" in read) {
+      ctx.addIssue({ code: "custom", path: ["payAmount"], message: read.error });
+      return z.NEVER;
+    }
+    return { pay: { type, cents: read.cents } };
+  });
+
+/** Add staff (0037, owner only): the invite's details for a staff role, with the Pay box. The job is for crew. */
+export const addStaffSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .pipe(z.email({ error: "Enter an email address." })),
+    displayName: z
+      .string()
+      .trim()
+      .min(1, { error: "Enter the person's name." })
+      .max(120, { error: "Use 120 characters or fewer." }),
+    role: z.enum(STAFF_ROLES, { error: "Choose a staff role." }),
+    jobId: optionalUuid,
+  })
+  .and(payFieldsSchema)
+  .transform((v) => ({
+    email: v.email,
+    displayName: v.displayName,
+    role: v.role,
+    jobId: v.role === "crew_lead" || v.role === "crew" ? v.jobId : null,
+    pay: v.pay,
+  }));
+export type AddStaffInput = z.output<typeof addStaffSchema>;
 
 export type StaffMember = { userId: string; displayName: string; email: string | null; role: AppRole; status: "active" | "disabled" };
 export type Homeowner = {
@@ -76,7 +127,7 @@ export type OpenInvitation = {
   expiresAt: string;
 };
 
-const STAFF: readonly AppRole[] = ["owner", "office", "crew_lead", "crew"];
+const STAFF: readonly AppRole[] = STAFF_ROLES;
 
 async function emails(ctx: ServerCtx, ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
@@ -201,3 +252,157 @@ export async function setPersonStatus(ctx: ServerCtx, userId: string, status: "a
   if (check.error !== null) throw check.error;
   if (check.data?.status !== status) throw new PeopleError("Nothing was saved. Try again.");
 }
+
+/** Everyone's pay in force today (owner only: the table's row rule returns nothing to anyone else). */
+export async function listStaffPay(ctx: ServerCtx, today: string): Promise<Map<string, Pay | null>> {
+  const { data, error } = await ctx.supabase.from("staff_pay").select("profile_id, starts_on, pay_type, amount_cents").lte("starts_on", today);
+  if (error !== null) throw error;
+  const byPerson = new Map<string, typeof data>();
+  for (const entry of data) byPerson.set(entry.profile_id, [...(byPerson.get(entry.profile_id) ?? []), entry]);
+  return new Map([...byPerson].map(([id, entries]) => [id, currentPay(entries, today)]));
+}
+
+/** The labor rate in force today for each staff role (Settings · Labor rates); a role without one is missing. */
+export async function roleRates(ctx: ServerCtx, today: string): Promise<Map<AppRole, number>> {
+  const { data, error } = await ctx.supabase.from("labor_rates").select("id, role, rate_cents_per_hour, effective_from");
+  if (error !== null) throw error;
+  const current = currentRateIds(data, today);
+  return new Map(data.filter((r) => current.has(r.id)).map((r) => [r.role, r.rate_cents_per_hour]));
+}
+
+/** Pay entered on open invitations (owner only). */
+export async function listInvitationPay(ctx: ServerCtx): Promise<Map<string, Pay>> {
+  const { data, error } = await ctx.supabase.from("invitation_pay").select("invitation_id, pay_type, amount_cents");
+  if (error !== null) throw error;
+  return new Map(
+    data.flatMap((p) => (isPayType(p.pay_type) ? [[p.invitation_id, { type: p.pay_type, cents: p.amount_cents }] as const] : [])),
+  );
+}
+
+/** Staff whose login has never signed in (NO SIGN-IN YET). Owner and office. */
+export async function neverSignedIn(ctx: ServerCtx): Promise<Set<string>> {
+  const { data, error } = await ctx.supabase.rpc("staff_never_signed_in");
+  if (error !== null) throw error;
+  return new Set(data);
+}
+
+/** Sets or clears (`pay` null) a person's pay from today; owner only (set_staff_pay). Read back from today's entry. */
+export async function setStaffPay(ctx: ServerCtx, userId: string, pay: Pay | null): Promise<void> {
+  const { error } = await ctx.supabase.rpc("set_staff_pay", {
+    p_person: userId,
+    ...(pay === null ? {} : { p_type: pay.type, p_amount_cents: pay.cents }),
+  });
+  if (error !== null) refused(error);
+  const today = await ctx.supabase.rpc("company_today");
+  if (today.error !== null) throw today.error;
+  const check = await ctx.supabase.from("staff_pay").select("starts_on, pay_type, amount_cents").eq("profile_id", userId);
+  if (check.error !== null) throw check.error;
+  const now = currentPay(check.data, today.data);
+  const saved = pay === null ? now === null : now !== null && now.type === pay.type && now.cents === pay.cents;
+  if (!saved) throw new PeopleError("Nothing was saved. Try again.");
+}
+
+/** What Add staff needs from outside, so the clean-up rule can be tested without Supabase. */
+export type AddStaffPorts = {
+  createLogin(email: string): Promise<{ id: string } | { taken: true }>;
+  deleteLogin(id: string): Promise<void>;
+  add(id: string, input: AddStaffInput): Promise<{ code: string; message: string } | null>;
+  readBack(id: string, input: AddStaffInput): Promise<boolean>;
+};
+
+/**
+ * Add staff: the login first (secret key, email confirmed, no password, as bootstrap does), then add_staff_member as
+ * the owner. Anything that goes wrong after the login exists deletes it again, so no half-made account stays.
+ */
+export async function addStaffWith(ports: AddStaffPorts, input: AddStaffInput): Promise<{ userId: string }> {
+  const login = await ports.createLogin(input.email);
+  if ("taken" in login) throw new PeopleError("This email already has a login. Use Invite someone instead.");
+  try {
+    const failure = await ports.add(login.id, input);
+    if (failure !== null) refused(failure);
+    if (!(await ports.readBack(login.id, input))) throw new PeopleError("Nothing was saved. Try again.");
+  } catch (error) {
+    try {
+      await ports.deleteLogin(login.id);
+    } catch (removal) {
+      const reason = removal instanceof Error ? removal.message : String(removal);
+      // Both errors are kept: why Add staff failed (first) and why the login couldn't be removed.
+      throw new AggregateError([error, removal], `Add staff failed and its login ${login.id} could not be removed (${reason}); delete it in the dashboard.`, {
+        cause: removal,
+      });
+    }
+    throw error;
+  }
+  return { userId: login.id };
+}
+
+export async function addStaffMember(ctx: ServerCtx, input: AddStaffInput): Promise<{ userId: string }> {
+  const admin = createSupabaseAdminClient();
+  return addStaffWith(
+    {
+      async createLogin(email) {
+        const created = await admin.auth.admin.createUser({ email, email_confirm: true });
+        if (created.error !== null) {
+          if (created.error.code === "email_exists") return { taken: true };
+          throw created.error;
+        }
+        return { id: created.data.user.id };
+      },
+      async deleteLogin(id) {
+        // If add_staff_member committed but its answer was lost, it already told the other owners and office; those
+        // notifications (and any email queued for them) point at a person who is being removed, so they go too.
+        const notes = await admin.from("notifications").select("id").eq("entity_id", id);
+        if (notes.error !== null) throw notes.error;
+        const ids = notes.data.map((n) => n.id);
+        if (ids.length > 0) {
+          const emails = await admin.from("outbound_operations").delete().in("operation_key", ids.map((n) => `notification:${n}`));
+          if (emails.error !== null) throw emails.error;
+          const removedNotes = await admin.from("notifications").delete().in("id", ids);
+          if (removedNotes.error !== null) throw removedNotes.error;
+        }
+        const removed = await admin.auth.admin.deleteUser(id);
+        if (removed.error !== null) throw removed.error;
+      },
+      async add(id, v) {
+        const { error } = await ctx.supabase.rpc("add_staff_member", {
+          p_user: id,
+          p_email: v.email,
+          p_display_name: v.displayName,
+          p_role: v.role,
+          ...(v.jobId === null ? {} : { p_job: v.jobId }),
+          ...(v.pay === null ? {} : { p_pay_type: v.pay.type, p_amount_cents: v.pay.cents }),
+        });
+        return error === null ? null : { code: error.code, message: error.message };
+      },
+      async readBack(id, v) {
+        const { data, error } = await ctx.supabase.from("profiles").select("role, status").eq("id", id).maybeSingle();
+        if (error !== null) throw error;
+        return data !== null && data.role === v.role && data.status === "active";
+      },
+    },
+    input,
+  );
+}
+
+/**
+ * Emails a staff member the same sign-in link the sign-in page sends (owner only). Sent from a cookie-less client so
+ * the owner's own session is never touched; the link lands on /auth/callback with a token hash.
+ */
+export async function sendSignInEmail(ctx: ServerCtx, userId: string): Promise<{ email: string }> {
+  if (ctx.user.role !== "owner") throw new PeopleError("Only an owner can send sign-in emails.");
+  const person = await ctx.supabase.from("profiles").select("role, status").eq("id", userId).maybeSingle();
+  if (person.error !== null) throw person.error;
+  if (person.data === null || !(STAFF as readonly string[]).includes(person.data.role)) throw new PeopleError("That person isn't on staff.");
+  if (person.data.status !== "active") throw new PeopleError("Enable this person before sending a sign-in email.");
+  const contact = await ctx.supabase.from("profile_contacts").select("email").eq("profile_id", userId).maybeSingle();
+  if (contact.error !== null) throw contact.error;
+  if (contact.data === null) throw new PeopleError("This person has no email address.");
+  const { error } = await createSupabaseAnonClient().auth.signInWithOtp({
+    email: contact.data.email,
+    options: { shouldCreateUser: false, emailRedirectTo: `${getServerEnv().PUBLIC_ORIGIN}/auth/callback?next=%2F` },
+  });
+  if (error !== null && error.status === 429) throw new PeopleError("Too many emails sent. Wait a minute and try again.");
+  if (error !== null) throw error;
+  return { email: contact.data.email };
+}
+
