@@ -2,10 +2,14 @@ import { Form } from "react-router";
 import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { Textarea } from "~/components/ui/textarea";
 import type { CostCode } from "~/lib/cost-library";
 import { Field } from "./LibraryParts";
 
-/** Add and Edit a cost code: a short code (up to 20 characters, unique ignoring A–Z case) and a name. */
+/**
+ * Add and Edit a cost code: a short code (up to 20 characters, unique ignoring A–Z case), a name, and what goes in it
+ * (0036: optional, up to 500 characters; counted as characters on the server, so the box has no maxLength).
+ */
 export function CostCodeForm({
   code,
   busy,
@@ -42,6 +46,18 @@ export function CostCodeForm({
           />
         </Field>
       </div>
+      <Field
+        id={`${prefix}-description`}
+        label="What goes in it (optional)"
+        hint="For example: Tile, setting materials, tile labor"
+      >
+        <Textarea
+          id={`${prefix}-description`}
+          name="description"
+          rows={2}
+          defaultValue={code?.description ?? ""}
+        />
+      </Field>
       {error !== undefined && <FormMessage tone="error">{error}</FormMessage>}
       <div className="flex gap-2">
         <Button

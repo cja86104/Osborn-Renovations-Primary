@@ -627,6 +627,16 @@ AI drafts and people approve. Nothing the AI produces reaches a homeowner, moves
 - Speech in and out uses the Auntie's Tykes setup (see AI model configuration under Architecture): MediaRecorder upload, Safari audio priming, and sentence-split playback. A voice is picked with the client.
 - The assistant's name and personality are to be decided with the client.
 
+### First tool tasks: the cost library (Chris, 15 Dec 2026)
+
+The whole cost library is one of the first jobs the assistant gets tools for when it is set up: cost codes (with what goes in each), items (including labor priced from a crew rate), assemblies and estimate templates. It covers everything the Cost library screen does today (Phase 3A, migrations 0035 and 0036):
+
+- Read and search the library, and answer questions about it ("what's my markup on tile?", "which items use the Electrical code?").
+- Draft additions and changes: new codes, items and assemblies, price updates, archive and restore, and a template's name or trade.
+- Every write goes through the same database functions as the screen (`save_cost_code`, `save_cost_item`, `save_assembly`, the archive functions, `save_estimate_template`), with the same checks and owner/office-only rule. The assistant has no write path of its own.
+- Changes are proposed as a list the owner or office approves with a confirm tap, under the tiers above. A batch (for example "raise all drywall prices 8%") is shown line by line before it is saved.
+- The library holds the client's own prices, never sample or invented ones: anything the assistant can't find in the library or in what the person said, it asks for rather than fills in.
+
 ### Design preview with Grok Imagine Image 2.0
 
 - The model is set in AI_MODEL_IMAGE so it can be swapped without code changes.
@@ -838,6 +848,8 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 14 Dec 2026 | Quick jobs added for small calls: no estimate or contract, one flat total per job, paid by card at the time of the job through a Stripe pay link or QR code on the customer's phone; built with Phase 5 | Chris | Phase 5 · Payments (Quick jobs) |
 | 14 Dec 2026 | Email sender for now is "John Osborn <chris@allencodeco.com>" (Chris's live domain) until John's own address on johnosbornrenovations.com is set up; Supabase Auth's sign-in emails need custom SMTP (Resend) with the same sender | Chris | Phase 1 · Notifications; Open questions |
 | 14 Dec 2026 | Phase 3A mockups locked (`docs/design/2026-12-14-phase-3a-mockups/`): phone-first estimate builder with Good/Better/Best tabs and pinned totals, Add from library, Versions with Save as template, Cost library in the account menu, Add item, desktop builder, Estimate cards on the lead and job panels | Chris | Locked decisions (Visual system); Phase 3 |
+| 15 Dec 2026 | A cost code says what goes in it: optional "What goes in it" on the cost code form (up to 500 characters), shown on the code's row and searched (migration 0036) | Chris | Phase 3A · Cost library |
+| 15 Dec 2026 | The cost library (codes, items, assemblies, templates) is among the AI assistant's first tool tasks when it is set up in Phase 13; it uses the screen's database functions and every change waits for a confirm tap | Chris | Phase 13 · First tool tasks |
 
 ## Optional client work after the core
 

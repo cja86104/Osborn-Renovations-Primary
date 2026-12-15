@@ -60,7 +60,8 @@ export function cleanText(value: string): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
-export type CostCode = { id: string; code: string; name: string; archivedAt: string | null };
+/** A cost code: its code, its name and what goes in it (0036; null when not written). */
+export type CostCode = { id: string; code: string; name: string; description: string | null; archivedAt: string | null };
 export type LibraryItem = {
   id: string;
   kind: ItemKind;

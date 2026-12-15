@@ -96,7 +96,17 @@ describe("parseMarkupToBps", () => {
 describe("costCodeSchema", () => {
   it("trims and accepts a code and name", () => {
     const r = costCodeSchema.parse({ code: " 06-100 ", name: " Framing " });
-    expect(r).toEqual({ code: "06-100", name: "Framing" });
+    expect(r).toEqual({ code: "06-100", name: "Framing", description: null });
+  });
+  it("takes what goes in it, trimmed; empty is none; 500 characters at most, counted as characters (0036)", () => {
+    expect(costCodeSchema.parse({ code: "09-30", name: "Tile", description: "  Tile, setting materials \r\n" }).description).toBe(
+      "Tile, setting materials",
+    );
+    expect(costCodeSchema.parse({ code: "09-30", name: "Tile", description: "   " }).description).toBeNull();
+    expect(costCodeSchema.parse({ code: "09-30", name: "Tile", description: "😀".repeat(500) }).description).toHaveLength(1000);
+    expect(issues(costCodeSchema, { code: "09-30", name: "Tile", description: "x".repeat(501) })).toContain(
+      "description: Use 500 characters or fewer.",
+    );
   });
   it("checks lengths", () => {
     expect(issues(costCodeSchema, { code: "", name: "x" })).toContain("code: Give it a code.");
@@ -226,16 +236,24 @@ function fakeCtx(rpc: { data: unknown; error: { code: string; message: string } 
 
 describe("read-back", () => {
   it("saveCostCode returns the id when the row matches", async () => {
-    const ctx = fakeCtx({ data: ID, error: null }, { code: "A1", name: "Framing" });
-    await expect(saveCostCode(ctx, null, { code: "A1", name: "Framing" })).resolves.toBe(ID);
+    const ctx = fakeCtx({ data: ID, error: null }, { code: "A1", name: "Framing", description: null });
+    await expect(saveCostCode(ctx, null, { code: "A1", name: "Framing", description: null })).resolves.toBe(ID);
+  });
+  it("saveCostCode sends what goes in it and checks it was saved (0036)", async () => {
+    const saved = fakeCtx({ data: ID, error: null }, { code: "A1", name: "Framing", description: "Lumber, framing labor" });
+    await expect(saveCostCode(saved, null, { code: "A1", name: "Framing", description: "Lumber, framing labor" })).resolves.toBe(ID);
+    const lost = fakeCtx({ data: ID, error: null }, { code: "A1", name: "Framing", description: null });
+    await expect(saveCostCode(lost, null, { code: "A1", name: "Framing", description: "Lumber, framing labor" })).rejects.toThrow(
+      "Nothing was saved. Try again.",
+    );
   });
   it("saveCostCode says nothing was saved when the row differs", async () => {
     const ctx = fakeCtx({ data: ID, error: null }, { code: "A1", name: "Other" });
-    await expect(saveCostCode(ctx, null, { code: "A1", name: "Framing" })).rejects.toThrow("Nothing was saved. Try again.");
+    await expect(saveCostCode(ctx, null, { code: "A1", name: "Framing", description: null })).rejects.toThrow("Nothing was saved. Try again.");
   });
   it("saveCostCode turns a duplicate into a LibraryError", async () => {
     const ctx = fakeCtx({ data: null, error: { code: "23505", message: "dup" } }, null);
-    await expect(saveCostCode(ctx, null, { code: "A1", name: "x" })).rejects.toBeInstanceOf(LibraryError);
+    await expect(saveCostCode(ctx, null, { code: "A1", name: "x", description: null })).rejects.toBeInstanceOf(LibraryError);
   });
   it("setCostCodeArchived checks the archive state", async () => {
     await expect(setCostCodeArchived(fakeCtx({ data: null, error: null }, { archived_at: null }), ID, true)).rejects.toThrow(
@@ -480,7 +498,7 @@ describe("ids are checked before the database (branch review M-5)", () => {
       await expect(setCostItemArchived(ctx, bad, true)).rejects.toThrow(gone);
       await expect(setAssemblyArchived(ctx, bad, false)).rejects.toThrow(gone);
       await expect(deleteTemplate(ctx, bad)).rejects.toThrow(gone);
-      await expect(saveCostCode(ctx, bad, { code: "A1", name: "Framing" })).rejects.toThrow(gone);
+      await expect(saveCostCode(ctx, bad, { code: "A1", name: "Framing", description: null })).rejects.toThrow(gone);
       await expect(saveCostItem(ctx, bad, item)).rejects.toThrow(gone);
       await expect(saveAssembly(ctx, bad, assembly)).rejects.toThrow(gone);
       expect(calls).toEqual([]);

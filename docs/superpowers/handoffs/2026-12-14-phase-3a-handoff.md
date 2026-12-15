@@ -4,6 +4,7 @@ Read `CLAUDE.md` first. Spec `docs/superpowers/specs/2026-12-14-phase-3a-estimat
 `docs/superpowers/plans/2026-12-14-phase-3a-estimating.md`, locked mockups `docs/design/2026-12-14-phase-3a-mockups/`.
 
 ## Start here
+0. **Apply 0036** (Chris, 15 Dec): a cost code's "What goes in it". Run `npm run db:push:test`, then `npm run db:types` (expect no diff), then `npm run db:test` and `npx playwright test tests/e2e/cost-library.spec.ts`.
 1. **Phone check on a Vercel preview** (Chris), the 3A acceptance:
    - build a three-option kitchen estimate from assemblies;
    - save two versions, then reopen the first and check it is unchanged;
@@ -17,7 +18,7 @@ Read `CLAUDE.md` first. Spec `docs/superpowers/specs/2026-12-14-phase-3a-estimat
 
 ## Where things stand
 - **Migration 0035** (cost library, estimates with draft and frozen versions, templates, Win, delete_customer) is
-  applied to Osborn Testing. The next migration is 0036.
+  applied to Osborn Testing. 0036 (cost code description) is written; the next migration is 0037.
 - **Screens:**
   - Cost library (account menu; More on phones), with a kind filter, template rename and delete;
   - the estimate builder, phone first with the desktop layout from the BuilderDesktop mockup;

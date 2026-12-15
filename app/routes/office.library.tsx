@@ -400,7 +400,8 @@ export default function CostLibrary({ loaderData }: Route.ComponentProps) {
     id: c.id,
     name: `${c.code} · ${c.name}`,
     archived: c.archivedAt !== null,
-    meta: "Cost code",
+    // What goes in it (0036), when written.
+    meta: c.description ?? "Cost code",
   });
 
   const addLabel =

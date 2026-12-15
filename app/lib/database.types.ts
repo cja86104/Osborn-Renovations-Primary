@@ -155,14 +155,14 @@ isOneToOne: false
                   ]
                 },"cost_codes": {
                   Row: {
-                    "archived_at": string | null,"code": string,"created_at": string,"created_by": string | null,"id": string,"name": string
+                    "archived_at": string | null,"code": string,"created_at": string,"created_by": string | null,"description": string | null,"id": string,"name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"code": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string
+                    "archived_at"?: string | null,"code": string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"id"?: string,"name": string
                   }
                   Update: {
-                    "archived_at"?: string | null,"code"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string
+                    "archived_at"?: string | null,"code"?: string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"id"?: string,"name"?: string
                   }
                   Relationships: [
                     
@@ -1215,7 +1215,7 @@ isOneToOne: false
 { Args: { "p_assembly"?: Json,"p_id"?: string,"p_items"?: Json }; Returns: string
                            },
 "save_cost_code":
-{ Args: { "p_code"?: string,"p_id"?: string,"p_name"?: string }; Returns: string
+{ Args: { "p_code"?: string,"p_description"?: string,"p_id"?: string,"p_name"?: string }; Returns: string
                            },
 "save_cost_item":
 { Args: { "p_id"?: string,"p_item"?: Json }; Returns: string

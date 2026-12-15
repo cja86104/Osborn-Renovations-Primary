@@ -119,11 +119,21 @@ test("office adds a cost code, an item and an assembly from a phone", async ({
   await page.getByRole("button", { name: "Add cost code" }).click();
   await page.getByLabel("Code", { exact: true }).fill(`T-${RUN}`);
   await page.getByLabel("Name", { exact: true }).fill(`Tile ${RUN}`);
+  await page
+    .getByLabel("What goes in it (optional)")
+    .fill("Tile, setting materials, tile labor");
   await page.getByRole("button", { name: "Save cost code" }).click();
   await expect(page.getByText(`T-${RUN} added.`)).toBeVisible();
+  // The row says what goes in the code (0036), and it was stored as typed.
   await expect(
     page.getByRole("listitem").filter({ hasText: `T-${RUN} · Tile ${RUN}` }),
-  ).toBeVisible();
+  ).toContainText("Tile, setting materials, tile labor");
+  const stored = await adminClient()
+    .from("cost_codes")
+    .select("description")
+    .eq("code", `T-${RUN}`)
+    .single();
+  expect(stored.data?.description).toBe("Tile, setting materials, tile labor");
 
   await page.getByRole("link", { name: "Items" }).click();
   await page.getByRole("button", { name: "Add item" }).click();

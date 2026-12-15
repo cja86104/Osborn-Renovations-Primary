@@ -55,6 +55,8 @@ export const costCodeSchema = z.object({
     .refine((v) => v !== "", { error: "Give it a code." })
     .refine((v) => charCount(v) <= 20, { error: "Use 20 characters or fewer." }),
   name: requiredName(LIMITS.nameMax),
+  // "What goes in it" (0036): optional, the same limit as an item's description.
+  description: optionalText(LIMITS.descriptionMax, `Use ${String(LIMITS.descriptionMax)} characters or fewer.`),
 });
 export type CostCodeInput = z.output<typeof costCodeSchema>;
 
@@ -359,7 +361,7 @@ export async function listLibrary(ctx: ServerCtx, filters: LibraryFilters = {}):
     codeIdsMatching = matching.data.slice(0, CODE_MATCH_LIMIT).map((c) => c.id);
   }
 
-  let codes = supabase.from("cost_codes").select("id, code, name, archived_at", { count: "exact" });
+  let codes = supabase.from("cost_codes").select("id, code, name, description, archived_at", { count: "exact" });
   let items = supabase.from("cost_items").select(ITEM_COLUMNS, { count: "exact" });
   let assemblies = supabase.from("assemblies").select("id, name, description, unit, trade, archived_at", { count: "exact" });
   if (archivedOnly) {
@@ -372,7 +374,7 @@ export async function listLibrary(ctx: ServerCtx, filters: LibraryFilters = {}):
     assemblies = assemblies.is("archived_at", null);
   }
   if (search !== "") {
-    codes = codes.or(ilikeAny(["code", "name"], search).join(","));
+    codes = codes.or(ilikeAny(["code", "name", "description"], search).join(","));
     items = items.or(
       [...ilikeAny(["name", "description"], search), ...(codeIdsMatching.length === 0 ? [] : [`cost_code_id.in.(${codeIdsMatching.join(",")})`])].join(","),
     );
@@ -399,7 +401,7 @@ export async function listLibrary(ctx: ServerCtx, filters: LibraryFilters = {}):
 
   return {
     costCodes: page(
-      codeRows.data.map((c): CostCode => ({ id: c.id, code: c.code, name: c.name, archivedAt: c.archived_at })),
+      codeRows.data.map((c): CostCode => ({ id: c.id, code: c.code, name: c.name, description: c.description, archivedAt: c.archived_at })),
       codeRows.count,
     ),
     items: page(
@@ -445,12 +447,15 @@ export async function saveCostCode(ctx: ServerCtx, id: string | null, input: Cos
     p_id: id ?? undefined,
     p_code: input.code,
     p_name: input.name,
+    // Always sent: the form is the whole code, so an empty box clears it (0036).
+    p_description: input.description ?? "",
   });
   if (error !== null) fail(error);
   if (typeof data !== "string") throw new LibraryError(NOT_SAVED);
-  const row = await ctx.supabase.from("cost_codes").select("code, name").eq("id", data).maybeSingle();
+  const row = await ctx.supabase.from("cost_codes").select("code, name, description").eq("id", data).maybeSingle();
   if (row.error !== null) throw row.error;
-  if (row.data === null || row.data.code !== input.code || row.data.name !== input.name) throw new LibraryError(NOT_SAVED);
+  if (row.data === null || row.data.code !== input.code || row.data.name !== input.name || row.data.description !== input.description)
+    throw new LibraryError(NOT_SAVED);
   return data;
 }
 
@@ -585,13 +590,13 @@ export async function listAllCostCodes(ctx: ServerCtx): Promise<CostCode[]> {
   for (;;) {
     const { data, error, count } = await ctx.supabase
       .from("cost_codes")
-      .select("id, code, name, archived_at", { count: "exact" })
+      .select("id, code, name, description, archived_at", { count: "exact" })
       .order("code")
       .order("id")
       .range(codes.length, codes.length + CODE_ROWS_PER_REQUEST - 1);
     if (error !== null) throw error;
     expected ??= count;
-    for (const c of data) codes.push({ id: c.id, code: c.code, name: c.name, archivedAt: c.archived_at });
+    for (const c of data) codes.push({ id: c.id, code: c.code, name: c.name, description: c.description, archivedAt: c.archived_at });
     if (data.length < CODE_ROWS_PER_REQUEST || (expected !== null && codes.length >= expected)) break;
   }
   if (expected !== null && codes.length !== expected) throw new Error(`Cost codes read ${String(codes.length)} of ${String(expected)}`);
