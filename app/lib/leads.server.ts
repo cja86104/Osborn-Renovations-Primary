@@ -279,6 +279,9 @@ export async function winLead(ctx: ServerCtx, leadId: string, input: { jobName: 
     p_invite_email: email ?? undefined,
     p_invite_token: token ?? undefined,
   });
+  // A Win and a delete of the same customer at the same moment can deadlock (0035 delete_customer); Postgres stops
+  // one and keeps nothing of it, so trying again is safe (branch review M-1).
+  if (error?.code === "40P01") throw new LeadActionError("refused", "Someone else was changing this lead. Try again.");
   refused(error);
   if (typeof data !== "string") throw new LeadActionError("refused", "Nothing was saved. Try again.");
   return data;

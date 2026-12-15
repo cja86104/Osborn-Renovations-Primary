@@ -174,6 +174,8 @@ describe("notificationDefaultsSchema", () => {
       lead_assigned: { inApp: false, email: false },
       lead_stalled: { inApp: false, email: false },
       lead_overdue: { inApp: false, email: false },
+      estimate_started: { inApp: false, email: false },
+      estimate_version_saved: { inApp: false, email: false },
     });
   });
 });

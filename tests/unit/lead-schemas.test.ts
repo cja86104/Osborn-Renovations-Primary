@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { endOfToday, leadErrorFor, loseSchema, monthStart, newLeadSchema, postgrestValue } from "~/lib/leads.server";
+import type { ServerCtx } from "~/lib/auth/session.server";
+import { endOfToday, leadErrorFor, loseSchema, monthStart, newLeadSchema, postgrestValue, winLead } from "~/lib/leads.server";
 
 const OWNER = "8d7a3c1e-2f4b-4c6d-9e8f-0a1b2c3d4e5f";
 const REFERRER = "1d7a3c1e-2f4b-4c6d-9e8f-0a1b2c3d4e5f";
@@ -75,5 +76,18 @@ describe("postgrestValue (final review #12)", () => {
     expect(postgrestValue("a(b@c.de")).toBe('"a(b@c.de"');
     expect(postgrestValue('%Ann "Lo", Jr%')).toBe('"%Ann \\"Lo\\", Jr%"');
     expect(postgrestValue("back\\slash")).toBe('"back\\\\slash"');
+  });
+});
+
+describe("winLead (branch review M-1)", () => {
+  const fakeCtx = (error: { code: string; message: string }) =>
+    ({ supabase: { rpc: () => Promise.resolve({ data: null, error }) } }) as unknown as ServerCtx;
+  it("a Win that Postgres stopped as a deadlock asks to try again", async () => {
+    const win = winLead(fakeCtx({ code: "40P01", message: "deadlock detected" }), "8d7a3c1e-2f4b-4c6d-9e8f-0a1b2c3d4e5f", { jobName: "Kitchen", invite: false });
+    await expect(win).rejects.toMatchObject({ name: "LeadActionError", kind: "refused", message: "Someone else was changing this lead. Try again." });
+  });
+  it("other refusals are mapped as before", async () => {
+    const win = winLead(fakeCtx({ code: "P0002", message: "Lead not found" }), "8d7a3c1e-2f4b-4c6d-9e8f-0a1b2c3d4e5f", { jobName: "Kitchen", invite: false });
+    await expect(win).rejects.toMatchObject({ kind: "not_found" });
   });
 });

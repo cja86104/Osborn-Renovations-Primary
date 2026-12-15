@@ -5,7 +5,47 @@ export type Database = {
   
   "public": {
           Tables: {
-            "audit_field_policy": {
+            "assemblies": {
+                  Row: {
+                    "archived_at": string | null,"created_at": string,"created_by": string | null,"description": string | null,"id": string,"name": string,"trade": string | null,"unit": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"id"?: string,"name": string,"trade"?: string | null,"unit": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"id"?: string,"name"?: string,"trade"?: string | null,"unit"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"assembly_items": {
+                  Row: {
+                    "assembly_id": string,"cost_item_id": string,"qty_per_unit_milli": number,"sort": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assembly_id": string,"cost_item_id": string,"qty_per_unit_milli": number,"sort": number
+                  }
+                  Update: {
+                    "assembly_id"?: string,"cost_item_id"?: string,"qty_per_unit_milli"?: number,"sort"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assembly_items_assembly_id_fkey"
+      columns: ["assembly_id"]
+isOneToOne: false
+      referencedRelation: "assemblies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assembly_items_cost_item_id_fkey"
+      columns: ["cost_item_id"]
+isOneToOne: false
+      referencedRelation: "cost_items"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"audit_field_policy": {
                   Row: {
                     "columns": (string)[],"key_columns": (string)[],"table_name": string
                   }
@@ -113,6 +153,40 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"cost_codes": {
+                  Row: {
+                    "archived_at": string | null,"code": string,"created_at": string,"created_by": string | null,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"code": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"code"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"cost_items": {
+                  Row: {
+                    "archived_at": string | null,"cost_code_id": string,"created_at": string,"created_by": string | null,"description": string | null,"id": string,"kind": string,"labor_role": Database["public"]['Enums']["app_role"] | null,"markup_bps": number | null,"name": string,"trade": string | null,"unit": string,"unit_cost_cents": number,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"cost_code_id": string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"id"?: string,"kind": string,"labor_role"?: Database["public"]['Enums']["app_role"] | null,"markup_bps"?: number | null,"name": string,"trade"?: string | null,"unit": string,"unit_cost_cents": number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"cost_code_id"?: string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"id"?: string,"kind"?: string,"labor_role"?: Database["public"]['Enums']["app_role"] | null,"markup_bps"?: number | null,"name"?: string,"trade"?: string | null,"unit"?: string,"unit_cost_cents"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cost_items_cost_code_id_fkey"
+      columns: ["cost_code_id"]
+isOneToOne: false
+      referencedRelation: "cost_codes"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"customers": {
                   Row: {
                     "archived_at": string | null,"archived_by": string | null,"created_at": string,"created_by": string | null,"display_name": string,"email": string | null,"id": string,"notes": string | null,"phone": string | null,"updated_at": string
@@ -126,6 +200,234 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"estimate_lines": {
+                  Row: {
+                    "archived_source": boolean,"assembly_group": string | null,"cost_code_id": string | null,"description": string,"id": string,"item_kind": string | null,"kind": string,"markup_bps": number,"option_id": string,"qty_milli": number,"sort": number,"source_assembly_id": string | null,"source_item_id": string | null,"special_order": boolean,"special_order_note": string | null,"unit": string,"unit_cost_cents": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_source"?: boolean,"assembly_group"?: string | null,"cost_code_id"?: string | null,"description": string,"id"?: string,"item_kind"?: string | null,"kind": string,"markup_bps": number,"option_id": string,"qty_milli": number,"sort": number,"source_assembly_id"?: string | null,"source_item_id"?: string | null,"special_order"?: boolean,"special_order_note"?: string | null,"unit": string,"unit_cost_cents": number
+                  }
+                  Update: {
+                    "archived_source"?: boolean,"assembly_group"?: string | null,"cost_code_id"?: string | null,"description"?: string,"id"?: string,"item_kind"?: string | null,"kind"?: string,"markup_bps"?: number,"option_id"?: string,"qty_milli"?: number,"sort"?: number,"source_assembly_id"?: string | null,"source_item_id"?: string | null,"special_order"?: boolean,"special_order_note"?: string | null,"unit"?: string,"unit_cost_cents"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estimate_lines_cost_code_id_fkey"
+      columns: ["cost_code_id"]
+isOneToOne: false
+      referencedRelation: "cost_codes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estimate_lines_option_id_fkey"
+      columns: ["option_id"]
+isOneToOne: false
+      referencedRelation: "estimate_options"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estimate_lines_source_assembly_id_fkey"
+      columns: ["source_assembly_id"]
+isOneToOne: false
+      referencedRelation: "assemblies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estimate_lines_source_item_id_fkey"
+      columns: ["source_item_id"]
+isOneToOne: false
+      referencedRelation: "cost_items"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"estimate_options": {
+                  Row: {
+                    "id": string,"name": string,"section_id": string,"sort": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"name": string,"section_id": string,"sort": number
+                  }
+                  Update: {
+                    "id"?: string,"name"?: string,"section_id"?: string,"sort"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estimate_options_section_id_fkey"
+      columns: ["section_id"]
+isOneToOne: false
+      referencedRelation: "estimate_sections"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"estimate_sections": {
+                  Row: {
+                    "estimate_id": string,"id": string,"name": string,"recommended_option_id": string,"sort": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "estimate_id": string,"id"?: string,"name": string,"recommended_option_id": string,"sort": number
+                  }
+                  Update: {
+                    "estimate_id"?: string,"id"?: string,"name"?: string,"recommended_option_id"?: string,"sort"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estimate_sections_estimate_id_fkey"
+      columns: ["estimate_id"]
+isOneToOne: false
+      referencedRelation: "estimates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estimate_sections_recommended_fkey"
+      columns: ["recommended_option_id","id"]
+isOneToOne: false
+      referencedRelation: "estimate_options"
+      referencedColumns: ["id","section_id"]
+    }
+                  ]
+                },"estimate_templates": {
+                  Row: {
+                    "body": NonNullable<Json>,"created_at": string,"created_by": string | null,"id": string,"name": string,"trade": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"trade"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "body"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"trade"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"estimate_version_lines": {
+                  Row: {
+                    "archived_source": boolean,"assembly_group": string | null,"cost_code_code": string | null,"cost_code_id": string | null,"cost_code_name": string | null,"description": string,"id": string,"item_kind": string | null,"kind": string,"line_cost_cents": number,"line_price_cents": number,"markup_bps": number,"option_id": string,"qty_milli": number,"sort": number,"source_assembly_id": string | null,"source_item_id": string | null,"special_order": boolean,"special_order_note": string | null,"unit": string,"unit_cost_cents": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_source": boolean,"assembly_group"?: string | null,"cost_code_code"?: string | null,"cost_code_id"?: string | null,"cost_code_name"?: string | null,"description": string,"id"?: string,"item_kind"?: string | null,"kind": string,"line_cost_cents": number,"line_price_cents": number,"markup_bps": number,"option_id": string,"qty_milli": number,"sort": number,"source_assembly_id"?: string | null,"source_item_id"?: string | null,"special_order": boolean,"special_order_note"?: string | null,"unit": string,"unit_cost_cents": number
+                  }
+                  Update: {
+                    "archived_source"?: boolean,"assembly_group"?: string | null,"cost_code_code"?: string | null,"cost_code_id"?: string | null,"cost_code_name"?: string | null,"description"?: string,"id"?: string,"item_kind"?: string | null,"kind"?: string,"line_cost_cents"?: number,"line_price_cents"?: number,"markup_bps"?: number,"option_id"?: string,"qty_milli"?: number,"sort"?: number,"source_assembly_id"?: string | null,"source_item_id"?: string | null,"special_order"?: boolean,"special_order_note"?: string | null,"unit"?: string,"unit_cost_cents"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estimate_version_lines_cost_code_id_fkey"
+      columns: ["cost_code_id"]
+isOneToOne: false
+      referencedRelation: "cost_codes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estimate_version_lines_option_id_fkey"
+      columns: ["option_id"]
+isOneToOne: false
+      referencedRelation: "estimate_version_options"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estimate_version_lines_source_assembly_id_fkey"
+      columns: ["source_assembly_id"]
+isOneToOne: false
+      referencedRelation: "assemblies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estimate_version_lines_source_item_id_fkey"
+      columns: ["source_item_id"]
+isOneToOne: false
+      referencedRelation: "cost_items"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"estimate_version_options": {
+                  Row: {
+                    "cost_cents": number,"id": string,"name": string,"price_cents": number,"section_id": string,"sort": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cost_cents": number,"id"?: string,"name": string,"price_cents": number,"section_id": string,"sort": number
+                  }
+                  Update: {
+                    "cost_cents"?: number,"id"?: string,"name"?: string,"price_cents"?: number,"section_id"?: string,"sort"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estimate_version_options_section_id_fkey"
+      columns: ["section_id"]
+isOneToOne: false
+      referencedRelation: "estimate_version_sections"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"estimate_version_sections": {
+                  Row: {
+                    "id": string,"name": string,"recommended_option_id": string,"sort": number,"version_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"name": string,"recommended_option_id": string,"sort": number,"version_id": string
+                  }
+                  Update: {
+                    "id"?: string,"name"?: string,"recommended_option_id"?: string,"sort"?: number,"version_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estimate_version_sections_recommended_fkey"
+      columns: ["recommended_option_id","id"]
+isOneToOne: false
+      referencedRelation: "estimate_version_options"
+      referencedColumns: ["id","section_id"]
+    },{
+      foreignKeyName: "estimate_version_sections_version_id_fkey"
+      columns: ["version_id"]
+isOneToOne: false
+      referencedRelation: "estimate_versions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"estimate_versions": {
+                  Row: {
+                    "cost_cents": number,"default_markup_bps": number | null,"estimate_id": string,"exclusions": string | null,"high_price_cents": number,"id": string,"label": string | null,"low_price_cents": number,"notes": string | null,"number": number,"overhead_bps": number | null,"price_cents": number,"saved_at": string,"saved_by": string | null,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cost_cents": number,"default_markup_bps"?: number | null,"estimate_id": string,"exclusions"?: string | null,"high_price_cents": number,"id"?: string,"label"?: string | null,"low_price_cents": number,"notes"?: string | null,"number": number,"overhead_bps"?: number | null,"price_cents": number,"saved_at"?: string,"saved_by"?: string | null,"title": string
+                  }
+                  Update: {
+                    "cost_cents"?: number,"default_markup_bps"?: number | null,"estimate_id"?: string,"exclusions"?: string | null,"high_price_cents"?: number,"id"?: string,"label"?: string | null,"low_price_cents"?: number,"notes"?: string | null,"number"?: number,"overhead_bps"?: number | null,"price_cents"?: number,"saved_at"?: string,"saved_by"?: string | null,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estimate_versions_estimate_id_fkey"
+      columns: ["estimate_id"]
+isOneToOne: false
+      referencedRelation: "estimates"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"estimates": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"draft_saved_at": string,"exclusions": string | null,"id": string,"job_id": string | null,"lead_id": string,"notes": string | null,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"draft_saved_at"?: string,"exclusions"?: string | null,"id"?: string,"job_id"?: string | null,"lead_id": string,"notes"?: string | null,"title": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"draft_saved_at"?: string,"exclusions"?: string | null,"id"?: string,"job_id"?: string | null,"lead_id"?: string,"notes"?: string | null,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estimates_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estimates_lead_id_fkey"
+      columns: ["lead_id"]
+isOneToOne: true
+      referencedRelation: "leads"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"file_grants": {
                   Row: {
@@ -585,6 +887,9 @@ isOneToOne: false
 "archive_customer":
 { Args: { "p_customer": string }; Returns: undefined
                            },
+"ascii_lower":
+{ Args: { "p": string }; Returns: string
+                           },
 "book_site_visit":
 { Args: { "p_duration"?: number,"p_lead": string,"p_notes"?: string,"p_starts_at": string }; Returns: string
                            },
@@ -636,6 +941,9 @@ isOneToOne: false
 "company_today":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"copy_version_to_draft":
+{ Args: { "p_expected": string,"p_version": string }; Returns: string
+                           },
 "create_invitation":
 { Args: { "p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token_hash": string }; Returns: string
                            },
@@ -648,14 +956,89 @@ isOneToOne: false
 "create_lead":
 { Args: { "p_address"?: Json,"p_customer"?: string,"p_customer_name"?: string,"p_description": string,"p_email"?: string,"p_next_step": string,"p_next_step_due": string,"p_owner": string,"p_phone"?: string,"p_property"?: string,"p_referred_by"?: string,"p_source": string,"p_source_note"?: string }; Returns: string
                            },
+"current_labor_rate_cents":
+{ Args: { "p_role": Database["public"]['Enums']["app_role"] }; Returns: number
+                           },
 "current_sub_company":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "delete_customer":
 { Args: { "p_confirm_name": string,"p_customer": string }; Returns: (string)[]
                            },
+"delete_estimate_template":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "delete_job":
 { Args: { "p_job": string }; Returns: undefined
+                           },
+"estimate_body_line":
+{ Args: { "p_line": Json }; Returns: Json
+                           },
+"estimate_check_option_prices":
+{ Args: { "p_estimate": string }; Returns: undefined
+                           },
+"estimate_draft_body":
+{ Args: { "p_estimate": string }; Returns: Json
+                           },
+"estimate_flag":
+{ Args: { "p_field": string,"p_value": Json }; Returns: boolean
+                           },
+"estimate_freeze_version":
+{ Args: { "p_estimate": string,"p_label": string }; Returns: string
+                           },
+"estimate_has_unsaved_changes":
+{ Args: { "p_estimate": string }; Returns: boolean
+                           },
+"estimate_insert_line":
+{ Args: { "p_line": Json,"p_option": string,"p_sort": number }; Returns: undefined
+                           },
+"estimate_item_unit_cost":
+{ Args: { "p_labor_role": Database["public"]['Enums']["app_role"],"p_unit_cost_cents": number }; Returns: number
+                           },
+"estimate_line_cost":
+{ Args: { "p_qty_milli": number,"p_unit_cost_cents": number }; Returns: number
+                           },
+"estimate_line_price":
+{ Args: { "p_kind": string,"p_markup_bps": number,"p_qty_milli": number,"p_unit_cost_cents": number }; Returns: number
+                           },
+"estimate_lock_for_change":
+{ Args: { "p_estimate": string }; Returns: {
+              "created_at": string,
+"created_by": string | null,
+"draft_saved_at": string,
+"exclusions": string | null,
+"id": string,
+"job_id": string | null,
+"lead_id": string,
+"notes": string | null,
+"title": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "estimates"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"estimate_next_stamp":
+{ Args: { "p_previous": string }; Returns: string
+                           },
+"estimate_required_number":
+{ Args: { "p_field": string,"p_value": Json }; Returns: number
+                           },
+"estimate_template_body":
+{ Args: { "p_body": Json }; Returns: Json
+                           },
+"estimate_template_line_priced":
+{ Args: { "p_default_markup": number,"p_line": Json }; Returns: Json
+                           },
+"estimate_template_priced":
+{ Args: { "p_body": Json,"p_default_markup": number }; Returns: Json
+                           },
+"estimate_version_body":
+{ Args: { "p_version": string }; Returns: Json
+                           },
+"estimate_write_draft":
+{ Args: { "p_estimate": string,"p_sections": Json }; Returns: undefined
                            },
 "file_id_from_object_name":
 { Args: { "p_name": string }; Returns: string
@@ -696,6 +1079,21 @@ isOneToOne: false
                            },
 "lead_stage_label":
 { Args: { "p_stage": string }; Returns: string
+                           },
+"library_id":
+{ Args: { "p_field": string,"p_value": Json }; Returns: string
+                           },
+"library_lines":
+{ Args: { "p_assembly"?: string,"p_item"?: string,"p_qty_milli"?: number }; Returns: Json
+                           },
+"library_require_keys":
+{ Args: { "p_allowed": (string)[],"p_value": Json,"p_what": string }; Returns: undefined
+                           },
+"library_text":
+{ Args: { "p_field": string,"p_value": Json }; Returns: string
+                           },
+"library_whole_number":
+{ Args: { "p_field": string,"p_value": Json }; Returns: number
                            },
 "lock_active_owners":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -792,8 +1190,17 @@ isOneToOne: false
 "reopen_lead":
 { Args: { "p_lead": string,"p_next_step": string,"p_next_step_due": string }; Returns: undefined
                            },
+"require_company_trade":
+{ Args: { "p_current": string,"p_trade": string }; Returns: undefined
+                           },
+"require_estimate_staff":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "require_lead_owner_candidate":
 { Args: { "p_owner": string }; Returns: undefined
+                           },
+"require_library_staff":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "require_org_staff":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -804,6 +1211,24 @@ isOneToOne: false
 "revoke_invitation":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"save_assembly":
+{ Args: { "p_assembly"?: Json,"p_id"?: string,"p_items"?: Json }; Returns: string
+                           },
+"save_cost_code":
+{ Args: { "p_code"?: string,"p_id"?: string,"p_name"?: string }; Returns: string
+                           },
+"save_cost_item":
+{ Args: { "p_id"?: string,"p_item"?: Json }; Returns: string
+                           },
+"save_estimate_draft":
+{ Args: { "p_estimate": string,"p_exclusions"?: string,"p_expected": string,"p_notes"?: string,"p_sections": Json,"p_title": string }; Returns: string
+                           },
+"save_estimate_template":
+{ Args: { "p_body"?: Json,"p_expected"?: string,"p_from_estimate"?: string,"p_from_version"?: string,"p_id"?: string,"p_name"?: string,"p_trade"?: string }; Returns: string
+                           },
+"save_estimate_version":
+{ Args: { "p_estimate": string,"p_expected": string,"p_label"?: string }; Returns: string
+                           },
 "save_job":
 { Args: { "p_crew_notes"?: string,"p_job": string,"p_name": string,"p_site": Json,"p_status": string,"p_work_details"?: string }; Returns: string
                            },
@@ -812,6 +1237,15 @@ isOneToOne: false
                            },
 "session_method_permitted":
 { Args: { "p_role": Database["public"]['Enums']["app_role"] }; Returns: boolean
+                           },
+"set_assembly_archived":
+{ Args: { "p_archived": boolean,"p_id": string }; Returns: undefined
+                           },
+"set_cost_code_archived":
+{ Args: { "p_archived": boolean,"p_id": string }; Returns: undefined
+                           },
+"set_cost_item_archived":
+{ Args: { "p_archived": boolean,"p_id": string }; Returns: undefined
                            },
 "set_job_crew_notes":
 { Args: { "p_job": string,"p_notes": string }; Returns: undefined
@@ -833,6 +1267,9 @@ isOneToOne: false
                            },
 "shares_job_with":
 { Args: { "p_user": string }; Returns: boolean
+                           },
+"start_estimate":
+{ Args: { "p_lead": string,"p_template"?: string }; Returns: string
                            },
 "trim_whitespace":
 { Args: { "p": string }; Returns: string

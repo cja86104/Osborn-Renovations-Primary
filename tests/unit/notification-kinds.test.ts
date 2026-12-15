@@ -11,6 +11,18 @@ describe("notification kinds", () => {
       trade_partner_added: ["owner", "office"],
       trade_partner_removed: ["owner", "office"],
       trade_partner_restored: ["owner", "office"],
+      lead_created: ["owner", "office"],
+      lead_assigned: ["owner", "office"],
+      lead_stalled: ["owner", "office"],
+      lead_overdue: ["owner", "office"],
+      estimate_started: ["owner", "office"],
+      estimate_version_saved: ["owner", "office"],
     });
+  });
+
+  it("labels the estimate kinds for the notification settings", () => {
+    const labels = Object.fromEntries(NOTIFICATION_KINDS.map((k) => [k.kind, k.label]));
+    expect(labels.estimate_started).toBe("When an estimate is started");
+    expect(labels.estimate_version_saved).toBe("When someone saves a version of my lead's estimate");
   });
 });

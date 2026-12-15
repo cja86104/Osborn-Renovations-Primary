@@ -280,6 +280,8 @@ The company's public website, built into the same app so the estimate form and t
 
 Estimates are built from the contractor's own costs, so the numbers are theirs and get faster to produce with every job.
 
+**Built in two signed-off parts (Chris, 14 Dec 2026):** 3A, the office side (cost library, assemblies, templates, the phone-first estimate builder and frozen versions; spec `docs/superpowers/specs/2026-12-14-phase-3a-estimating-design.md`), then 3B (sending, the homeowner's proposal page and PDF, expiry, acceptance, and Win carrying the accepted proposal).
+
 ### Cost library (owner and office)
 
 - Items: materials, labor, subcontract, equipment, permit and fee lines. Each has a unit, a unit cost, a markup and a cost code.
@@ -346,6 +348,12 @@ The app owns jobs, estimates and invoices. Stripe collects the money and QuickBo
 - Webhook handling is idempotent by Stripe event id.
 - Offline payments (check, cash) are recorded by office with a reference number and an attachment.
 - Refunds are issued from the app by the owner only, logged and synced.
+
+### Quick jobs (John Osborn's request, Chris 14 Dec 2026)
+
+- A kind of job for small calls (a leaking sink): no estimate, proposal or contract. One short form on a phone: customer, address, what's wrong, who's going, when.
+- One flat total typed per quick job, no stored or sample prices. The customer pays by card at the time of the job, not billed later: a Stripe pay link or QR code the customer opens on their own phone (card or Apple Pay). A browser app cannot use Stripe Tap to Pay; a Stripe smart reader can be added later if the company wants one.
+- Otherwise a normal job: map, photos, crew notes, and later the time clock and job costing.
 
 ### QuickBooks Online sync
 
@@ -824,6 +832,9 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 13 Dec 2026 | Phone home: the lead panels (Next steps today, lead counts) move from the top to the bottom, after Recent jobs and Job status, and the New lead button goes below them at the size and look of the Leads board's New lead button (was a full-width 56 px button at the top) | Chris | Phase 2 · Leads and CRM |
 | 13 Dec 2026 | Jobs get work details (what the homeowner wants done, no prices; owner and office write it; crew, trade partners and the homeowner read it) and crew notes (owner and office write; crew and trade partners read; never the homeowner, enforced in Postgres). Set on New job and the job panel; a won lead's "What's the job" fills the work details. New elements on the crew Today cards, the trade partner home cards (replacing "Your company is on this job." when either is set) and the homeowner portal home (spec `docs/superpowers/specs/2026-12-13-job-work-details-design.md`, migration 0033) | Chris | Phase 7 · Jobs; Data model; Locked decisions (Visual system) |
 | 14 Dec 2026 | Trade partner companies get a main contact, phone, email and address (owner and office write; the company's own people can read their row) and office notes only owner and office can read; set on Add company and a new Edit company on each card, which also makes name and trade editable (spec `docs/superpowers/specs/2026-12-14-trade-partner-details-design.md`, migration 0034) | Chris | Phase 7 · Subs; Data model |
+| 14 Dec 2026 | Phase 3 split into 3A (office: cost library, assemblies, templates, estimate builder, frozen versions) and 3B (sending, proposal page and PDF, acceptance), each signed off. Versions are complete frozen copies; library prices are copied into lines when added; the database computes totals. Estimates are built phone-first; the Cost library sits in the account menu beside People (spec `docs/superpowers/specs/2026-12-14-phase-3a-estimating-design.md`) | Chris | Phase 3 · Estimating and proposals |
+| 14 Dec 2026 | Quick jobs added for small calls: no estimate or contract, one flat total per job, paid by card at the time of the job through a Stripe pay link or QR code on the customer's phone; built with Phase 5 | Chris | Phase 5 · Payments (Quick jobs) |
+| 14 Dec 2026 | Email sender for now is "John Osborn <chris@allencodeco.com>" (Chris's live domain) until John's own address on johnosbornrenovations.com is set up; Supabase Auth's sign-in emails need custom SMTP (Resend) with the same sender | Chris | Phase 1 · Notifications; Open questions |
 
 ## Optional client work after the core
 

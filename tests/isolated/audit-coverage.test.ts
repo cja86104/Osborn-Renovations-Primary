@@ -9,6 +9,12 @@ const NOT_AUDITED: Record<string, string> = {
   audit_field_policy: "changed only by migrations",
   notifications: "system-written alerts; the change that raised each one is audited at its source",
   outbound_operations: "holds one-time links; the invitation that queued each email is audited",
+  estimate_sections: "draft replaced whole on each save; frozen versions are the record",
+  estimate_options: "draft replaced whole on each save; frozen versions are the record",
+  estimate_lines: "draft replaced whole on each save; frozen versions are the record",
+  estimate_version_sections: "immutable copies; the version row records who and when",
+  estimate_version_options: "immutable copies; the version row records who and when",
+  estimate_version_lines: "immutable copies; the version row records who and when",
 };
 
 /** Columns of audited tables deliberately not captured, and why. */

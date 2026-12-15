@@ -1,6 +1,6 @@
 import type { AppRole } from "./auth/roles";
 
-/** Every notification kind the database can raise (0018 adds the org-staff job and trade partner kinds, 0025–0027 the lead kinds), with who can receive it. */
+/** Every notification kind the database can raise (0018 adds the org-staff job and trade partner kinds, 0025–0027 the lead kinds, 0035 the estimate kinds), with who can receive it. */
 export const NOTIFICATION_KINDS = [
   { kind: "job_assigned", label: "When I'm added to a job", roles: ["crew_lead", "crew", "sub", "homeowner"] },
   { kind: "invitation_accepted", label: "When someone accepts my invitation", roles: ["owner", "office"] },
@@ -12,6 +12,8 @@ export const NOTIFICATION_KINDS = [
   { kind: "lead_assigned", label: "When a lead is given to me", roles: ["owner", "office"] },
   { kind: "lead_stalled", label: "When a lead sits too long", roles: ["owner", "office"] },
   { kind: "lead_overdue", label: "When a lead's next step is overdue", roles: ["owner", "office"] },
+  { kind: "estimate_started", label: "When an estimate is started", roles: ["owner", "office"] },
+  { kind: "estimate_version_saved", label: "When someone saves a version of my lead's estimate", roles: ["owner", "office"] },
 ] as const satisfies readonly { kind: string; label: string; roles: readonly AppRole[] }[];
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]["kind"];
