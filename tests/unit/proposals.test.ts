@@ -77,6 +77,11 @@ describe("proposal shaping", () => {
     expect(() => shapeProposalView(b)).toThrow(ProposalShapeError);
   });
 
+  it("carries the PDF's file id, or null when there is none", () => {
+    expect(shapeProposalView(raw("option_totals")).pdfFileId).toBe("f0000000-0000-4000-8000-000000000001");
+    expect(shapeProposalView({ ...raw("option_totals"), pdf_file_id: null }).pdfFileId).toBeNull();
+  });
+
   it("carries status, expiry and an acceptance", () => {
     const payload = raw("option_totals");
     payload.status = "accepted";

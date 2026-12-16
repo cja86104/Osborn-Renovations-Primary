@@ -14,6 +14,7 @@ import { uploadFile } from "~/lib/files/upload.server";
 import { normalizeId } from "~/lib/ids";
 import { charCount } from "~/lib/jobs";
 import { renderProposalPdf, type PdfBrand } from "~/lib/proposal-pdf.server";
+import { createSupabaseAdminClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
 import {
   PRICE_VIEWS,
   PROPOSAL_STATUSES,
@@ -341,13 +342,32 @@ export async function loadProposalForOffice(ctx: ServerCtx, proposalId: string):
 
 // ───────────────────────── The homeowner ─────────────────────────
 
-/** Opens a proposal's link as the signed-in homeowner; returns the proposal id. */
-export async function redeemProposalLink(ctx: ServerCtx, key: string): Promise<string> {
+/**
+ * Opens a proposal's link as whoever is signed in (a brand-new homeowner has no profile yet, so this takes the
+ * request's client rather than a session); returns the proposal id.
+ */
+export async function redeemProposalLink(supabase: AppSupabaseClient, key: string): Promise<string> {
   if (!/^[0-9a-f]{64}$/.test(key)) throw new ProposalError("This proposal link is no longer valid.");
-  const { data, error } = await ctx.supabase.rpc("redeem_proposal_link", { p_key: key });
+  const { data, error } = await supabase.rpc("redeem_proposal_link", { p_key: key });
   if (error !== null) fail(error);
   if (typeof data !== "string") throw new ProposalError(GONE);
   return data;
+}
+
+/**
+ * What a proposal's link page shows before anyone is signed in: its address, title and customer. Read with the secret
+ * key on the server only, as findOpenInvitation does; null for an unknown key or a proposal still being prepared.
+ */
+export async function findProposalByKey(key: string): Promise<{ email: string; title: string; customerName: string } | null> {
+  if (!/^[0-9a-f]{64}$/.test(key)) return null;
+  const { data, error } = await createSupabaseAdminClient()
+    .from("proposals")
+    .select("recipient_email, status, estimate_versions(title), customers(display_name)")
+    .eq("link_key", key)
+    .maybeSingle();
+  if (error !== null) throw error;
+  if (data === null || data.status === "preparing") return null;
+  return { email: data.recipient_email, title: data.estimate_versions.title, customerName: data.customers.display_name };
 }
 
 export async function loadProposalForHomeowner(ctx: ServerCtx, proposalId: string): Promise<ProposalView> {

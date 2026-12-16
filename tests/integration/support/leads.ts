@@ -1,5 +1,6 @@
 // Lead fixtures for integration and browser tests in the shared Osborn Testing installation (Phase 2). Fixtures are
 // written with the secret key (no signed-in person, so nobody is notified); everything is removed by disposeLeads.
+import { createHash, randomUUID } from "node:crypto";
 import { adminClient } from "./clients";
 import { createIdentity, signInAs, type TestIdentity } from "./identities";
 
@@ -291,4 +292,81 @@ export async function estimateWithVersionFixture(staff: TestIdentity, leadId: st
   });
   if (saved.error !== null) throw new Error(`save version: ${saved.error.message}`);
   return started.data;
+}
+
+/**
+ * A kitchen template (Phase 3B tests): Cabinets with Good / Better / Best ($8,400 / $11,950 / $16,800, Better
+ * recommended) and a fixed Demolition ($1,450), no markup, so the proposal's totals are easy to read. Removed by
+ * disposeTemplates.
+ */
+export async function createKitchenTemplateFixture(name: string): Promise<string> {
+  const line = (description: string, cents: number) => ({
+    kind: "item",
+    item_kind: "material",
+    description,
+    unit: "each",
+    qty_milli: 1000,
+    unit_cost_cents: cents,
+    markup_bps: 0,
+    cost_code_id: null,
+    special_order: false,
+    special_order_note: null,
+    source_item_id: null,
+    source_assembly_id: null,
+    assembly_group: null,
+    archived_source: false,
+  });
+  const body = [
+    {
+      name: "Cabinets",
+      recommended_option_index: 1,
+      options: [
+        { name: "Good", lines: [line("Painted shaker cabinets", 840000)] },
+        { name: "Better", lines: [line("Shaker cabinets, maple", 1195000)] },
+        { name: "Best", lines: [line("Custom inset cabinets", 1680000)] },
+      ],
+    },
+    { name: "Demolition", recommended_option_index: 0, options: [{ name: "Standard", lines: [line("Demolition and haul-away", 145000)] }] },
+  ];
+  const { data, error } = await adminClient().from("estimate_templates").insert({ name, body }).select("id").single();
+  if (error !== null) throw new Error(`kitchen template fixture: ${error.message}`);
+  createdTemplates.push(data.id);
+  return data.id;
+}
+
+/**
+ * Sends the estimate's latest version as a proposal the way the app does (prepare, a stored PDF, finish), as `staff`.
+ * The PDF is a tiny stand-in stored with the secret key. Returns the proposal's id and link key. Removed with the
+ * customer by disposeLeads (delete_customer, 0038).
+ */
+export async function sendProposalFixture(
+  staff: TestIdentity,
+  versionId: string,
+  input: { email: string; priceView?: "option_totals" | "line_items" },
+): Promise<{ proposalId: string; key: string }> {
+  const session = await signInAs(staff);
+  const prepared = await session.rpc("prepare_proposal", { p_version: versionId, p_email: input.email, p_price_view: input.priceView ?? "option_totals" });
+  if (prepared.error !== null) throw new Error(`prepare proposal: ${prepared.error.message}`);
+  const admin = adminClient();
+  const fileId = randomUUID();
+  const path = `${fileId}/original`;
+  const bytes = new TextEncoder().encode("%PDF-1.4\n%stand-in\n");
+  const stored = await admin.storage.from("private-files").upload(path, bytes, { contentType: "application/pdf" });
+  if (stored.error !== null) throw new Error(`proposal pdf object: ${stored.error.message}`);
+  const file = await admin.from("files").insert({
+    id: fileId,
+    bucket: "private-files",
+    path,
+    audience: "named_users",
+    status: "ready",
+    mime_type: "application/pdf",
+    byte_size: bytes.length,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    document_kind: "estimate",
+    uploaded_by: staff.id,
+  });
+  if (file.error !== null) throw new Error(`proposal pdf record: ${file.error.message}`);
+  const finished = await session.rpc("finish_proposal", { p_proposal: prepared.data, p_pdf_file: fileId });
+  if (finished.error !== null) throw new Error(`finish proposal: ${finished.error.message}`);
+  return { proposalId: prepared.data, key: finished.data };
 }

@@ -1,4 +1,4 @@
-import { data, Form, useSubmit } from "react-router";
+import { data, Form, Link, useSubmit } from "react-router";
 import { Panel } from "~/components/command/Panel";
 import { StatusBadge } from "~/components/command/StatusBadge";
 import { ContactOfficePanel } from "~/components/shell/ContactOfficePanel";
@@ -7,6 +7,8 @@ import { requireArea } from "~/lib/auth/area-guard.server";
 import { getBrand } from "~/lib/brand.server";
 import { latestNotifications } from "~/lib/notifications.server";
 import { pickJob } from "~/lib/portal";
+import type { MyProposal } from "~/lib/proposals";
+import { myProposals } from "~/lib/proposals.server";
 import { jobParam } from "~/lib/search-params";
 import type { Route } from "./+types/portal._index";
 
@@ -18,11 +20,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   const session = await requireArea(request, "portal");
   const requested = jobParam(new URL(request.url));
   // RLS limits jobs to the ones this homeowner is a member of.
-  const [jobs, brand, latest] = await Promise.all([
+  const [jobs, brand, latest, proposals] = await Promise.all([
     // Work details only: crew notes are never read for a homeowner (0033 keeps them out in Postgres too).
     session.supabase.from("jobs").select("id, name, status, created_at, work_details").order("created_at", { ascending: false }),
     getBrand(session.supabase),
     latestNotifications(session, 3),
+    myProposals(session),
   ]);
   if (jobs.error !== null) throw jobs.error;
   if (brand === null) throw data("The company isn't set up yet.", { status: 503, headers: session.headers });
@@ -33,8 +36,44 @@ export async function loader({ request }: Route.LoaderArgs) {
       job: job === null ? null : { id: job.id, name: job.name, status: job.status, workDetails: job.work_details },
       projects: jobs.data.map((j) => ({ id: j.id, name: j.name })),
       latest,
+      proposals,
     },
     { headers: session.headers },
+  );
+}
+
+function proposalTag(p: MyProposal): { label: string; needsYou: boolean } {
+  if (p.status === "open" && !p.expired) return { label: "Needs you", needsYou: true };
+  if (p.expired) return { label: "Expired", needsYou: false };
+  const labels = { open: "Open", accepted: "Accepted", declined: "Declined", replaced: "Replaced", withdrawn: "Withdrawn" } as const;
+  return { label: labels[p.status], needsYou: false };
+}
+
+/** Your proposals (Phase 3B, locked mockup Panels): each with its state; the open one says Needs you. */
+function ProposalsPanel({ proposals }: { proposals: MyProposal[] }) {
+  return (
+    <Panel title="Your proposals">
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {proposals.map((p) => {
+          const tag = proposalTag(p);
+          return (
+            <li key={p.id}>
+              <Link to={`/portal/proposals/${p.id}`} className="flex flex-col gap-1 border border-line-strong p-3 text-ink no-underline">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="text-base font-semibold [overflow-wrap:anywhere]">{p.title}</span>
+                  <span className={tag.needsYou ? "hud shrink-0 bg-accent px-1.5 py-0.5 text-[9px] text-accent-ink" : "hud shrink-0 text-[10px] text-ink-muted"}>{tag.label}</span>
+                </span>
+                <span className="tabular font-hud text-xs text-ink-muted">
+                  Version {p.versionNumber} · Expires{" "}
+                  {new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${p.expiresOn}T12:00:00Z`))}
+                </span>
+                {tag.needsYou && <span className="text-[13px] text-accent">Review and choose →</span>}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
   );
 }
 
@@ -70,25 +109,27 @@ function ProjectSwitcher({ projects, current }: { projects: { id: string; name: 
 }
 
 export default function HomeownerHome({ loaderData }: Route.ComponentProps) {
-  const { brand, job, projects, latest } = loaderData;
+  const { brand, job, projects, latest, proposals } = loaderData;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-3">
           <h1 className="m-0 font-heading text-4xl leading-tight font-semibold text-ink lg:text-6xl">{job === null ? "Welcome" : job.name}</h1>
           {job === null ? (
-            <p className="m-0 text-lg text-ink-muted">The office will add your project here.</p>
+            proposals.length === 0 && <p className="m-0 text-lg text-ink-muted">The office will add your project here.</p>
           ) : (
             <StatusBadge status={job.status} className="self-start" />
           )}
         </div>
         {job !== null && projects.length > 1 && <ProjectSwitcher key={job.id} projects={projects} current={job.id} />}
       </div>
+      {job === null && proposals.length > 0 && <ProposalsPanel proposals={proposals} />}
       {job !== null && job.workDetails !== null && (
         <Panel title="Work details">
           <p className="m-0 text-[17px] whitespace-pre-line text-ink [overflow-wrap:anywhere]">{job.workDetails}</p>
         </Panel>
       )}
+      {job !== null && proposals.length > 0 && <ProposalsPanel proposals={proposals} />}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <NotificationsPanel items={latest} viewAllTo="/portal/notifications" here={{ pathname: "/portal", jobId: job?.id ?? null }} />
         <ContactOfficePanel brand={brand} />

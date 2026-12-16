@@ -113,6 +113,7 @@ describe("the homeowner side", () => {
       const home = await newLogin(email);
       await redeem(home.client, sent.key);
       const raw = await read(home.client, sent.proposal);
+      expect(raw.pdf_file_id, view).toBe(sent.file);
       expect(allKeys(raw).filter((k) => /cost|markup|margin|overhead/i.test(k)), view).toEqual([]);
       const shaped = shapeProposalView(raw);
       expect(shaped.priceView).toBe(view);

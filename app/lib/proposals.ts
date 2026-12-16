@@ -73,6 +73,8 @@ export type ProposalView = {
   lowTotalCents: number;
   highTotalCents: number;
   newerProposalId: string | null;
+  /** The stored PDF (null while a proposal is being prepared). */
+  pdfFileId: string | null;
   acceptance: ProposalAcceptance | null;
 };
 
@@ -236,6 +238,7 @@ export function shapeProposalView(raw: unknown): ProposalView {
     lowTotalCents: int(o, "low_total_cents", p),
     highTotalCents: int(o, "high_total_cents", p),
     newerProposalId: strOrNull(o, "newer_proposal_id", p),
+    pdfFileId: strOrNull(o, "pdf_file_id", p),
     acceptance: shapeAcceptance(o.acceptance),
   };
 }

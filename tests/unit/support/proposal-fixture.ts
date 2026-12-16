@@ -35,6 +35,7 @@ export function raw(priceView: PriceView): Record<string, unknown> {
     low_total_cents: 1545000,
     high_total_cents: 2755000,
     newer_proposal_id: null,
+    pdf_file_id: "f0000000-0000-4000-8000-000000000001",
     acceptance: null,
     sections: [
       {
