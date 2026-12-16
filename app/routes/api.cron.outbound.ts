@@ -1,6 +1,7 @@
 import { data } from "react-router";
 import { getServerEnv } from "~/lib/env.server";
 import { sweepAbandonedLeadUploads } from "~/lib/files/direct-upload.server";
+import { sweepUnsentProposals } from "~/lib/proposals.server";
 import { deliverDue } from "~/lib/outbound/queue.server";
 import { resendTransportFromEnv } from "~/lib/outbound/resend.server";
 import { isCronAuthorized } from "~/lib/outbound/rules";
@@ -29,6 +30,14 @@ export async function loader({ request }: Route.LoaderArgs) {
     console.error("Abandoned upload sweep failed:", message);
     uploads = { error: message };
   }
+  let unsentProposals: { removed: number } | { error: string };
+  try {
+    unsentProposals = { removed: await sweepUnsentProposals(admin) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("Unsent proposal sweep failed:", message);
+    unsentProposals = { error: message };
+  }
   const expiredPay = await admin.rpc("sweep_expired_invitation_pay");
   if (expiredPay.error !== null) console.error("Expired invitation pay sweep failed:", expiredPay.error.message);
   const summary = await deliverDue(admin, { limit: 50, leaseSeconds: 120, publicOrigin: env.PUBLIC_ORIGIN }, resendTransportFromEnv());
@@ -38,6 +47,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       leadReminders: sweep.error === null ? sweep.data : null,
       ...(sweep.error === null ? {} : { leadSweepError: sweep.error.message }),
       abandonedUploads: uploads,
+      unsentProposals,
       expiredInvitationPay: expiredPay.error === null ? expiredPay.data : { error: expiredPay.error.message },
     },
     { headers: { "Cache-Control": "no-store" } },

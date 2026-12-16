@@ -258,3 +258,41 @@ export function pickedTotalCents(view: ProposalView, picks: Record<string, strin
   }
   return total;
 }
+
+/** The lead panel's Proposal card (proposal_card, 0038): owner and office only. */
+export type ProposalCard = {
+  id: string;
+  status: ProposalStatus;
+  expired: boolean;
+  versionNumber: number;
+  priceView: PriceView;
+  recipientEmail: string;
+  sentAt: string;
+  firstOpenedAt: string | null;
+  expiresOn: string;
+  revivedAt: string | null;
+  emailHeld: boolean;
+  emailQueuedAt: string | null;
+  linkKey: string;
+  pdfFileId: string | null;
+  acceptance: (Omit<ProposalAcceptance, "picks"> & { picks: Record<string, string>; acceptedByName: string | null }) | null;
+  events: { kind: "opened" | "declined" | "question" | "stale_attempt"; body: string | null; createdAt: string }[];
+};
+
+/** A homeowner's own proposal in their list (my_proposals, 0038). */
+export type MyProposal = { id: string; title: string; versionNumber: number; status: ProposalStatus; expired: boolean; expiresOn: string; sentAt: string };
+
+/** Why a homeowner action was refused, and what the page says. */
+export const REFUSAL_MESSAGES = {
+  replaced: "A newer proposal was sent. This one can't be changed now.",
+  withdrawn: "This proposal was withdrawn.",
+  declined: "You declined this proposal.",
+  accepted: "You already accepted this proposal.",
+  expired: "This proposal has expired. Ask us to renew it.",
+} as const;
+export type RefusalReason = keyof typeof REFUSAL_MESSAGES;
+
+/** The proposal's address on this installation. */
+export function proposalPath(linkKey: string): string {
+  return `/proposal/${linkKey}`;
+}

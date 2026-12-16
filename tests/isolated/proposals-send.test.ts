@@ -249,6 +249,16 @@ describe("sending a proposal", () => {
     expect(swept.paths).toContain(orphan.path);
     const left = await p.one(admin().query<{ n: string }>("select count(*) as n from public.proposals where id = $1", [proposal]));
     expect(Number(left.n)).toBe(0);
+    // 0039: the record stays until the stored object is gone (objects first, then records), then is forgotten.
+    const fileLeft = async () => Number((await p.one(admin().query<{ n: string }>("select count(*) as n from public.files where id = $1", [orphan.id]))).n);
+    expect(await fileLeft()).toBe(1);
+    const sent = await p.send(office, (await p.savedVersion(office)).version);
+    const live = await p.one(admin().query<{ path: string }>("select f.path from public.files f join public.proposals x on x.pdf_file_id = f.id where x.id = $1", [sent.proposal]));
+    const forgot = await p.one(admin().query<{ n: number }>("select public.forget_swept_proposal_pdfs($1::text[]) as n", [[orphan.path, live.path]]));
+    expect(forgot.n).toBe(1);
+    expect(await fileLeft()).toBe(0);
+    expect(Number((await p.one(admin().query<{ n: string }>("select count(*) as n from public.files where path = $1", [live.path]))).n)).toBe(1);
+    expect(await sqlState(client.query("select public.forget_swept_proposal_pdfs($1::text[])", [[orphan.path]]))).toBe("42501");
   });
 
   it("proposal_card shows the latest proposal for owner and office", async () => {

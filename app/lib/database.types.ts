@@ -1220,6 +1220,9 @@ isOneToOne: false
 "finish_proposal":
 { Args: { "p_pdf_file": string,"p_proposal": string }; Returns: string
                            },
+"forget_swept_proposal_pdfs":
+{ Args: { "p_paths": (string)[] }; Returns: number
+                           },
 "hand_over_leads":
 { Args: { "p_from": string }; Returns: undefined
                            },
@@ -1437,6 +1440,9 @@ isOneToOne: false
 "proposal_for_homeowner":
 { Args: { "p_proposal": string }; Returns: Json
                            },
+"proposal_for_office":
+{ Args: { "p_proposal": string }; Returns: Json
+                           },
 "proposal_pick_total":
 { Args: { "p_picks": Json,"p_version": string }; Returns: Json
                            },
@@ -1445,6 +1451,9 @@ isOneToOne: false
                            },
 "proposal_text":
 { Args: { "p": string }; Returns: string
+                           },
+"proposal_view_json":
+{ Args: { "p_proposal": string }; Returns: Json
                            },
 "public_site_path":
 { Args: { "p_file": string }; Returns: string
