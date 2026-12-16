@@ -4,6 +4,9 @@ import { z } from "zod";
 import { IconLink, overdueLabel, PhoneIcon } from "~/components/leads/LeadParts";
 import { LeadEstimateCard } from "~/components/estimate/EstimateCard";
 import { LeadPhotos } from "~/components/leads/LeadPhotos";
+import { ProposalCard } from "~/components/proposal/ProposalCard";
+import { SendProposalForm, type SendDefaults } from "~/components/proposal/SendProposalForm";
+import { WinInPerson, type InPersonCandidate } from "~/components/proposal/WinInPerson";
 import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from "~/components/ui/dialog";
@@ -11,7 +14,9 @@ import { fieldClass, Input } from "~/components/ui/input";
 import { requireArea } from "~/lib/auth/area-guard.server";
 import { getCompanyPublic } from "~/lib/company.server";
 import { listTemplates } from "~/lib/cost-library.server";
-import { EstimateError, estimateSummaryForLead, startEstimate } from "~/lib/estimates.server";
+import { todayIn } from "~/lib/clock";
+import { getServerEnv } from "~/lib/env.server";
+import { EstimateError, estimateSummaryForLead, loadVersion, startEstimate } from "~/lib/estimates.server";
 import { getFileUrl } from "~/lib/files/upload.server";
 import { createSupabaseAdminClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
 import { formatJobAddress } from "~/lib/job-site";
@@ -59,6 +64,18 @@ import {
   winLead,
   winSchema,
 } from "~/lib/leads.server";
+import { defaultExpiryOn, previewFromVersion, proposalPath } from "~/lib/proposals";
+import {
+  acceptedProposalForLead,
+  inPersonFromForm,
+  ProposalError,
+  proposalCardForLead,
+  reviveProposal,
+  sendProposal,
+  sendProposalEmail,
+  winCandidates,
+  withdrawProposal,
+} from "~/lib/proposals.server";
 import { cn } from "~/lib/utils";
 import type { Route } from "./+types/office.leads.$leadId";
 
@@ -75,18 +92,50 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const id = z.uuid().safeParse(params.leadId);
   if (!id.success) throw data("Lead not found", { status: 404, headers: session.headers });
   const now = new Date();
-  const [lead, owners, company, settings, estimate] = await Promise.all([
+  const [lead, owners, company, settings, estimate, card] = await Promise.all([
     getLead(session, id.data, now),
     ownerChoices(session),
     getCompanyPublic(session.supabase),
     getLeadSettings(session),
     estimateSummaryForLead(session, id.data),
+    proposalCardForLead(session, id.data),
   ]);
   if (lead === null) throw data("Lead not found", { status: 404, headers: session.headers });
+  const timeZone = company?.timezone ?? "America/New_York";
+  const today = todayIn(now, timeZone);
+  const isOpen = lead.stage !== "won" && lead.stage !== "lost";
+  const search = new URL(request.url).searchParams;
+  // Proposals (Phase 3B), read together: the accepted one with its picks named, the sent ones Win can record as
+  // agreed in person, and the version Send to homeowner opens on (?send= from the builder, this estimate's own, else
+  // the latest one).
+  const latestId = estimate?.latest?.id ?? null;
+  const asked = search.get("send");
+  const noCandidates: InPersonCandidate[] = [];
+  const sendVersion = async () => {
+    if (!isOpen || estimate === null || latestId === null) return null;
+    const askedVersion = asked === null || asked === latestId ? null : await loadVersion(session, asked);
+    return askedVersion !== null && askedVersion.estimateId === estimate.estimateId ? askedVersion : loadVersion(session, latestId);
+  };
+  const [accepted, candidates, version] = await Promise.all([
+    card?.status === "accepted" ? acceptedProposalForLead(session, id.data) : null,
+    isOpen && card !== null && card.status !== "accepted" ? winCandidates(session, id.data) : noCandidates,
+    sendVersion(),
+  ]);
+  const send: SendDefaults | null =
+    version === null
+      ? null
+      : {
+          versionId: version.id,
+          email: lead.customer.email ?? "",
+          priceView: settings.proposal_price_view,
+          expiresOn: defaultExpiryOn(today, settings.proposal_expiry_days),
+          expiryDays: settings.proposal_expiry_days,
+          preview: previewFromVersion(version, { customerName: lead.name, address: formatJobAddress(lead.property) }),
+        };
   const photos = await Promise.all(
     lead.photos.map(async (p) => ({ id: p.id, url: p.thumbId === null ? null : await getFileUrl(session, p.thumbId) })),
   );
-  const pin = pinNoticeSchema.safeParse(new URL(request.url).searchParams.get("pin"));
+  const pin = pinNoticeSchema.safeParse(search.get("pin"));
   // Templates are read only while the lead can still start an estimate (open, none yet).
   const open = lead.stage !== "won" && lead.stage !== "lost";
   const templates = estimate === null && open ? await listTemplates(session) : [];
@@ -97,8 +146,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       templates,
       owners,
       photos,
-      timeZone: company?.timezone ?? "America/New_York",
+      timeZone,
+      today,
       nowIso: now.toISOString(),
+      card,
+      accepted,
+      candidates,
+      send,
+      openSend: search.has("send") && send !== null,
+      // The proposal just sent (Send redirects here with its id), to close the sheet and say so.
+      sentId: search.get("sent"),
+      proposalUrl: card === null ? null : `${getServerEnv().PUBLIC_ORIGIN}${proposalPath(card.linkKey)}`,
+      me: session.user.displayName,
       messagesOn: settings.homeowner_messages_enabled,
       // Delete is the owner's alone (Chris; 0031 enforces it).
       canDeleteCustomer: session.user.role === "owner",
@@ -175,7 +234,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       case "win": {
         const v = winSchema.safeParse(form);
         if (!v.success) return bad(v.error.issues);
-        const jobId = await winLead(session, leadId, { jobName: v.data.jobName, invite: v.data.invite === "on" });
+        const jobId = await winLead(session, leadId, { jobName: v.data.jobName, invite: v.data.invite === "on", inPerson: inPersonFromForm(form) });
         throw redirect(`/office/jobs/${jobId}`, { headers: session.headers });
       }
       case "lose": {
@@ -208,6 +267,22 @@ export async function action({ request, params }: Route.ActionArgs) {
         await startEstimate(session, leadId, v.data.templateId);
         return redirect(`/office/leads/${leadId}/estimate`, { headers: session.headers });
       }
+      case "send-proposal": {
+        const { proposalId } = await sendProposal(session, form);
+        throw redirect(`/office/leads/${leadId}?sent=${proposalId}`, { headers: session.headers });
+      }
+      case "proposal-withdraw": {
+        await withdrawProposal(session, typeof form.proposalId === "string" ? form.proposalId : "");
+        return reply({ intent, ok: "Proposal withdrawn." });
+      }
+      case "proposal-revive": {
+        await reviveProposal(session, typeof form.proposalId === "string" ? form.proposalId : "", typeof form.expiresOn === "string" ? form.expiresOn : "");
+        return reply({ intent, ok: "Proposal revived." });
+      }
+      case "proposal-email": {
+        await sendProposalEmail(session, typeof form.proposalId === "string" ? form.proposalId : "");
+        return reply({ intent, ok: "Email on its way." });
+      }
       case "reopen": {
         const v = reopenSchema.safeParse(form);
         if (!v.success) return bad(v.error.issues);
@@ -220,13 +295,21 @@ export async function action({ request, params }: Route.ActionArgs) {
   } catch (error) {
     if (error instanceof LeadActionError) return reply({ intent, error: error.message }, error.kind === "not_found" ? 404 : 409);
     if (error instanceof EstimateError) return reply({ intent, error: error.message }, 409);
+    if (error instanceof ProposalError) return reply({ intent, error: error.message }, 409);
     throw error;
   }
 }
 
 /** Lead panel (locked mockup LeadPanel, spec §7.4–§7.5). */
 export default function LeadPage({ loaderData }: Route.ComponentProps) {
-  const { lead, estimate, templates, owners, photos, timeZone, nowIso, messagesOn, pinNotice, canDeleteCustomer } = loaderData;
+  const { lead, estimate, templates, owners, photos, timeZone, today, nowIso, messagesOn, pinNotice, canDeleteCustomer } = loaderData;
+  const { card, accepted, candidates, send, openSend, sentId, proposalUrl, me } = loaderData;
+  const [sending, setSending] = useState(openSend);
+  const proposalSent = sentId !== null && card?.id === sentId;
+  // A send that went through closes the sheet; a refusal keeps it open with what was typed.
+  useEffect(() => {
+    if (sentId !== null) setSending(false);
+  }, [sentId]);
   const now = new Date(nowIso);
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
@@ -253,6 +336,22 @@ export default function LeadPage({ loaderData }: Route.ComponentProps) {
   const scheduled = lead.visits.find((v) => v.status === "scheduled") ?? null;
   const address = formatJobAddress(lead.property);
   const tomorrow = `${instantToLocalInput(new Date(now.getTime() + 86_400_000).toISOString(), timeZone).slice(0, 10)}T09:00`;
+  // Win: one form, opened from the header or from an accepted Proposal card (mockup Panels).
+  const winProps = {
+    busy,
+    message: message("win"),
+    jobName: defaultJobName(lead.name, lead.description),
+    address,
+    pinned: lead.property.pinned,
+    photoCount: photos.length,
+    noteCount: lead.activities.filter((a) => a.kind === "note" || a.kind === "call").length,
+    customerName: lead.name,
+    email: lead.customer.email,
+    messagesOn,
+    accepted:
+      accepted === null ? null : `Proposal version ${String(accepted.versionNumber)} as accepted${accepted.picksText === "" ? "" : ` · ${accepted.picksText}`}`,
+    inPerson: candidates.length === 0 ? null : <WinInPerson candidates={candidates} timeZone={timeZone} recordedBy={me} />,
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -271,34 +370,11 @@ export default function LeadPage({ loaderData }: Route.ComponentProps) {
         {open && (
           <div className="flex gap-2">
             <LoseDialog busy={busy} message={message("lose")} />
-            <WinDialog
-              busy={busy}
-              message={message("win")}
-              jobName={defaultJobName(lead.name, lead.description)}
-              address={address}
-              pinned={lead.property.pinned}
-              photoCount={photos.length}
-              noteCount={lead.activities.filter((a) => a.kind === "note" || a.kind === "call").length}
-              customerName={lead.name}
-              email={lead.customer.email}
-              messagesOn={messagesOn}
-            />
+            <WinDialog {...winProps} />
           </div>
         )}
         {lead.stage === "won" && lead.jobId === null && (
-          <WinDialog
-            trigger="Win again · make the job"
-            busy={busy}
-            message={message("win")}
-            jobName={defaultJobName(lead.name, lead.description)}
-            address={address}
-            pinned={lead.property.pinned}
-            photoCount={photos.length}
-            noteCount={lead.activities.filter((a) => a.kind === "note" || a.kind === "call").length}
-            customerName={lead.name}
-            email={lead.customer.email}
-            messagesOn={messagesOn}
-          />
+          <WinDialog {...winProps} trigger="Win again · make the job" />
         )}
         {lead.stage === "won" && lead.jobId !== null && (
           <Link to={`/office/jobs/${lead.jobId}`} className="panel-cut flex min-h-11 items-center bg-accent px-5 font-semibold text-accent-ink">
@@ -314,6 +390,11 @@ export default function LeadPage({ loaderData }: Route.ComponentProps) {
         <FormMessage tone="error">The job made from this lead was deleted. Win it again to make a new job.</FormMessage>
       )}
       {pinNotice !== null && <FormMessage tone="info">{pinNotice}</FormMessage>}
+      {proposalSent && (
+        <FormMessage tone="info">
+          {card.emailHeld ? "Proposal sent. The email is held until homeowner emails are on; Copy link works now." : "Proposal sent."}
+        </FormMessage>
+      )}
       {lead.inviteHeld && lead.inviteEmail !== null && (
         <div className="flex flex-wrap items-center gap-3">
           <FormMessage tone="info">
@@ -607,7 +688,38 @@ export default function LeadPage({ loaderData }: Route.ComponentProps) {
             templates={templates}
             busy={busy}
             message={result?.intent === "start-estimate" ? result : null}
+            onSend={send === null ? null : () => { setSending(true); }}
           />
+          {card !== null && proposalUrl !== null && (
+            <ProposalCard
+              card={card}
+              accepted={accepted}
+              proposalUrl={proposalUrl}
+              messagesOn={messagesOn}
+              timeZone={timeZone}
+              today={today}
+              busy={busy}
+              message={
+                result !== undefined && ["proposal-withdraw", "proposal-revive", "proposal-email"].includes(result.intent)
+                  ? message(result.intent)
+                  : null
+              }
+              win={open && accepted !== null ? <WinDialog {...winProps} trigger="Win lead" triggerClassName="min-h-12 w-full" /> : null}
+            />
+          )}
+          {send !== null && (
+            <SendProposalForm
+              key={send.versionId}
+              open={sending}
+              onClose={() => {
+                setSending(false);
+              }}
+              defaults={send}
+              messagesOn={messagesOn}
+              busy={busy && navigation.formData?.get("intent") === "send-proposal"}
+              error={result?.intent === "send-proposal" && result.error !== undefined ? result.error : null}
+            />
+          )}
           <section className={BOX}>
             <LeadPhotos leadId={lead.id} photos={photos} />
           </section>
@@ -648,6 +760,7 @@ export default function LeadPage({ loaderData }: Route.ComponentProps) {
 
 function WinDialog({
   trigger = "Win · make the job",
+  triggerClassName,
   busy,
   message,
   jobName,
@@ -658,6 +771,8 @@ function WinDialog({
   customerName,
   email,
   messagesOn,
+  accepted,
+  inPerson,
 }: {
   trigger?: string;
   busy: boolean;
@@ -670,11 +785,17 @@ function WinDialog({
   customerName: string;
   email: string | null;
   messagesOn: boolean;
+  /** Classes for the trigger where it sits in a card rather than the header. */
+  triggerClassName?: string;
+  /** "Proposal version 2 as accepted · Cabinets · Better": what Win carries when the homeowner accepted (Phase 3B). */
+  accepted: string | null;
+  /** Which sent proposal was agreed in person, when proposals were sent and none accepted (WinInPerson). */
+  inPerson: React.ReactNode;
 }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button type="button" variant="accent" className="panel-cut min-h-11 px-5 font-semibold">
+        <Button type="button" variant="accent" className={cn("panel-cut min-h-11 px-5 font-semibold", triggerClassName)}>
           {trigger}
         </Button>
       </DialogTrigger>
@@ -694,7 +815,9 @@ function WinDialog({
               ✓ Customer, {photoCount === 1 ? "1 photo" : `${String(photoCount)} photos`} and {noteCount === 1 ? "1 note" : `${String(noteCount)} notes`}
             </li>
             {pinned && <li>✓ Shown on the job map</li>}
+            {accepted !== null && <li>✓ {accepted}</li>}
           </ul>
+          {inPerson}
           {email !== null && (
             <>
               <label className="flex min-h-11 items-center gap-2.5 border border-line-strong px-3 text-[15px]">

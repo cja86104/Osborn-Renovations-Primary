@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ServerCtx } from "~/lib/auth/session.server";
-import { endOfToday, leadErrorFor, loseSchema, monthStart, newLeadSchema, postgrestValue, winLead } from "~/lib/leads.server";
+import { endOfToday, leadErrorFor, loseSchema, monthStart, newLeadSchema, parseLeadSettings, postgrestValue, winLead } from "~/lib/leads.server";
 
 const OWNER = "8d7a3c1e-2f4b-4c6d-9e8f-0a1b2c3d4e5f";
 const REFERRER = "1d7a3c1e-2f4b-4c6d-9e8f-0a1b2c3d4e5f";
@@ -89,5 +89,40 @@ describe("winLead (branch review M-1)", () => {
   it("other refusals are mapped as before", async () => {
     const win = winLead(fakeCtx({ code: "P0002", message: "Lead not found" }), "8d7a3c1e-2f4b-4c6d-9e8f-0a1b2c3d4e5f", { jobName: "Kitchen", invite: false });
     await expect(win).rejects.toMatchObject({ kind: "not_found" });
+  });
+});
+
+describe("Settings · Leads (Phase 3B proposal fields)", () => {
+  const form = {
+    wait_new: "2",
+    wait_contacted: "3",
+    wait_site_visit: "2",
+    wait_estimating: "5",
+    wait_proposal_sent: "7",
+    proposal_nudge_days: "3",
+    proposal_price_view: "line_items",
+    proposal_expiry_days: "45",
+  };
+
+  it("reads the default view and expiry days", () => {
+    expect(parseLeadSettings(form)).toEqual({
+      ok: true,
+      data: { ...form, wait_new: 2, wait_contacted: 3, wait_site_visit: 2, wait_estimating: 5, wait_proposal_sent: 7, proposal_nudge_days: 3, proposal_expiry_days: 45, homeowner_messages_enabled: false },
+    });
+  });
+
+  it("refuses expiry days outside 1 to 180 with its own wording", () => {
+    for (const days of ["0", "181", "", "2.5"]) {
+      expect(parseLeadSettings({ ...form, proposal_expiry_days: days }), days).toEqual({ ok: false, error: "Proposals expire after 1 to 180 days." });
+    }
+  });
+
+  it("refuses a view that isn't one of the two", () => {
+    expect(parseLeadSettings({ ...form, proposal_price_view: "costs" })).toEqual({ ok: false, error: "Choose what homeowners are shown." });
+  });
+
+  it("keeps the waits' wording for a wait or the nudge", () => {
+    expect(parseLeadSettings({ ...form, wait_new: "61" })).toEqual({ ok: false, error: "Each wait is 1 to 60 days." });
+    expect(parseLeadSettings({ ...form, proposal_nudge_days: "0" })).toEqual({ ok: false, error: "Each wait is 1 to 60 days." });
   });
 });

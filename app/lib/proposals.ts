@@ -7,6 +7,7 @@
  * small) and refuses any cost, markup, margin or overhead field at any depth: a homeowner never receives them.
  */
 import { UNITS, type Unit } from "~/lib/estimate-math";
+import type { VersionDetail } from "~/lib/estimates";
 
 export const PRICE_VIEWS = ["option_totals", "line_items"] as const;
 export type PriceView = (typeof PRICE_VIEWS)[number];
@@ -61,7 +62,6 @@ export type ProposalView = {
   priceView: PriceView;
   sections: ProposalSection[];
   exclusions: string | null;
-  notes: string | null;
   paymentSchedule: string | null;
   timing: string | null;
   warrantyTerms: string | null;
@@ -223,7 +223,6 @@ export function shapeProposalView(raw: unknown): ProposalView {
     priceView,
     sections: arr(o.sections, "proposal.sections").map((s, i) => shapeSection(s, priceView, `proposal.sections[${String(i)}]`)),
     exclusions: strOrNull(o, "exclusions", p),
-    notes: strOrNull(o, "notes", p),
     paymentSchedule: strOrNull(o, "payment_schedule", p),
     timing: strOrNull(o, "timing", p),
     warrantyTerms: strOrNull(o, "warranty_terms", p),
@@ -298,4 +297,91 @@ export type RefusalReason = keyof typeof REFUSAL_MESSAGES;
 /** The proposal's address on this installation. */
 export function proposalPath(linkKey: string): string {
   return `/proposal/${linkKey}`;
+}
+
+// ───────────────────────── Office (Task 8) ─────────────────────────
+
+/** The Proposal card's status pill: an open proposal reads Sent, Opened or Expired. */
+export function proposalStatusLabel(p: { status: ProposalStatus; expired: boolean; firstOpenedAt: string | null }): string {
+  switch (p.status) {
+    case "open":
+      return p.expired ? "Expired" : p.firstOpenedAt === null ? "Sent" : "Opened";
+    case "accepted":
+      return "Accepted";
+    case "declined":
+      return "Declined";
+    case "replaced":
+      return "Replaced";
+    case "withdrawn":
+      return "Withdrawn";
+  }
+}
+
+/** "Cabinets · Better · Countertops · Best": each choice section with its pick; fixed sections and stray picks are left out. */
+export function picksText(sections: ProposalSection[], picks: Record<string, string>): string {
+  const parts: string[] = [];
+  for (const s of sections) {
+    if (s.fixed) continue;
+    const option = s.options.find((o) => o.id === picks[s.id]);
+    if (option !== undefined) parts.push(`${s.name} · ${option.name}`);
+  }
+  return parts.join(" · ");
+}
+
+/**
+ * What the homeowner would see for a saved version, for Preview on Send (before any proposal exists): the same
+ * sections, options, includes and lines proposal_view_json builds, with ids made from positions. Prices only: the
+ * version's cost and markup are not carried. Terms and license numbers are added at send time and are not shown here.
+ */
+export function previewFromVersion(version: VersionDetail, who: { customerName: string; address: string | null }): ProposalView {
+  const sections: ProposalSection[] = version.sections.map((section, si) => {
+    const options: ProposalOption[] = section.options.map((option, oi) => ({
+      id: `s${String(si)}-o${String(oi)}`,
+      name: option.name,
+      priceCents: option.priceCents,
+      includes: option.lines.map((l) => ({ description: l.description, allowanceCents: l.kind === "allowance" ? l.linePriceCents : null })),
+      lines: option.lines.map((l) => ({
+        description: l.description,
+        qtyMilli: l.qtyMilli,
+        unit: l.unit,
+        kind: l.kind,
+        priceCents: l.linePriceCents,
+        specialOrder: l.specialOrder,
+      })),
+    }));
+    const recommended = options[section.recommendedOptionIndex] ?? options[0];
+    return { id: `s${String(si)}`, name: section.name, fixed: options.length === 1, recommendedOptionId: recommended?.id ?? "", options };
+  });
+  return {
+    id: "preview",
+    status: "open",
+    expired: false,
+    title: version.title,
+    customerName: who.customerName,
+    address: who.address,
+    versionNumber: version.number,
+    priceView: "option_totals",
+    sections,
+    exclusions: version.exclusions,
+    paymentSchedule: null,
+    timing: null,
+    warrantyTerms: null,
+    paymentTerms: null,
+    identifiers: [],
+    sentAt: version.savedAt,
+    expiresOn: version.savedAt.slice(0, 10),
+    recommendedTotalCents: version.priceCents,
+    lowTotalCents: version.lowPriceCents,
+    highTotalCents: version.highPriceCents,
+    newerProposalId: null,
+    pdfFileId: null,
+    acceptance: null,
+  };
+}
+
+/** The Send form's expiry date: the company's today plus the setting's days (YYYY-MM-DD, calendar arithmetic). */
+export function defaultExpiryOn(today: string, days: number): string {
+  const [y, m, d] = today.split("-").map(Number);
+  const at = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days));
+  return at.toISOString().slice(0, 10);
 }

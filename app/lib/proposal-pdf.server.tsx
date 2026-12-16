@@ -78,7 +78,6 @@ export function proposalPdfModel(view: ProposalView, brand: PdfBrand): PdfModel 
   if (view.timing !== null) facts.push({ label: "Approximate start and length", body: view.timing });
   if (hasAllowance) facts.push({ label: "Allowances", body: ALLOWANCE_NOTE });
   if (view.exclusions !== null) facts.push({ label: "Not included", body: view.exclusions });
-  if (view.notes !== null) facts.push({ label: "Notes", body: view.notes });
   const terms: Fact[] = [];
   if (view.warrantyTerms !== null) terms.push({ label: "Warranty", body: view.warrantyTerms });
   if (view.paymentTerms !== null) terms.push({ label: "Payment terms", body: view.paymentTerms });

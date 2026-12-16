@@ -44,6 +44,8 @@ export default [
   ]),
   // The proposal PDF: a resource route outside the portal layout (a redirect to a short-lived signed link).
   route("portal/proposals/:proposalId/pdf", "routes/portal.proposals.$proposalId.pdf.ts"),
+  // View PDF on the office's Proposal card: outside the office layout for the same reason.
+  route("office/proposals/:proposalId/pdf", "routes/office.proposals.$proposalId.pdf.ts"),
   route("sub", "routes/sub.tsx", [index("routes/sub._index.tsx"), ...areaPages("sub")]),
   route("field", "routes/field.tsx", [index("routes/field._index.tsx"), ...areaPages("field")]),
   route("auth/sign-in", "routes/auth.sign-in.tsx"),

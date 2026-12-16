@@ -17,6 +17,7 @@ import { roleLabel } from "~/lib/auth/roles";
 import { formatDate } from "~/lib/clock";
 import { getCompanyPublic, getMapView } from "~/lib/company.server";
 import { estimateSummaryForJob } from "~/lib/estimates.server";
+import { acceptedProposalForLead } from "~/lib/proposals.server";
 import { formatJobAddress } from "~/lib/job-site";
 import { geocodeAddress } from "~/lib/geocode.server";
 import { jobSiteSchema, PIN_NOTICES, pinNoticeSchema, resolveJobPin } from "~/lib/job-site.server";
@@ -62,11 +63,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const timeZone = company?.timezone ?? "UTC";
   const createdLabel = formatDate(new Date(job.createdAt), timeZone);
   const latest = estimate?.latest ?? null;
+  // The proposal the job was won with (Phase 3B): the card shows it instead of the latest version.
+  const accepted = estimate === null ? null : await acceptedProposalForLead(session, estimate.leadId);
   const estimateSaved = latest === null ? null : await savedText(session, latest.savedAt, latest.savedBy, timeZone);
   // New projects sends `?pin=<reason>` when the new job was saved without a pin (spec 2026-12-10 §4).
   const pin = pinNoticeSchema.safeParse(new URL(request.url).searchParams.get("pin"));
   const pinNotice = pin.success ? PIN_NOTICES[pin.data] : null;
-  return data({ job, candidates, companyView, createdLabel, pinNotice, estimate, estimateSaved }, { headers: session.headers });
+  return data({ job, candidates, companyView, createdLabel, pinNotice, estimate, estimateSaved, accepted, timeZone }, { headers: session.headers });
 }
 
 /** "Dec 16, 2026 · John Osborn" for the estimate card; the date alone when the saver's login is gone. */
@@ -150,7 +153,7 @@ export default function JobPanel({ loaderData }: Route.ComponentProps) {
 }
 
 function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loaderData"] }) {
-  const { job, candidates, companyView, createdLabel, pinNotice, estimate, estimateSaved } = loaderData;
+  const { job, candidates, companyView, createdLabel, pinNotice, estimate, estimateSaved, accepted, timeZone } = loaderData;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -373,7 +376,7 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
             </Button>
           </Form>
         </Panel>
-        {estimate !== null && <JobEstimateCard summary={estimate} savedText={estimateSaved} />}
+        {estimate !== null && <JobEstimateCard summary={estimate} savedText={estimateSaved} accepted={accepted} timeZone={timeZone} />}
       </div>
     </JobPanelFrame>
   );

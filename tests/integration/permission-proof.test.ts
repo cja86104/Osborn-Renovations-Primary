@@ -1,5 +1,5 @@
 /**
- * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos, and staff pay (0037). Fresh identities for every role sign in and query tables and storage
+ * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos, staff pay (0037) and proposals (0038). Fresh identities for every role sign in and query tables and storage
  * directly. Every refusal is paired with a control that shows the same query returning data for someone who
  * should see it, so a refusal can't pass because the query itself was broken.
  */
@@ -16,6 +16,7 @@ import {
   disposeLeads,
   disposeTemplates,
   estimateWithVersionFixture,
+  sendProposalFixture,
 } from "./support/leads";
 import { ensureCompanySettings } from "./support/company";
 import { ctxFor } from "./support/ctx";
@@ -487,6 +488,130 @@ describe("the cost library and estimates are owner and office only (Phase 3A spe
     expect((await admin.from("estimate_version_lines").select("id").in("id", ids.versionLines)).data).toHaveLength(1);
     const kept = await admin.from("estimate_versions").select("label").eq("id", ids.version).single();
     expect(kept.data?.label).toBeNull();
+  });
+});
+
+// Phase 3B proposals (0038–0041; spec 2026-12-15 §7): the four proposal tables are owner and office only at every
+// layer; the homeowner reaches a proposal only through the functions, and only one sent to them that they opened.
+describe("proposals are owner and office, or the recipient through the functions (0038)", () => {
+  const RUN3B = crypto.randomUUID().slice(0, 8);
+  const TABLES = ["proposals", "proposal_acceptances", "proposal_events", "proposal_recipients"] as const;
+  let recipient: TestIdentity;
+  let proposalId = "";
+  let linkKey = "";
+  let pdfFileId = "";
+  let versionId = "";
+  let leadId = "";
+
+  beforeAll(async () => {
+    recipient = await createAuthOnlyUser();
+    const lead = await createLeadFixture({ name: `Permission Proof Proposal ${RUN3B}`, ownerId: office.id, email: recipient.email });
+    leadId = lead.leadId;
+    const templateId = await createTemplateFixture(`Proof proposal template ${RUN3B}`, 80_000);
+    const estimateId = await estimateWithVersionFixture(office, leadId, templateId);
+    const version = await adminClient().from("estimate_versions").select("id").eq("estimate_id", estimateId).single();
+    if (version.error !== null) throw new Error(version.error.message);
+    versionId = version.data.id;
+    const sent = await sendProposalFixture(office, versionId, { email: recipient.email });
+    proposalId = sent.proposalId;
+    linkKey = sent.key;
+    const row = await adminClient().from("proposals").select("pdf_file_id").eq("id", proposalId).single();
+    if (row.error !== null || row.data.pdf_file_id === null) throw new Error("the sent proposal has no PDF");
+    pdfFileId = row.data.pdf_file_id;
+    // The recipient opens the link and accepts, so every proposal table holds a row for this proposal.
+    const session = await signInAs(recipient);
+    const redeemed = await session.rpc("redeem_proposal_link", { p_key: linkKey });
+    if (redeemed.error !== null) throw new Error(redeemed.error.message);
+    const view = await session.rpc("proposal_for_homeowner", { p_proposal: proposalId });
+    if (view.error !== null) throw new Error(view.error.message);
+    const total = (view.data as { recommended_total_cents: number }).recommended_total_cents;
+    const accepted = await session.rpc("accept_proposal", { p_proposal: proposalId, p_picks: {}, p_total_cents: total, p_typed_name: `Proof ${RUN3B}` });
+    if (accepted.error !== null) throw new Error(accepted.error.message);
+    expect(accepted.data).toMatchObject({ ok: true });
+  });
+
+  const rowsOf = async (client: Awaited<ReturnType<typeof signInAs>>, table: (typeof TABLES)[number]) =>
+    table === "proposals"
+      ? client.from(table).select("*").eq("id", proposalId)
+      : client.from(table).select("*").eq("proposal_id", proposalId);
+
+  it("control: owner and office read every proposal table", async () => {
+    for (const person of [owner, office]) {
+      const client = await signInAs(person);
+      for (const table of TABLES) expect(((await rowsOf(client, table)).data ?? []).length, `${person.role} ${table}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("crew lead, crew, sub and homeowners read none of the proposal tables, the recipient included", async () => {
+    for (const person of [crewLead, crew, sub1, homeowner, recipient]) {
+      const client = await signInAs(person);
+      for (const table of TABLES) expect((await rowsOf(client, table)).data ?? [], `${person.role} ${table}`).toHaveLength(0);
+    }
+  });
+
+  it("nobody signed in writes a proposal table directly, owner and office included", async () => {
+    for (const person of [owner, office, recipient]) {
+      const client = await signInAs(person);
+      const updated = await client.from("proposals").update({ status: "withdrawn" }).eq("id", proposalId).select("id");
+      expect(updated.data ?? [], `${person.role} update proposals`).toHaveLength(0);
+      const removed = await client.from("proposal_acceptances").delete().eq("proposal_id", proposalId).select("proposal_id");
+      expect(removed.data ?? [], `${person.role} delete proposal_acceptances`).toHaveLength(0);
+    }
+    const kept = await adminClient().from("proposals").select("status").eq("id", proposalId).single();
+    expect(kept.data?.status).toBe("accepted");
+    expect((await adminClient().from("proposal_acceptances").select("proposal_id").eq("proposal_id", proposalId)).data).toHaveLength(1);
+  });
+
+  it("everyone but owner and office is refused by the office's proposal functions (42501)", async () => {
+    for (const person of [crewLead, crew, sub1, homeowner, recipient]) {
+      const client = await signInAs(person);
+      const calls = {
+        prepare_proposal: () => client.rpc("prepare_proposal", { p_version: versionId, p_email: recipient.email }),
+        finish_proposal: () => client.rpc("finish_proposal", { p_proposal: proposalId, p_pdf_file: pdfFileId }),
+        discard_proposal: () => client.rpc("discard_proposal", { p_proposal: proposalId }),
+        withdraw_proposal: () => client.rpc("withdraw_proposal", { p_proposal: proposalId }),
+        revive_proposal: () => client.rpc("revive_proposal", { p_proposal: proposalId, p_expires_on: "2099-01-01" }),
+        send_proposal_email: () => client.rpc("send_proposal_email", { p_proposal: proposalId }),
+        proposal_card: () => client.rpc("proposal_card", { p_lead: leadId }),
+        proposal_for_office: () => client.rpc("proposal_for_office", { p_proposal: proposalId }),
+      };
+      for (const [name, call] of Object.entries(calls)) expect((await call()).error?.code, `${person.role} ${name}`).toBe("42501");
+    }
+  });
+
+  it("control: the recipient reads their proposal through the functions and lists it", async () => {
+    const client = await signInAs(recipient);
+    const view = await client.rpc("proposal_for_homeowner", { p_proposal: proposalId });
+    expect(view.error).toBeNull();
+    const mine = await client.rpc("my_proposals");
+    expect((mine.data ?? []).map((p) => p.id)).toEqual([proposalId]);
+  });
+
+  it("a homeowner who isn't the recipient can't open, list or answer it, and staff can't use the homeowner's functions", async () => {
+    for (const person of [homeowner, owner, office, crew, sub1]) {
+      const client = await signInAs(person);
+      const calls = {
+        redeem_proposal_link: () => client.rpc("redeem_proposal_link", { p_key: linkKey }),
+        proposal_for_homeowner: () => client.rpc("proposal_for_homeowner", { p_proposal: proposalId }),
+        record_proposal_open: () => client.rpc("record_proposal_open", { p_proposal: proposalId }),
+        accept_proposal: () => client.rpc("accept_proposal", { p_proposal: proposalId, p_picks: {}, p_total_cents: 80_000, p_typed_name: "Not them" }),
+        decline_proposal: () => client.rpc("decline_proposal", { p_proposal: proposalId }),
+        ask_proposal_question: () => client.rpc("ask_proposal_question", { p_proposal: proposalId, p_text: "Not them" }),
+      };
+      for (const [name, call] of Object.entries(calls)) expect((await call()).error?.code, `${person.role} ${name}`).toBe("42501");
+      expect((await client.rpc("my_proposals")).data ?? [], `${person.role} my_proposals`).toHaveLength(0);
+    }
+    const events = await adminClient().from("proposal_events").select("kind").eq("proposal_id", proposalId).in("kind", ["question", "declined"]);
+    expect(events.data).toHaveLength(0);
+  });
+
+  it("only the recipient (and owner and office) can fetch the proposal's PDF", async () => {
+    expect(await appLink(recipient, pdfFileId), "recipient").not.toBeNull();
+    expect(await appLink(owner, pdfFileId), "owner").not.toBeNull();
+    for (const person of [homeowner, crewLead, crew, sub1]) {
+      expect(await appLink(person, pdfFileId), `${person.role} link`).toBeNull();
+      expect(await downloads(person, pdfFileId), `${person.role} download`).toBe(false);
+    }
   });
 });
 

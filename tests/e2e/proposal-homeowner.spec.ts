@@ -122,12 +122,18 @@ test("expired proposal can't be accepted", async ({ page }) => {
 });
 
 test("wrong account can't open a proposal", async ({ page }) => {
-  const { key } = await sentProposal("Wrong");
+  const { key, proposalId } = await sentProposal("Wrong");
   const stranger = await createIdentity({ role: "homeowner", displayName: `Stranger ${RUN}` });
   await signIn(page, stranger);
   await page.goto(`/proposal/${key}`);
   await expect(page.getByRole("heading", { name: "Different account" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out and continue" })).toBeVisible();
+  // Nothing was redeemed: the stranger is not a recipient and holds no grant on the PDF.
+  const recipients = await adminClient().from("proposal_recipients").select("user_id").eq("proposal_id", proposalId).eq("user_id", stranger.id);
+  expect(recipients.data ?? []).toHaveLength(0);
+  const row = await adminClient().from("proposals").select("pdf_file_id").eq("id", proposalId).single();
+  const grants = await adminClient().from("file_grants").select("user_id").eq("file_id", row.data?.pdf_file_id ?? "").eq("user_id", stranger.id);
+  expect(grants.data ?? []).toHaveLength(0);
 });
 
 test("portal home lists Your proposals for a homeowner with no job", async ({ page }) => {

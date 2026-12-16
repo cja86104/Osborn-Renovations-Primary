@@ -6,6 +6,7 @@ import { todayIn } from "~/lib/clock";
 import { getCompanyPublic } from "~/lib/company.server";
 import type { GeocodeResult } from "~/lib/geocode.server";
 import { addressKey, type JobAddressColumns } from "~/lib/job-site";
+import { PRICE_VIEWS } from "~/lib/proposals";
 import { resolveJobPin, type PinNotice } from "~/lib/job-site.server";
 import {
   isOverdue,
@@ -142,12 +143,27 @@ export const leadSettingsSchema = z.object({
   wait_estimating: z.coerce.number().int().min(1).max(60),
   wait_proposal_sent: z.coerce.number().int().min(1).max(60),
   proposal_nudge_days: z.coerce.number().int().min(1).max(60),
+  proposal_price_view: z.enum(PRICE_VIEWS, { error: "Choose what homeowners are shown." }),
+  proposal_expiry_days: z.coerce.number({ error: "Proposals expire after 1 to 180 days." }).int({ error: "Proposals expire after 1 to 180 days." }).min(1, { error: "Proposals expire after 1 to 180 days." }).max(180, { error: "Proposals expire after 1 to 180 days." }),
   homeowner_messages_enabled: z
     .enum(["on"])
     .optional()
     .transform((v) => v === "on"),
 });
 export type LeadSettingsInput = z.infer<typeof leadSettingsSchema>;
+
+/**
+ * Settings · Leads form → its values, or the one message to show: the proposal fields (Phase 3B) carry their own
+ * wording; every wait and the nudge share "Each wait is 1 to 60 days."
+ */
+export function parseLeadSettings(form: Record<string, unknown>): { ok: true; data: LeadSettingsInput } | { ok: false; error: string } {
+  const parsed = leadSettingsSchema.safeParse(form);
+  if (parsed.success) return { ok: true, data: parsed.data };
+  const issue = parsed.error.issues[0];
+  const field = issue?.path[0];
+  const own = field === "proposal_price_view" || field === "proposal_expiry_days";
+  return { ok: false, error: own && issue !== undefined ? issue.message : "Each wait is 1 to 60 days." };
+}
 
 /** A local form time as an instant, or the form error. */
 export function instantOrError(local: string, timeZone: string): string {
@@ -264,7 +280,11 @@ export async function reopenLead(ctx: ServerCtx, leadId: string, step: string, d
  * Wins a lead (win_lead, 0026) and returns the job's id; a repeat returns the same job. When `invite` is set and the
  * customer has an email, a homeowner invite is created, or held while homeowner email is off.
  */
-export async function winLead(ctx: ServerCtx, leadId: string, input: { jobName: string; invite: boolean }): Promise<string> {
+export async function winLead(
+  ctx: ServerCtx,
+  leadId: string,
+  input: { jobName: string; invite: boolean; inPerson?: { proposal: string; picks: Record<string, string> } | null },
+): Promise<string> {
   let email: string | null = null;
   if (input.invite) {
     const lead = await ctx.supabase.from("leads").select("customer:customers!leads_customer_id_fkey(email)").eq("id", leadId).maybeSingle();
@@ -278,6 +298,8 @@ export async function winLead(ctx: ServerCtx, leadId: string, input: { jobName: 
     p_job_name: input.jobName,
     p_invite_email: email ?? undefined,
     p_invite_token: token ?? undefined,
+    // Which sent proposal was agreed in person, when none was accepted in the portal (0038).
+    p_in_person: input.inPerson ?? undefined,
   });
   // A Win and a delete of the same customer at the same moment can deadlock (0035 delete_customer); Postgres stops
   // one and keeps nothing of it, so trying again is safe (branch review M-1).
@@ -759,10 +781,13 @@ export type LeadSettings = LeadSettingsInput;
 export async function getLeadSettings(ctx: ServerCtx): Promise<LeadSettings> {
   const { data, error } = await ctx.supabase
     .from("company_lead_settings")
-    .select("wait_new, wait_contacted, wait_site_visit, wait_estimating, wait_proposal_sent, proposal_nudge_days, homeowner_messages_enabled")
+    .select("wait_new, wait_contacted, wait_site_visit, wait_estimating, wait_proposal_sent, proposal_nudge_days, proposal_price_view, proposal_expiry_days, homeowner_messages_enabled")
     .single();
   if (error !== null) throw error;
-  return data;
+  // The column's check (0038) allows only the two views; anything else is a broken row, not a choice.
+  const view = PRICE_VIEWS.find((v) => v === data.proposal_price_view);
+  if (view === undefined) throw new Error(`company_lead_settings.proposal_price_view is ${data.proposal_price_view}`);
+  return { ...data, proposal_price_view: view };
 }
 
 export type HeldInviteFailure = { leadId: string; name: string; message: string };

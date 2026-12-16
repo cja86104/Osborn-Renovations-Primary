@@ -115,6 +115,8 @@ describe("the homeowner side", () => {
       const raw = await read(home.client, sent.proposal);
       expect(raw.pdf_file_id, view).toBe(sent.file);
       expect(allKeys(raw).filter((k) => /cost|markup|margin|overhead/i.test(k)), view).toEqual([]);
+      // The estimate's notes are office only (Chris, 16 Dec 2026): never on a proposal.
+      expect(allKeys(raw).filter((k) => k === "notes"), view).toEqual([]);
       const shaped = shapeProposalView(raw);
       expect(shaped.priceView).toBe(view);
       expect(shaped.sections.map((s) => s.name)).toEqual(["Cabinets", "Demolition"]);

@@ -199,7 +199,6 @@ export default function HomeownerProposal({ loaderData }: Route.ComponentProps) 
               </div>
             )}
           </dl>
-          {view.notes !== null && <p className="m-0 text-[15px] whitespace-pre-line text-ink">{view.notes}</p>}
           {(view.warrantyTerms !== null || view.paymentTerms !== null) && (
             <details className="border-y border-line">
               <summary className="flex min-h-11 cursor-pointer items-center text-[15px] text-ink">Warranty and payment terms</summary>

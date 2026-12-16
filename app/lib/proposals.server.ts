@@ -16,10 +16,12 @@ import { charCount } from "~/lib/jobs";
 import { renderProposalPdf, type PdfBrand } from "~/lib/proposal-pdf.server";
 import { createSupabaseAdminClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
 import {
+  picksText,
   PRICE_VIEWS,
   PROPOSAL_STATUSES,
   REFUSAL_MESSAGES,
   shapeProposalView,
+  type ProposalSection,
   type MyProposal,
   type ProposalCard,
   type ProposalView,
@@ -338,6 +340,88 @@ export async function loadProposalForOffice(ctx: ServerCtx, proposalId: string):
   const { data, error } = await ctx.supabase.rpc("proposal_for_office", { p_proposal: mustId(proposalId) });
   if (error !== null) fail(error);
   return officeView(data);
+}
+
+/** The accepted proposal on a lead, for the lead's Proposal card and the job panel's Estimate card (spec §6.6). */
+export type AcceptedProposal = {
+  proposalId: string;
+  versionId: string;
+  versionNumber: number;
+  picksText: string;
+  totalCents: number;
+  acceptedAt: string;
+  kind: "homeowner" | "in_person";
+};
+
+/** The lead's accepted proposal with its picks named, or null when none is accepted. Owner and office only (RLS). */
+export async function acceptedProposalForLead(ctx: ServerCtx, leadId: string): Promise<AcceptedProposal | null> {
+  const { data, error } = await ctx.supabase
+    .from("proposals")
+    .select("id, version_id")
+    .eq("lead_id", mustId(leadId, "That lead no longer exists. Reload the page."))
+    .eq("status", "accepted")
+    .maybeSingle();
+  if (error !== null) throw error;
+  if (data === null) return null;
+  const view = await loadProposalForOffice(ctx, data.id);
+  if (view.acceptance === null) return null;
+  return {
+    proposalId: data.id,
+    versionId: data.version_id,
+    versionNumber: view.versionNumber,
+    picksText: picksText(view.sections, view.acceptance.picks),
+    totalCents: view.acceptance.totalCents,
+    acceptedAt: view.acceptance.acceptedAt,
+    kind: view.acceptance.kind,
+  };
+}
+
+/** A sent proposal Win can record as agreed in person: open (expired too), declined or replaced (win_lead, 0038). */
+export type WinCandidate = {
+  id: string;
+  versionNumber: number;
+  sentAt: string;
+  status: "open" | "declined" | "replaced";
+  expired: boolean;
+  sections: ProposalSection[];
+};
+
+/** The sent proposals on a lead that Win may record as agreed in person, newest first. */
+export async function winCandidates(ctx: ServerCtx, leadId: string): Promise<WinCandidate[]> {
+  const { data, error } = await ctx.supabase
+    .from("proposals")
+    .select("id, status, sent_at")
+    .eq("lead_id", mustId(leadId, "That lead no longer exists. Reload the page."))
+    .in("status", ["open", "declined", "replaced"])
+    .order("sent_at", { ascending: false });
+  if (error !== null) throw error;
+  const views = await Promise.all(data.map((p) => loadProposalForOffice(ctx, p.id)));
+  return views.flatMap((v): WinCandidate[] =>
+    v.status === "open" || v.status === "declined" || v.status === "replaced"
+      ? [{ id: v.id, versionNumber: v.versionNumber, sentAt: v.sentAt, status: v.status, expired: v.expired, sections: v.sections }]
+      : [],
+  );
+}
+
+/** A sent proposal's stored PDF for owner and office, or null when it has none. */
+export async function proposalPdfFileId(ctx: ServerCtx, proposalId: string): Promise<string | null> {
+  const { data, error } = await ctx.supabase.from("proposals").select("pdf_file_id").eq("id", mustId(proposalId)).maybeSingle();
+  if (error !== null) throw error;
+  return data?.pdf_file_id ?? null;
+}
+
+/** Win's "agreed in person" choice from the form: the proposal and one `pick:<sectionId>` field per choice section. */
+export function inPersonFromForm(form: Record<string, FormDataEntryValue>): { proposal: string; picks: Record<string, string> } | null {
+  const proposal = form.inPersonProposal;
+  if (typeof proposal !== "string" || normalizeId(proposal) === null) return null;
+  const picks: Record<string, string> = {};
+  for (const [key, value] of Object.entries(form)) {
+    if (!key.startsWith("pick:") || typeof value !== "string") continue;
+    const section = normalizeId(key.slice(5));
+    const option = normalizeId(value);
+    if (section !== null && option !== null) picks[section] = option;
+  }
+  return { proposal: normalizeId(proposal) ?? proposal, picks };
 }
 
 // ───────────────────────── The homeowner ─────────────────────────

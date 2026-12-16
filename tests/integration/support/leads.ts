@@ -155,8 +155,31 @@ export async function disposeLeads(owner?: TestIdentity): Promise<void> {
       .not("derivative_of", "is", null),
   );
   await step("photos", () => admin.from("files").delete().in("lead_id", ids));
-  if (jobIds.length > 0)
+  if (jobIds.length > 0) {
+    // Files Win moved onto the job that carry no lead: a sent proposal's PDF (0038). Its proposal keeps no link
+    // (pdf_file_id is set null), and delete_customer below removes the proposal itself.
+    const jobFiles = await admin
+      .from("files")
+      .select("path")
+      .in("job_id", jobIds);
+    if (jobFiles.error !== null)
+      failures.push(`read job files: ${jobFiles.error.message}`);
+    const jobPaths = (jobFiles.data ?? []).map((f) => f.path);
+    if (jobPaths.length > 0) {
+      const removed = await admin.storage.from("private-files").remove(jobPaths);
+      if (removed.error !== null)
+        failures.push(`job file objects: ${removed.error.message}`);
+    }
+    await step("job file derivatives", () =>
+      admin
+        .from("files")
+        .delete()
+        .in("job_id", jobIds)
+        .not("derivative_of", "is", null),
+    );
+    await step("job files", () => admin.from("files").delete().in("job_id", jobIds));
     await step("jobs", () => admin.from("jobs").delete().in("id", jobIds));
+  }
   const estimates = await admin
     .from("estimates")
     .select("lead_id")
@@ -189,12 +212,20 @@ export async function disposeLeads(owner?: TestIdentity): Promise<void> {
           })),
       );
       for (const c of named.data ?? []) {
-        const { error } = await session.rpc("delete_customer", {
+        const { data: paths, error } = await session.rpc("delete_customer", {
           p_customer: c.id,
           p_confirm_name: c.display_name,
         });
-        if (error !== null)
+        if (error !== null) {
           failures.push(`delete customer with an estimate: ${error.message}`);
+          continue;
+        }
+        // The stored objects behind the records it removed (its proposals' PDFs, 0038): the caller removes them.
+        if (paths.length > 0) {
+          const objects = await admin.storage.from("private-files").remove(paths);
+          if (objects.error !== null)
+            failures.push(`proposal PDF objects: ${objects.error.message}`);
+        }
       }
     } catch (e) {
       failures.push(

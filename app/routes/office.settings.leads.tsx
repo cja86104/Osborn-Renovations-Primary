@@ -2,17 +2,22 @@ import { data, Form, useActionData, useNavigation } from "react-router";
 import { Panel } from "~/components/command/Panel";
 import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
+import { fieldClass, Input } from "~/components/ui/input";
 import { Switch } from "~/components/ui/switch";
+import { cn } from "~/lib/utils";
 import { requireArea } from "~/lib/auth/area-guard.server";
-import { getLeadSettings, LeadActionError, leadSettingsSchema, saveLeadSettings } from "~/lib/leads.server";
+import { getLeadSettings, LeadActionError, parseLeadSettings, saveLeadSettings } from "~/lib/leads.server";
+import { PRICE_VIEW_LABELS, PRICE_VIEWS } from "~/lib/proposals";
 import type { Route } from "./+types/office.settings.leads";
 
 export function meta() {
   return [{ title: "Leads · Company settings" }];
 }
 
-/** Settings · Leads (locked mockup Settings, spec §7.7): reminder waits and homeowner messages. Owner and office edit. */
+/**
+ * Settings · Leads (locked mockup Settings, spec §7.7): reminder waits and homeowner messages; since Phase 3B the
+ * proposal defaults (locked mockup Panels): what homeowners are shown and when proposals expire. Owner and office edit.
+ */
 export async function loader({ request }: Route.LoaderArgs) {
   const session = await requireArea(request, "office");
   return data({ settings: await getLeadSettings(session) }, { headers: session.headers });
@@ -20,8 +25,8 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export async function action({ request }: Route.ActionArgs) {
   const session = await requireArea(request, "office");
-  const parsed = leadSettingsSchema.safeParse(Object.fromEntries(await request.formData()));
-  if (!parsed.success) return data({ error: "Each wait is 1 to 60 days.", ok: null }, { status: 400, headers: session.headers });
+  const parsed = parseLeadSettings(Object.fromEntries(await request.formData()));
+  if (!parsed.ok) return data({ error: parsed.error, ok: null }, { status: 400, headers: session.headers });
   try {
     const { released, failed } = await saveLeadSettings(session, parsed.data);
     const ok =
@@ -84,6 +89,30 @@ export default function LeadSettings({ loaderData }: Route.ComponentProps) {
           <p className="m-0 mt-3 text-[13px] text-ink-muted">
             Keep this off until the sending address is approved and set up. Turning it on also sends any held homeowner invites.
           </p>
+        </Panel>
+        <Panel title="Proposals" className="min-w-0 flex-[1_1_18rem]">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="proposal_price_view" className="hud text-[10px] text-ink-muted">
+              Show homeowners
+            </label>
+            <select id="proposal_price_view" name="proposal_price_view" defaultValue={settings.proposal_price_view} className={cn(fieldClass, "min-h-11")}>
+              {PRICE_VIEWS.map((v) => (
+                <option key={v} value={v}>
+                  {PRICE_VIEW_LABELS[v]}
+                </option>
+              ))}
+            </select>
+            <span className="text-[12px] text-ink-muted">The default on Send. Each proposal can change it.</span>
+          </div>
+          <div className="mt-3 flex flex-col gap-1.5">
+            <label htmlFor="proposal_expiry_days" className="hud text-[10px] text-ink-muted">
+              Proposals expire after
+            </label>
+            <div className="flex items-center gap-2 text-[15px]">
+              <Input id="proposal_expiry_days" name="proposal_expiry_days" type="number" min={1} max={180} defaultValue={settings.proposal_expiry_days} className="hud w-20 text-right" />
+              <span>days</span>
+            </div>
+          </div>
         </Panel>
       </div>
       {result?.ok !== undefined && result.ok !== null && <FormMessage tone="info">{result.ok}</FormMessage>}

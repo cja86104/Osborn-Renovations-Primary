@@ -68,7 +68,7 @@ setup, as configured).
 2. **Proposal page** in the portal (`/portal/proposals/<id>`), dark portal family, mobile first:
    company logo and identifiers; title; the house address; each section with its options (Good/Better/Best names as
    saved; recommended marked); per the frozen price view either one price per option or every line (description,
-   quantity, unit, price); allowances shown as allowances; special-order lines marked; exclusions; notes; payment
+   quantity, unit, price); allowances shown as allowances; special-order lines marked; exclusions (not the estimate's notes, which are office only: Chris, 16 Dec 2026); payment
    schedule and approximate start and length as typed; warranty terms and payment terms from Settings · Terms as
    they were at send; the expiry date; Download PDF. Fixed-scope sections ("Standard") show no choice.
 3. **Choosing**: one option per section with a choice; the total updates (from the frozen option prices,

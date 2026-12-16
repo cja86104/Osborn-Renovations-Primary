@@ -802,6 +802,15 @@ function VersionView() {
         </Link>
         <TemplateDialog source={{ from: "version", versionId: version.id }} idPrefix="version" waitForSave={false} />
         {!loaded.readOnly && (
+          // Send to homeowner (Phase 3B): the Send form lives on the lead panel, opened on this version.
+          <Link
+            to={`/office/leads/${loaded.estimate.leadId}?send=${version.id}`}
+            className="panel-cut inline-flex min-h-11 items-center bg-accent px-4 text-[14px] font-semibold text-accent-ink no-underline"
+          >
+            Send to homeowner
+          </Link>
+        )}
+        {!loaded.readOnly && (
           <Form method="post">
             <input type="hidden" name="intent" value="copy-version" />
             <input type="hidden" name="versionId" value={version.id} />

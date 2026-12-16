@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/button";
 import { fieldClass } from "~/components/ui/input";
 import type { TemplateSummary } from "~/lib/cost-library";
 import { type EstimateSummary, formatWholeCents } from "~/lib/estimates";
+import { formatDate } from "~/lib/clock";
 import { formatCents } from "~/lib/money";
 import { cn } from "~/lib/utils";
 
@@ -54,6 +55,8 @@ type LeadEstimateProps = {
   templates: TemplateSummary[];
   busy: boolean;
   message: { ok?: string; error?: string } | null;
+  /** Opens Send to homeowner on the latest version (Phase 3B); null when it can't be sent (no version, lead closed). */
+  onSend: (() => void) | null;
 };
 
 /**
@@ -67,6 +70,7 @@ export function LeadEstimateCard({
   templates,
   busy,
   message,
+  onSend,
 }: LeadEstimateProps) {
   if (summary === null && !open) return null;
   const latest = summary?.latest ?? null;
@@ -158,6 +162,11 @@ export function LeadEstimateCard({
           >
             Open estimate
           </Link>
+          {onSend !== null && latest !== null && (
+            <Button type="button" variant="secondary" className="min-h-11" onClick={onSend}>
+              Send version {latest.number} to homeowner
+            </Button>
+          )}
         </div>
       )}
       {message?.error !== undefined && (
@@ -167,14 +176,32 @@ export function LeadEstimateCard({
   );
 }
 
-/** The job panel's Estimate card (locked mockup Panels): the latest version, read-only; owner and office only. */
+/** The proposal a job was won with (Phase 3B), as the job panel's Estimate card shows it. */
+export type JobAcceptedProposal = {
+  versionId: string;
+  versionNumber: number;
+  picksText: string;
+  totalCents: number;
+  acceptedAt: string;
+  kind: "homeowner" | "in_person";
+};
+
+/**
+ * The job panel's Estimate card (locked mockup Panels): the latest version, read-only; owner and office only. A job won
+ * with an accepted proposal shows that version, its picks and the accepted total instead (spec §6.6).
+ */
 export function JobEstimateCard({
   summary,
   savedText,
+  accepted,
+  timeZone,
 }: {
   summary: EstimateSummary;
   savedText: string | null;
+  accepted: JobAcceptedProposal | null;
+  timeZone: string;
 }) {
+  if (accepted !== null) return <AcceptedEstimateCard summary={summary} accepted={accepted} timeZone={timeZone} />;
   const v = summary.latest;
   return (
     <Panel
@@ -217,6 +244,33 @@ export function JobEstimateCard({
         <p className="m-0 text-[12px] text-ink-muted">
           Owner and office only. Price changes from here are change orders.
         </p>
+      </div>
+    </Panel>
+  );
+}
+
+function AcceptedEstimateCard({ summary, accepted, timeZone }: { summary: EstimateSummary; accepted: JobAcceptedProposal; timeZone: string }) {
+  return (
+    <Panel
+      title="Estimate"
+      headingId="job-estimate"
+      aside={<span className="border border-line px-1.5 text-[10px]">Read-only</span>}
+    >
+      <div className="flex flex-col gap-2">
+        <span className="text-[15px] font-semibold">Version {accepted.versionNumber} · accepted</span>
+        <span className="tabular font-hud text-[13px] text-ink-muted">
+          {formatDate(new Date(accepted.acceptedAt), timeZone)}
+          {accepted.kind === "homeowner" ? " · in the portal" : " · agreed in person"}
+        </span>
+        {accepted.picksText !== "" && <span className="text-[14px] leading-snug">{accepted.picksText}</span>}
+        <span className="tabular font-hud text-[28px] font-semibold">{formatCents(accepted.totalCents)}</span>
+        <Link
+          to={`/office/leads/${summary.leadId}/estimate?version=${accepted.versionId}`}
+          className="mt-1.5 flex min-h-11 items-center justify-center border border-line-strong text-[14px] text-ink no-underline hover:border-accent"
+        >
+          View estimate
+        </Link>
+        <p className="m-0 text-[12px] text-ink-muted">Owner and office only. Price changes from here are change orders.</p>
       </div>
     </Panel>
   );

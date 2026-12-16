@@ -23,7 +23,6 @@ export function raw(priceView: PriceView): Record<string, unknown> {
     version_number: 2,
     price_view: priceView,
     exclusions: "Appliances, plumbing fixtures.",
-    notes: null,
     payment_schedule: "1/3 deposit at signing, 1/3 when cabinets are installed, 1/3 at completion.",
     timing: "Start mid-February · about 4 weeks",
     warranty_terms: "One year on workmanship.",
