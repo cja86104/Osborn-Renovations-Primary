@@ -215,3 +215,53 @@ export function renderProposalNudgeEmail(data: ProposalNudgeEmailData): Rendered
     data.companyPhone === null ? "Just reply to this email." : `Just reply to this email or call ${data.companyPhone}.`,
   ]);
 }
+
+/** The proposal email (Phase 3B): a link to the proposal, built by renderQueuedEmail from the sending server's origin. */
+export type ProposalEmailData = {
+  companyName: string;
+  customerName: string;
+  title: string;
+  /** The company date the proposal expires, YYYY-MM-DD. */
+  expiresOn: string;
+  url: string;
+};
+
+function formatCompanyDate(day: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(`${day}T12:00:00Z`));
+}
+
+export function renderProposalEmail(data: ProposalEmailData): RenderedEmail {
+  const subject = `${data.companyName}: your proposal for ${data.title}`;
+  const expires = formatCompanyDate(data.expiresOn);
+  const text = [
+    `Hi ${data.customerName},`,
+    "",
+    `Your proposal for ${data.title} is ready. Open it to see your options, pick the ones you want and accept, or ask us a question.`,
+    "",
+    data.url,
+    "",
+    `It's good until ${expires}. To keep it private, we'll email you a sign-in link when you open it.`,
+    "",
+    data.companyName,
+  ].join("\n");
+  const html = `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:0;background:#f7f2ea;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f2ea;padding:32px 16px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fffdf9;border:1px solid #e1d7c5;border-radius:10px;">
+<tr><td style="padding:32px 32px 8px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.2;color:#16191d;">${escapeHtml(data.companyName)}</td></tr>
+<tr><td style="padding:8px 32px 32px;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:#16191d;">
+<p style="margin:0 0 12px;">Hi ${escapeHtml(data.customerName)},</p>
+<p style="margin:0 0 20px;">Your proposal for ${escapeHtml(data.title)} is ready. Open it to see your options, pick the ones you want and accept, or ask us a question.</p>
+<a href="${escapeHtml(data.url)}" style="display:inline-block;background:#16191d;color:#ffffff;font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;padding:12px 22px;border-radius:999px;">View your proposal</a>
+<p style="margin:20px 0 0;">It's good until ${escapeHtml(expires)}. To keep it private, we'll email you a sign-in link when you open it.</p>
+<p style="margin:12px 0 0;">${escapeHtml(data.companyName)}</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+  return { subject, html, text };
+}

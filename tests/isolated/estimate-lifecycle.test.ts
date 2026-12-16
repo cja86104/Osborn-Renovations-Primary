@@ -472,11 +472,14 @@ describe("deleting a customer", () => {
     const { rows } = await admin().query<{ name: string }>(
       "select p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosrc like '%erasing_customer%' order by 1",
     );
-    expect(rows.map((r) => r.name)).toEqual(["delete_customer", "refuse_version_change"]);
-    const { rows: grants } = await admin().query<{ ok: boolean }>(
-      "select has_function_privilege('authenticated', 'public.refuse_version_change()', 'execute') as ok",
-    );
-    expect(grants[0]?.ok).toBe(false);
+    // 0038's proposal and acceptance freezes read it too (Phase 3B).
+    expect(rows.map((r) => r.name)).toEqual(["delete_customer", "refuse_acceptance_change", "refuse_proposal_change", "refuse_version_change"]);
+    for (const fn of ["refuse_version_change", "refuse_proposal_change", "refuse_acceptance_change"]) {
+      const { rows: grants } = await admin().query<{ ok: boolean }>(
+        `select has_function_privilege('authenticated', 'public.${fn}()', 'execute') as ok`,
+      );
+      expect({ fn, ok: grants[0]?.ok }).toEqual({ fn, ok: false });
+    }
 
     // The flag doesn't outlive delete_customer's own delete: later in the same transaction versions are locked again.
     const other = await newLead(ownerId, { name: "Mara Voss", street: "19 Elm Row" });

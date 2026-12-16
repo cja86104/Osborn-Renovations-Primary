@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Proposal, one price per option</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&display=swap">
+<style>
+body{margin:0;background:#0A1220}
+a{color:#C9A46A}a:hover{color:#E2C48E}
+.cut{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.num{font-family:'Chakra Petch',sans-serif;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="width:390px;height:1590px;box-sizing:border-box;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif;display:flex;flex-direction:column">
+  <header style="padding:12px 14px;border-bottom:1px solid #6E5B3B;display:flex;align-items:center;gap:10px">
+    <div style="flex:1;display:flex;flex-direction:column;line-height:1.05">
+      <span style="font-family:'Playfair Display',serif;font-size:20px;letter-spacing:.18em">OSBORN</span>
+      <span style="font-size:10px;letter-spacing:.42em;color:#A8A090">RENOVATIONS</span>
+    </div>
+    <span style="font-family:'Playfair Display',serif;font-style:italic;font-size:14px;color:#A8A090">Homeowner portal</span>
+    <span aria-label="Account" style="width:36px;height:36px;border-radius:50%;border:1px solid #C9A46A;display:flex;align-items:center;justify-content:center;font-size:13px;color:#C9A46A">DM</span>
+  </header>
+  <main style="flex:1;min-height:0;padding:16px 14px;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <span class="hud" style="font-size:10px;color:#C9A46A">Proposal · Version 2</span>
+      <h1 style="margin:0;font-family:'Playfair Display',serif;font-weight:600;font-size:32px;line-height:1.1">Kitchen remodel</h1>
+      <span style="font-size:14px;color:#A8A090">For Dana Miller · 418 Walnut St, Carlisle</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+        <span class="num" style="font-size:12px;color:#A8A090">Sent Dec 16 · Expires Jan 15, 2027</span>
+        <a href="Pdf.dc.html" style="min-height:44px;display:flex;align-items:center;gap:6px;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>PDF</a>
+      </div>
+    </div>
+    <p style="margin:0;font-size:14px;line-height:1.45;color:#EEE7D8">Pick one option in each section. John's recommendation is marked. Your total updates as you choose.</p>
+    <sc-for list="{{sections}}" as="sec" hint-placeholder-count="2">
+      <section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B">
+        <div style="padding:12px 12px 8px;display:flex;justify-content:space-between;align-items:baseline">
+          <h2 style="margin:0;font-family:'Playfair Display',serif;font-size:20px;font-weight:600">{{sec.name}}</h2>
+          <span class="hud" style="font-size:10px;color:#A8A090">Choose one</span>
+        </div>
+        <div style="padding:0 12px 12px;display:flex;flex-direction:column;gap:6px">
+          <sc-for list="{{sec.opts}}" as="o" hint-placeholder-count="3">
+            <label style="padding:10px;border:1px solid {{o.border}};background:{{o.bg}};display:flex;gap:10px;align-items:flex-start;cursor:pointer">
+              <input type="radio" name="{{sec.id}}" checked="{{o.selected}}" onChange="{{o.pick}}" style="margin:3px 0 0;width:18px;height:18px;accent-color:#C9A46A;flex:none">
+              <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+                <span style="display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px"><span>{{o.name}}<sc-if value="{{o.rec}}" hint-placeholder-val="{{ false }}"><span class="hud" style="margin-left:8px;font-size:9px;color:#0A1220;background:#C9A46A;padding:2px 5px">Recommended</span></sc-if></span><span class="num">{{o.priceText}}</span></span>
+                <span style="font-size:13px;line-height:1.4;color:#A8A090">{{o.inc}}</span>
+              </span>
+            </label>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+    <section class="cut" style="background:#0F1A2C;border:1px solid #3B3424;padding:12px;display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-family:'Playfair Display',serif;font-size:20px;font-weight:600">Demolition &amp; haul-away</h2><span class="num" style="font-size:15px">$1,450.00</span></div>
+      <span style="font-size:13px;line-height:1.4;color:#A8A090">Remove existing cabinets, counters and flooring · dumpster and haul-away · credit for keeping your range hood</span>
+    </section>
+    <section class="cut" style="background:#0F1A2C;border:1px solid #3B3424;padding:12px;display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-family:'Playfair Display',serif;font-size:20px;font-weight:600">Backsplash tile</h2><span class="num" style="font-size:15px">$2,400.00</span></div>
+      <span class="hud" style="align-self:flex-start;font-size:9px;color:#C9A46A;border:1px solid #6E5B3B;padding:1px 5px">Allowance · you pick the tile</span>
+      <span style="font-size:13px;line-height:1.4;color:#A8A090">Covers tile and setting materials up to $2,400. Above or below is settled when you choose.</span>
+    </section>
+    <section style="border-top:1px solid #3B3424;padding-top:12px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;flex-direction:column;gap:4px"><span class="hud" style="font-size:10px;color:#A8A090">Payment schedule</span><span style="font-size:14px;line-height:1.45">1/3 deposit at signing, 1/3 when cabinets are installed, 1/3 at completion.</span></div>
+      <div style="display:flex;flex-direction:column;gap:4px"><span class="hud" style="font-size:10px;color:#A8A090">Approximate start and length</span><span style="font-size:14px">Start mid-February · about 4 weeks</span></div>
+      <div style="display:flex;flex-direction:column;gap:4px"><span class="hud" style="font-size:10px;color:#A8A090">Not included</span><span style="font-size:14px;line-height:1.45">Appliances, plumbing fixtures, painting outside the kitchen, permit fees if required.</span></div>
+      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #3B3424;border-bottom:1px solid #3B3424;color:#EEE7D8;text-decoration:none;font-size:14px">Warranty and payment terms<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9A46A" stroke-width="1.8" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+      <span style="font-size:12px;color:#A8A090">PA HIC # [HIC NUMBER] · Fully insured</span>
+    </section>
+  </main>
+  <footer style="border-top:1px solid #C9A46A;background:#0F1A2C;padding:10px 14px 14px;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end">
+      <span class="hud" style="font-size:10px;color:#A8A090">Your total</span>
+      <span class="num" style="font-size:28px;font-weight:600">{{totalText}}</span>
+    </div>
+    <div style="display:flex;gap:8px">
+      <a href="States.dc.html" style="flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none;font-size:14px">Ask a question</a>
+      <a href="States.dc.html" style="flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none;font-size:14px">Decline</a>
+      <a href="Accept.dc.html" class="cut" style="flex:1.4;min-height:48px;display:flex;align-items:center;justify-content:center;background:#C9A46A;color:#0A1220;text-decoration:none;font-weight:600;font-size:15px">Accept…</a>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1590}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { picks: { cab: 'better', ctr: 'better' } }; }
+renderVals() {
+  const fmt = (n) => '$' + n.toLocaleString('en-US') + '.00';
+  const picks = this.state.picks;
+  const data = [
+    { id: 'cab', name: 'Cabinets', opts: [
+      { id: 'good', name: 'Good', price: 8400, inc: 'Painted shaker cabinets, stock sizes · install · hardware allowance $200' },
+      { id: 'better', name: 'Better', rec: true, price: 11950, inc: 'Maple shaker cabinets, 32 linear ft · install · hardware allowance $290' },
+      { id: 'best', name: 'Best', price: 16800, inc: 'Custom inset cabinets, soft-close throughout · install · hardware allowance $450' } ] },
+    { id: 'ctr', name: 'Countertops', opts: [
+      { id: 'good', name: 'Good', price: 3200, inc: 'Laminate, square edge · undermount-ready sink cutout' },
+      { id: 'better', name: 'Better', rec: true, price: 4680, inc: 'Quartz, 52 sq ft, eased edge · undermount sink cutout and install' },
+      { id: 'best', name: 'Best', price: 6900, inc: 'Granite, 52 sq ft, ogee edge · undermount sink · full-height splash behind range' } ] }
+  ];
+  let total = 1450 + 2400;
+  const sections = data.map((s) => ({
+    id: s.id, name: s.name,
+    opts: s.opts.map((o) => {
+      const selected = picks[s.id] === o.id;
+      if (selected) total += o.price;
+      return { name: o.name, rec: !!o.rec, inc: o.inc, priceText: fmt(o.price), selected,
+        border: selected ? '#C9A46A' : '#3B3424', bg: selected ? '#15243A' : 'transparent',
+        pick: () => this.setState({ picks: { ...picks, [s.id]: o.id } }) };
+    })
+  }));
+  return { sections, totalText: fmt(total) };
+}
+}
+</script>
+</body>
+</html>

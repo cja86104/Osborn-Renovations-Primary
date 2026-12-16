@@ -5,6 +5,7 @@ import { safeRedirectPath } from "~/lib/auth/redirects";
 import {
   renderInvitationEmail,
   renderNotificationEmail,
+  renderProposalEmail,
   renderProposalNudgeEmail,
   renderVisitConfirmationEmail,
   renderVisitReminderEmail,
@@ -64,6 +65,14 @@ const homeownerBase = {
 };
 const visitPayload = z.object({ ...homeownerBase, startsAt: z.iso.datetime(), addressLine: z.string() });
 const proposalNudgePayload = z.object({ ...homeownerBase, jobLine: z.string().min(1) });
+/** The proposal email (0038): the proposal's key, never a link; the link is built at send time. */
+const proposalPayload = z.object({
+  key: z.string().regex(/^[0-9a-f]{64}$/),
+  companyName: z.string().min(1),
+  customerName: z.string().min(1),
+  title: z.string().min(1),
+  expiresOn: z.iso.date(),
+});
 
 /** The full link for a notification path on this installation (unsafe or missing paths go home). */
 export function notificationLink(publicOrigin: string, linkPath: string | null): string {
@@ -112,6 +121,16 @@ export function renderQueuedEmail(template: string, payload: unknown, publicOrig
   if (template === "visit_confirmation") return renderVisitConfirmationEmail(visitPayload.parse(payload));
   if (template === "visit_reminder") return renderVisitReminderEmail(visitPayload.parse(payload));
   if (template === "proposal_nudge") return renderProposalNudgeEmail(proposalNudgePayload.parse(payload));
+  if (template === "proposal") {
+    const pr = proposalPayload.parse(payload);
+    return renderProposalEmail({
+      companyName: pr.companyName,
+      customerName: pr.customerName,
+      title: pr.title,
+      expiresOn: pr.expiresOn,
+      url: `${new URL(publicOrigin).origin}/proposal/${pr.key}`,
+    });
+  }
   if (template !== "invitation") throw new Error(`Unknown template: ${template}`);
   const parsed = invitationPayload.parse(payload);
   return renderInvitationEmail({
@@ -134,7 +153,7 @@ function describeError(err: unknown): string {
 export type DeliverySummary = { sent: number; failed: number; deferred: number; withdrawn: number; missing: number };
 
 /** Homeowner messages from Leads (0027): checked again just before sending, since their reason can go away. */
-export const HOMEOWNER_TEMPLATES: readonly string[] = ["visit_confirmation", "visit_reminder", "proposal_nudge"];
+export const HOMEOWNER_TEMPLATES: readonly string[] = ["visit_confirmation", "visit_reminder", "proposal_nudge", "proposal"];
 
 /**
  * Leases due operations (optionally only those whose key starts with keyPrefix), sends them with links on

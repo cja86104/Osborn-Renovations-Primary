@@ -20,6 +20,7 @@ const NOT_AUDITED: Record<string, string> = {
 /** Columns of audited tables deliberately not captured, and why. */
 const NOT_CAPTURED: Record<string, string> = {
   "invitations.token_hash": "a secret: whoever has it can accept the invitation",
+  "proposals.link_key": "the proposal's address: with it someone can ask for a sign-in link to the recipient",
 };
 
 let started: IsolatedDatabase | undefined;

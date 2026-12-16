@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Accept the proposal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&display=swap">
+<style>
+body{margin:0;background:#0A1220}
+a{color:#C9A46A}a:hover{color:#E2C48E}
+.cut{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.num{font-family:'Chakra Petch',sans-serif;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif;display:flex;flex-direction:column">
+  <header style="padding:12px 14px;border-bottom:1px solid #3B3424;display:flex;align-items:center;gap:10px">
+    <a href="ProposalPhone.dc.html" aria-label="Back to the proposal" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #6E5B3B;color:#C9A46A;flex:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></a>
+    <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+      <span class="hud" style="font-size:10px;color:#A8A090">Kitchen remodel · Version 2</span>
+      <h1 style="margin:0;font-family:'Playfair Display',serif;font-style:italic;font-weight:500;font-size:22px">Accept the proposal</h1>
+    </div>
+  </header>
+  <form style="flex:1;min-height:0;padding:16px 14px;display:flex;flex-direction:column;gap:16px">
+    <section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B">
+      <div style="padding:10px 12px;border-bottom:1px solid #3B3424"><span class="hud" style="font-size:10px;color:#A8A090">What you're accepting</span></div>
+      <ul style="list-style:none;margin:0;padding:0">
+        <li style="padding:10px 12px;border-bottom:1px solid #3B3424;display:flex;justify-content:space-between;gap:10px;font-size:15px"><span>Cabinets <span style="color:#A8A090">· Better</span></span><span class="num">$11,950.00</span></li>
+        <li style="padding:10px 12px;border-bottom:1px solid #3B3424;display:flex;justify-content:space-between;gap:10px;font-size:15px"><span>Countertops <span style="color:#A8A090">· Better</span></span><span class="num">$4,680.00</span></li>
+        <li style="padding:10px 12px;border-bottom:1px solid #3B3424;display:flex;justify-content:space-between;gap:10px;font-size:15px"><span>Demolition &amp; haul-away</span><span class="num">$1,450.00</span></li>
+        <li style="padding:10px 12px;border-bottom:1px solid #3B3424;display:flex;justify-content:space-between;gap:10px;font-size:15px"><span>Backsplash tile <span style="color:#A8A090">· allowance</span></span><span class="num">$2,400.00</span></li>
+        <li style="padding:12px;display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span class="hud" style="font-size:11px;color:#C9A46A">Total</span><span class="num" style="font-size:26px;font-weight:600">$20,480.00</span></li>
+      </ul>
+    </section>
+    <label style="display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid #6E5B3B;font-size:15px;line-height:1.45">
+      <input type="checkbox" checked style="width:22px;height:22px;margin:1px 0 0;accent-color:#C9A46A;flex:none">
+      <span>I accept this proposal: the work described, the options I picked and the total above.</span>
+    </label>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <label for="nm" class="hud" style="font-size:10px;color:#A8A090">Type your full name</label>
+      <input id="nm" value="Dana Miller" autocomplete="name" style="min-height:48px;padding:0 12px;border:1px solid #6E5B3B;background:#0F1A2C;color:#EEE7D8;font:italic 500 20px 'Playfair Display',serif">
+    </div>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:#A8A090">Accepting records your name, the options and prices, the date and time, and this device. John will be in touch about the contract, which comes next. Nothing is charged today.</p>
+  </form>
+  <footer style="border-top:1px solid #C9A46A;background:#0F1A2C;padding:12px 14px 16px">
+    <a href="States.dc.html" class="cut" style="min-height:52px;display:flex;align-items:center;justify-content:center;background:#C9A46A;color:#0A1220;text-decoration:none;font-weight:600;font-size:16px">Accept proposal</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

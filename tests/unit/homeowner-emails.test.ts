@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { renderProposalNudgeEmail, renderVisitConfirmationEmail, renderVisitReminderEmail } from "~/lib/email/templates";
-import { renderQueuedEmail } from "~/lib/outbound/queue.server";
+import { renderProposalEmail, renderProposalNudgeEmail, renderVisitConfirmationEmail, renderVisitReminderEmail } from "~/lib/email/templates";
+import { HOMEOWNER_TEMPLATES, renderQueuedEmail } from "~/lib/outbound/queue.server";
 
 const visit = {
   companyName: "Osborn Renovations",
@@ -45,5 +45,34 @@ describe("homeowner emails (Phase 2 spec §6)", () => {
     expect(renderQueuedEmail("visit_reminder", visit, "https://www.example.com").subject).toContain("tomorrow");
     expect(renderQueuedEmail("proposal_nudge", { ...visit, jobLine: "Bathroom" }, "https://www.example.com").text).toContain("Bathroom");
     expect(() => renderQueuedEmail("visit_confirmation", { ...visit, startsAt: "soon" }, "https://www.example.com")).toThrow();
+  });
+});
+
+describe("the proposal email (Phase 3B spec §6)", () => {
+  const key = "a".repeat(64);
+  const payload = { key, companyName: "Osborn Renovations", customerName: "Dana Miller", title: "Kitchen remodel", expiresOn: "2027-01-15" };
+
+  it("links to the proposal on this installation, built from the sending server's origin", () => {
+    const email = renderQueuedEmail("proposal", payload, "https://www.example.com/anything");
+    expect(email.subject).toBe("Osborn Renovations: your proposal for Kitchen remodel");
+    expect(email.text).toContain(`https://www.example.com/proposal/${key}`);
+    expect(email.html).toContain(`href="https://www.example.com/proposal/${key}"`);
+    expect(email.text).toContain("January 15, 2027");
+    expect(email.text).toContain("Hi Dana Miller,");
+  });
+
+  it("refuses a payload with a link or a malformed key", () => {
+    expect(() => renderQueuedEmail("proposal", { ...payload, key: "https://evil.example/x" }, "https://www.example.com")).toThrow();
+    expect(() => renderQueuedEmail("proposal", { ...payload, expiresOn: "soon" }, "https://www.example.com")).toThrow();
+  });
+
+  it("escapes markup", () => {
+    const email = renderProposalEmail({ companyName: "Osborn", customerName: "<b>Dana</b>", title: "<i>Kitchen</i>", expiresOn: "2027-01-15", url: "https://www.example.com/proposal/x" });
+    expect(email.html).not.toContain("<b>Dana</b>");
+    expect(email.html).not.toContain("<i>Kitchen</i>");
+  });
+
+  it("is a homeowner message, so deliverDue checks it is still due", () => {
+    expect(HOMEOWNER_TEMPLATES).toContain("proposal");
   });
 });

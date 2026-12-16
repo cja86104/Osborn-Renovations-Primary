@@ -18,6 +18,11 @@ describe("notification kinds", () => {
       estimate_started: ["owner", "office"],
       estimate_version_saved: ["owner", "office"],
       staff_added: ["owner", "office"],
+      proposal_opened: ["owner", "office"],
+      proposal_accepted: ["owner", "office"],
+      proposal_declined: ["owner", "office"],
+      proposal_question: ["owner", "office"],
+      proposal_stale_attempt: ["owner", "office"],
     });
   });
 
@@ -26,5 +31,10 @@ describe("notification kinds", () => {
     expect(labels.estimate_started).toBe("When an estimate is started");
     expect(labels.estimate_version_saved).toBe("When someone saves a version of my lead's estimate");
     expect(labels.staff_added).toBe("When staff are added");
+    expect(labels.proposal_opened).toBe("When a homeowner first opens a proposal");
+    expect(labels.proposal_accepted).toBe("When a homeowner accepts a proposal");
+    expect(labels.proposal_declined).toBe("When a homeowner declines a proposal");
+    expect(labels.proposal_question).toBe("When a homeowner asks about a proposal");
+    expect(labels.proposal_stale_attempt).toBe("When a homeowner tries to act on an old proposal");
   });
 });

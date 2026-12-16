@@ -177,6 +177,11 @@ describe("notificationDefaultsSchema", () => {
       estimate_started: { inApp: false, email: false },
       estimate_version_saved: { inApp: false, email: false },
       staff_added: { inApp: false, email: false },
+      proposal_opened: { inApp: false, email: false },
+      proposal_accepted: { inApp: false, email: false },
+      proposal_declined: { inApp: false, email: false },
+      proposal_question: { inApp: false, email: false },
+      proposal_stale_attempt: { inApp: false, email: false },
     });
   });
 });

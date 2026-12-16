@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Proposal sign-in and states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&display=swap">
+<style>
+body{margin:0;background:#0A1220}
+a{color:#C9A46A}a:hover{color:#E2C48E}
+.cut{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.num{font-family:'Chakra Petch',sans-serif;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="width:390px;height:1300px;box-sizing:border-box;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif;padding:18px 14px;display:flex;flex-direction:column;gap:12px">
+  <span class="hud" style="font-size:11px;color:#A8A090">Opened the link · not signed in</span>
+  <section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:16px;display:flex;flex-direction:column;gap:10px">
+    <h1 style="margin:0;font-family:'Playfair Display',serif;font-size:24px;font-weight:600;line-height:1.15">Your proposal from Osborn Renovations</h1>
+    <p style="margin:0;font-size:14px;line-height:1.45;color:#A8A090">Kitchen remodel, for Dana Miller. To keep it private, we'll email a sign-in link to d•••@example.com.</p>
+    <a href="ProposalPhone.dc.html" class="cut" style="min-height:48px;display:flex;align-items:center;justify-content:center;background:#C9A46A;color:#0A1220;text-decoration:none;font-weight:600;font-size:15px">Email me a sign-in link</a>
+  </section>
+
+  <span class="hud" style="font-size:11px;color:#A8A090;margin-top:6px">After Accept</span>
+  <section class="cut" style="background:#0F1A2C;border:1px solid #C9A46A;padding:16px;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;align-items:center;gap:10px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#C9A46A" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7 12 3.5 3.5L17 9"/></svg><h2 style="margin:0;font-family:'Playfair Display',serif;font-size:22px;font-weight:600">Accepted</h2></div>
+    <span class="num" style="font-size:13px;color:#A8A090">Dec 18, 2026 · 7:42 PM · Dana Miller</span>
+    <span style="font-size:14px;line-height:1.45">Cabinets · Better, Countertops · Better, Demolition, Backsplash allowance</span>
+    <span class="num" style="font-size:24px;font-weight:600">$20,480.00</span>
+    <p style="margin:0;font-size:14px;line-height:1.45;color:#A8A090">Thank you. John will be in touch about the contract. A copy is in your proposals.</p>
+  </section>
+
+  <span class="hud" style="font-size:11px;color:#A8A090;margin-top:6px">Ask a question</span>
+  <form class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:14px;display:flex;flex-direction:column;gap:8px">
+    <label for="q" style="font-size:14px">What would you like to ask John?</label>
+    <textarea id="q" rows="3" style="padding:10px;border:1px solid #6E5B3B;background:#0A1220;color:#EEE7D8;font:400 15px/1.4 'Hanken Grotesk',sans-serif;resize:none">Could the Best countertop work with the Better cabinets?</textarea>
+    <span style="font-size:12px;color:#A8A090">John or the office will answer by phone or email.</span>
+    <button class="cut" type="button" style="min-height:46px;border:0;background:#C9A46A;color:#0A1220;font:600 15px 'Hanken Grotesk',sans-serif">Send question</button>
+  </form>
+
+  <span class="hud" style="font-size:11px;color:#A8A090;margin-top:6px">Decline</span>
+  <form class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:14px;display:flex;flex-direction:column;gap:8px">
+    <label for="r" style="font-size:14px">Reason <span style="color:#A8A090">(optional)</span></label>
+    <textarea id="r" rows="2" style="padding:10px;border:1px solid #6E5B3B;background:#0A1220;color:#EEE7D8;font:400 15px/1.4 'Hanken Grotesk',sans-serif;resize:none"></textarea>
+    <button type="button" style="min-height:46px;border:1px solid #6E5B3B;background:transparent;color:#EEE7D8;font:500 15px 'Hanken Grotesk',sans-serif">Decline proposal</button>
+  </form>
+
+  <span class="hud" style="font-size:11px;color:#A8A090;margin-top:6px">Can't be accepted any more</span>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <div style="padding:12px;border:1px solid #3B3424;background:#0F1A2C;display:flex;flex-direction:column;gap:3px"><span class="hud" style="font-size:10px;color:#E2C48E">Expired Jan 15</span><span style="font-size:14px;line-height:1.4">This proposal has expired. Ask John to renew it.</span></div>
+    <div style="padding:12px;border:1px solid #3B3424;background:#0F1A2C;display:flex;flex-direction:column;gap:3px"><span class="hud" style="font-size:10px;color:#E2C48E">Replaced</span><span style="font-size:14px;line-height:1.4">John sent a newer proposal. <a href="ProposalPhone.dc.html">Open version 3</a></span></div>
+    <div style="padding:12px;border:1px solid #3B3424;background:#0F1A2C;display:flex;flex-direction:column;gap:3px"><span class="hud" style="font-size:10px;color:#E2C48E">Withdrawn</span><span style="font-size:14px;line-height:1.4">John withdrew this proposal. Questions? Reply to his email or call the office.</span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1300}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

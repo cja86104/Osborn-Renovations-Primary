@@ -103,14 +103,14 @@ isOneToOne: false
                   ]
                 },"company_lead_settings": {
                   Row: {
-                    "homeowner_messages_enabled": boolean,"id": boolean,"proposal_nudge_days": number,"updated_at": string,"updated_by": string | null,"wait_contacted": number,"wait_estimating": number,"wait_new": number,"wait_proposal_sent": number,"wait_site_visit": number
+                    "homeowner_messages_enabled": boolean,"id": boolean,"proposal_expiry_days": number,"proposal_nudge_days": number,"proposal_price_view": string,"updated_at": string,"updated_by": string | null,"wait_contacted": number,"wait_estimating": number,"wait_new": number,"wait_proposal_sent": number,"wait_site_visit": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "homeowner_messages_enabled"?: boolean,"id"?: boolean,"proposal_nudge_days"?: number,"updated_at"?: string,"updated_by"?: string | null,"wait_contacted"?: number,"wait_estimating"?: number,"wait_new"?: number,"wait_proposal_sent"?: number,"wait_site_visit"?: number
+                    "homeowner_messages_enabled"?: boolean,"id"?: boolean,"proposal_expiry_days"?: number,"proposal_nudge_days"?: number,"proposal_price_view"?: string,"updated_at"?: string,"updated_by"?: string | null,"wait_contacted"?: number,"wait_estimating"?: number,"wait_new"?: number,"wait_proposal_sent"?: number,"wait_site_visit"?: number
                   }
                   Update: {
-                    "homeowner_messages_enabled"?: boolean,"id"?: boolean,"proposal_nudge_days"?: number,"updated_at"?: string,"updated_by"?: string | null,"wait_contacted"?: number,"wait_estimating"?: number,"wait_new"?: number,"wait_proposal_sent"?: number,"wait_site_visit"?: number
+                    "homeowner_messages_enabled"?: boolean,"id"?: boolean,"proposal_expiry_days"?: number,"proposal_nudge_days"?: number,"proposal_price_view"?: string,"updated_at"?: string,"updated_by"?: string | null,"wait_contacted"?: number,"wait_estimating"?: number,"wait_new"?: number,"wait_proposal_sent"?: number,"wait_site_visit"?: number
                   }
                   Relationships: [
                     
@@ -809,6 +809,122 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"proposal_acceptances": {
+                  Row: {
+                    "accepted_at": string,"accepted_by": string | null,"email": string | null,"ip": string | null,"kind": string,"picks": NonNullable<Json>,"proposal_id": string,"section_prices": NonNullable<Json>,"total_cents": number,"typed_name": string | null,"user_agent": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string,"accepted_by"?: string | null,"email"?: string | null,"ip"?: string | null,"kind": string,"picks": NonNullable<Json>,"proposal_id": string,"section_prices"?: NonNullable<Json>,"total_cents": number,"typed_name"?: string | null,"user_agent"?: string | null
+                  }
+                  Update: {
+                    "accepted_at"?: string,"accepted_by"?: string | null,"email"?: string | null,"ip"?: string | null,"kind"?: string,"picks"?: NonNullable<Json>,"proposal_id"?: string,"section_prices"?: NonNullable<Json>,"total_cents"?: number,"typed_name"?: string | null,"user_agent"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "proposal_acceptances_proposal_id_fkey"
+      columns: ["proposal_id"]
+isOneToOne: true
+      referencedRelation: "proposals"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"proposal_events": {
+                  Row: {
+                    "body": string | null,"created_at": string,"created_by": string | null,"id": string,"kind": string,"proposal_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind": string,"proposal_id": string
+                  }
+                  Update: {
+                    "body"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: string,"proposal_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "proposal_events_proposal_id_fkey"
+      columns: ["proposal_id"]
+isOneToOne: false
+      referencedRelation: "proposals"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"proposal_recipients": {
+                  Row: {
+                    "created_at": string,"proposal_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"proposal_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"proposal_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "proposal_recipients_proposal_id_fkey"
+      columns: ["proposal_id"]
+isOneToOne: false
+      referencedRelation: "proposals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "proposal_recipients_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"proposals": {
+                  Row: {
+                    "created_at": string,"customer_id": string,"email_held_at": string | null,"email_queued_at": string | null,"estimate_id": string,"expires_on": string,"first_opened_at": string | null,"id": string,"identifiers": NonNullable<Json>,"lead_id": string,"link_key": string,"payment_schedule": string | null,"payment_terms": string | null,"pdf_file_id": string | null,"price_view": string,"recipient_email": string,"replaced_by": string | null,"revived_at": string | null,"sent_at": string | null,"sent_by": string | null,"status": string,"status_changed_at": string | null,"timing": string | null,"version_id": string,"warranty_terms": string | null,"proposal_customer_name": string | null,"record_stale_attempt": undefined | null
+                  }
+                  ComputedFields: "proposal_customer_name" | "record_stale_attempt"
+                  Insert: {
+                    "created_at"?: string,"customer_id": string,"email_held_at"?: string | null,"email_queued_at"?: string | null,"estimate_id": string,"expires_on": string,"first_opened_at"?: string | null,"id"?: string,"identifiers"?: NonNullable<Json>,"lead_id": string,"link_key": string,"payment_schedule"?: string | null,"payment_terms"?: string | null,"pdf_file_id"?: string | null,"price_view": string,"recipient_email": string,"replaced_by"?: string | null,"revived_at"?: string | null,"sent_at"?: string | null,"sent_by"?: string | null,"status"?: string,"status_changed_at"?: string | null,"timing"?: string | null,"version_id": string,"warranty_terms"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"customer_id"?: string,"email_held_at"?: string | null,"email_queued_at"?: string | null,"estimate_id"?: string,"expires_on"?: string,"first_opened_at"?: string | null,"id"?: string,"identifiers"?: NonNullable<Json>,"lead_id"?: string,"link_key"?: string,"payment_schedule"?: string | null,"payment_terms"?: string | null,"pdf_file_id"?: string | null,"price_view"?: string,"recipient_email"?: string,"replaced_by"?: string | null,"revived_at"?: string | null,"sent_at"?: string | null,"sent_by"?: string | null,"status"?: string,"status_changed_at"?: string | null,"timing"?: string | null,"version_id"?: string,"warranty_terms"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "proposals_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "proposals_estimate_id_fkey"
+      columns: ["estimate_id"]
+isOneToOne: false
+      referencedRelation: "estimates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "proposals_lead_id_fkey"
+      columns: ["lead_id"]
+isOneToOne: false
+      referencedRelation: "leads"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "proposals_pdf_file_id_fkey"
+      columns: ["pdf_file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "proposals_replaced_by_fkey"
+      columns: ["replaced_by"]
+isOneToOne: false
+      referencedRelation: "proposals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "proposals_version_id_fkey"
+      columns: ["version_id"]
+isOneToOne: false
+      referencedRelation: "estimate_versions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"site_visits": {
                   Row: {
                     "created_at": string,"created_by": string | null,"duration_minutes": number,"id": string,"lead_id": string,"notes": string | null,"starts_at": string,"status": string,"updated_at": string
@@ -909,7 +1025,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "add_job_member":
+            "accept_proposal":
+{ Args: { "p_ip"?: string,"p_picks": Json,"p_proposal": string,"p_total_cents": number,"p_typed_name": string,"p_user_agent"?: string }; Returns: Json
+                           },
+"add_job_member":
 { Args: { "p_job": string,"p_user": string }; Returns: undefined
                            },
 "add_lead_note":
@@ -932,6 +1051,9 @@ isOneToOne: false
                            },
 "ascii_lower":
 { Args: { "p": string }; Returns: string
+                           },
+"ask_proposal_question":
+{ Args: { "p_proposal": string,"p_text": string }; Returns: Json
                            },
 "book_site_visit":
 { Args: { "p_duration"?: number,"p_lead": string,"p_notes"?: string,"p_starts_at": string }; Returns: string
@@ -1008,6 +1130,9 @@ isOneToOne: false
 "current_sub_company":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"decline_proposal":
+{ Args: { "p_proposal": string,"p_reason"?: string }; Returns: Json
+                           },
 "delete_customer":
 { Args: { "p_confirm_name": string,"p_customer": string }; Returns: (string)[]
                            },
@@ -1016,6 +1141,9 @@ isOneToOne: false
                            },
 "delete_job":
 { Args: { "p_job": string }; Returns: undefined
+                           },
+"discard_proposal":
+{ Args: { "p_proposal": string }; Returns: undefined
                            },
 "estimate_body_line":
 { Args: { "p_line": Json }; Returns: Json
@@ -1088,6 +1216,9 @@ isOneToOne: false
                            },
 "file_id_from_object_name":
 { Args: { "p_name": string }; Returns: string
+                           },
+"finish_proposal":
+{ Args: { "p_pdf_file": string,"p_proposal": string }; Returns: string
                            },
 "hand_over_leads":
 { Args: { "p_from": string }; Returns: undefined
@@ -1179,6 +1310,40 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"lock_sent_proposal":
+{ Args: { "p_proposal": string }; Returns: {
+              "created_at": string,
+"customer_id": string,
+"email_held_at": string | null,
+"email_queued_at": string | null,
+"estimate_id": string,
+"expires_on": string,
+"first_opened_at": string | null,
+"id": string,
+"identifiers": NonNullable<Json>,
+"lead_id": string,
+"link_key": string,
+"payment_schedule": string | null,
+"payment_terms": string | null,
+"pdf_file_id": string | null,
+"price_view": string,
+"recipient_email": string,
+"replaced_by": string | null,
+"revived_at": string | null,
+"sent_at": string | null,
+"sent_by": string | null,
+"status": string,
+"status_changed_at": string | null,
+"timing": string | null,
+"version_id": string,
+"warranty_terms": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "proposals"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "log_lead":
 { Args: { "p_body": string,"p_kind": string,"p_lead": string }; Returns: undefined
                            },
@@ -1198,6 +1363,45 @@ isOneToOne: false
               "email": boolean,"in_app": boolean,"kind": string
             }[]
                            },
+"my_proposal":
+{ Args: { "p_lock"?: boolean,"p_proposal": string }; Returns: {
+              "created_at": string,
+"customer_id": string,
+"email_held_at": string | null,
+"email_queued_at": string | null,
+"estimate_id": string,
+"expires_on": string,
+"first_opened_at": string | null,
+"id": string,
+"identifiers": NonNullable<Json>,
+"lead_id": string,
+"link_key": string,
+"payment_schedule": string | null,
+"payment_terms": string | null,
+"pdf_file_id": string | null,
+"price_view": string,
+"recipient_email": string,
+"replaced_by": string | null,
+"revived_at": string | null,
+"sent_at": string | null,
+"sent_by": string | null,
+"status": string,
+"status_changed_at": string | null,
+"timing": string | null,
+"version_id": string,
+"warranty_terms": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "proposals"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"my_proposals":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "expired": boolean,"expires_on": string,"id": string,"sent_at": string,"status": string,"title": string,"version_number": number
+            }[]
+                           },
 "my_unread_flags":
 { Args: Record<PropertyKey, never>; Returns: {
               "any_unread": boolean,"lead_unread": boolean
@@ -1215,11 +1419,41 @@ isOneToOne: false
 "notify_org_staff":
 { Args: { "p_entity_id": string,"p_entity_type": string,"p_kind": string,"p_link": string,"p_title": string }; Returns: undefined
                            },
+"prepare_proposal":
+{ Args: { "p_email": string,"p_expires_on"?: string,"p_payment_schedule"?: string,"p_price_view"?: string,"p_timing"?: string,"p_version": string }; Returns: string
+                           },
+"proposal_acceptance_json":
+{ Args: { "p_proposal": string }; Returns: Json
+                           },
+"proposal_card":
+{ Args: { "p_lead": string }; Returns: Json
+                           },
+"proposal_customer_name":
+{ Args: { "p": Omit<Database["public"]['Tables']["proposals"]['Row'], Database["public"]['Tables']["proposals"]['ComputedFields']> }; Returns: string
+                           },
+"proposal_expired":
+{ Args: { "p_expires_on": string,"p_status": string }; Returns: boolean
+                           },
+"proposal_for_homeowner":
+{ Args: { "p_proposal": string }; Returns: Json
+                           },
+"proposal_pick_total":
+{ Args: { "p_picks": Json,"p_version": string }; Returns: Json
+                           },
+"proposal_refusal":
+{ Args: { "p_action": string,"v": Omit<Database["public"]['Tables']["proposals"]['Row'], Database["public"]['Tables']["proposals"]['ComputedFields']> }; Returns: string
+                           },
+"proposal_text":
+{ Args: { "p": string }; Returns: string
+                           },
 "public_site_path":
 { Args: { "p_file": string }; Returns: string
                            },
 "queue_homeowner_message":
 { Args: { "p_extra": Json,"p_key": string,"p_lead": string,"p_template": string }; Returns: number
+                           },
+"queue_proposal_email":
+{ Args: { "p_proposal": string }; Returns: undefined
                            },
 "queue_visit_confirmation":
 { Args: { "p_visit": string }; Returns: undefined
@@ -1227,8 +1461,17 @@ isOneToOne: false
 "raise_lead_reminders":
 { Args: { "p_now"?: string }; Returns: number
                            },
+"record_proposal_open":
+{ Args: { "p_proposal": string }; Returns: undefined
+                           },
+"record_stale_attempt":
+{ Args: { "v": Omit<Database["public"]['Tables']["proposals"]['Row'], Database["public"]['Tables']["proposals"]['ComputedFields']> }; Returns: undefined
+                           },
 "redeem_invitation":
 { Args: { "p_token_hash": string }; Returns: string
+                           },
+"redeem_proposal_link":
+{ Args: { "p_key": string }; Returns: string
                            },
 "release_held_invite":
 { Args: { "p_lead": string,"p_token": string }; Returns: string
@@ -1257,6 +1500,9 @@ isOneToOne: false
 "restore_customer":
 { Args: { "p_customer": string }; Returns: undefined
                            },
+"revive_proposal":
+{ Args: { "p_expires_on": string,"p_proposal": string }; Returns: undefined
+                           },
 "revoke_invitation":
 { Args: { "p_id": string }; Returns: undefined
                            },
@@ -1283,6 +1529,9 @@ isOneToOne: false
                            },
 "save_trade_partner":
 { Args: { "p_company"?: string,"p_details"?: Json,"p_name"?: string,"p_notes"?: string,"p_trade"?: string }; Returns: string
+                           },
+"send_proposal_email":
+{ Args: { "p_proposal": string }; Returns: undefined
                            },
 "session_method_permitted":
 { Args: { "p_role": Database["public"]['Enums']["app_role"] }; Returns: boolean
@@ -1334,6 +1583,9 @@ isOneToOne: false
 "sweep_expired_invitation_pay":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"sweep_preparing_proposals":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
 "trim_whitespace":
 { Args: { "p": string }; Returns: string
                            },
@@ -1344,7 +1596,10 @@ isOneToOne: false
 { Args: { "p_visit": string }; Returns: Json
                            },
 "win_lead":
-{ Args: { "p_invite_email"?: string,"p_invite_token"?: string,"p_job_name": string,"p_lead": string }; Returns: string
+{ Args: { "p_in_person"?: Json,"p_invite_email"?: string,"p_invite_token"?: string,"p_job_name": string,"p_lead": string }; Returns: string
+                           },
+"withdraw_proposal":
+{ Args: { "p_proposal": string }; Returns: undefined
                            }
           }
           Enums: {
