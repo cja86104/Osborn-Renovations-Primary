@@ -524,6 +524,9 @@ describe("proposals are owner and office, or the recipient through the functions
     if (redeemed.error !== null) throw new Error(redeemed.error.message);
     const view = await session.rpc("proposal_for_homeowner", { p_proposal: proposalId });
     if (view.error !== null) throw new Error(view.error.message);
+    // As the portal page does on an open proposal (portal.proposals.$proposalId.tsx): this writes the 'opened' event.
+    const opened = await session.rpc("record_proposal_open", { p_proposal: proposalId });
+    if (opened.error !== null) throw new Error(opened.error.message);
     const total = (view.data as { recommended_total_cents: number }).recommended_total_cents;
     const accepted = await session.rpc("accept_proposal", { p_proposal: proposalId, p_picks: {}, p_total_cents: total, p_typed_name: `Proof ${RUN3B}` });
     if (accepted.error !== null) throw new Error(accepted.error.message);
