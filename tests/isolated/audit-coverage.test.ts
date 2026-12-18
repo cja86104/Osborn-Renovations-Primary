@@ -21,6 +21,8 @@ const NOT_AUDITED: Record<string, string> = {
 const NOT_CAPTURED: Record<string, string> = {
   "invitations.token_hash": "a secret: whoever has it can accept the invitation",
   "proposals.link_key": "the proposal's address: with it someone can ask for a sign-in link to the recipient",
+  "signing_requests.link_key": "a signer's address: with it someone can ask for a sign-in link to the signer",
+  "signatures.drawing": "a drawn signature's stroke data (up to 20,000 characters); the executed PDF keeps it",
 };
 
 let started: IsolatedDatabase | undefined;
