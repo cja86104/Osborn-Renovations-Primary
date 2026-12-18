@@ -164,8 +164,8 @@ export const identifierSchema = z.object({
   showOnWebsite: checkbox,
 });
 
+/** Settings · Terms' warranty, payment and deposit text. The contract wording is the contract template (0042). */
 export const termsSchema = z.object({
-  contractBoilerplate: optionalText(50000),
   warrantyTerms: optionalText(20000),
   paymentTerms: optionalText(20000),
   depositRules: optionalText(20000),

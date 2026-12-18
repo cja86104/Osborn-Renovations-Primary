@@ -120,12 +120,16 @@ describe("identifierSchema", () => {
 
 describe("termsSchema", () => {
   it("keeps empty terms unset", () => {
-    expect(termsSchema.parse({ contractBoilerplate: "", warrantyTerms: " ", paymentTerms: "Net 15", depositRules: "" })).toEqual({
-      contractBoilerplate: null,
+    expect(termsSchema.parse({ warrantyTerms: " ", paymentTerms: "Net 15", depositRules: "" })).toEqual({
       warrantyTerms: null,
       paymentTerms: "Net 15",
       depositRules: null,
     });
+  });
+
+  // Phase 4: the contract wording moved to the contract template (0042), so the terms form no longer carries it.
+  it("no longer reads the contract boilerplate", () => {
+    expect(termsSchema.parse({ contractBoilerplate: "Old wording", warrantyTerms: "", paymentTerms: "", depositRules: "" })).not.toHaveProperty("contractBoilerplate");
   });
 });
 

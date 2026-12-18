@@ -153,6 +153,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"contract_template_versions": {
+                  Row: {
+                    "id": string,"number": number,"saved_at": string,"saved_by": string | null,"sections": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"number": number,"saved_at"?: string,"saved_by"?: string | null,"sections": NonNullable<Json>
+                  }
+                  Update: {
+                    "id"?: string,"number"?: number,"saved_at"?: string,"saved_by"?: string | null,"sections"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"cost_codes": {
                   Row: {
                     "archived_at": string | null,"code": string,"created_at": string,"created_by": string | null,"description": string | null,"id": string,"name": string
@@ -1109,6 +1123,9 @@ isOneToOne: false
 "company_today":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"contract_template_sections":
+{ Args: { "p_sections": Json }; Returns: Json
+                           },
 "copy_version_to_draft":
 { Args: { "p_expected": string,"p_version": string }; Returns: string
                            },
@@ -1123,6 +1140,9 @@ isOneToOne: false
                            },
 "create_lead":
 { Args: { "p_address"?: Json,"p_customer"?: string,"p_customer_name"?: string,"p_description": string,"p_email"?: string,"p_next_step": string,"p_next_step_due": string,"p_owner": string,"p_phone"?: string,"p_property"?: string,"p_referred_by"?: string,"p_source": string,"p_source_note"?: string }; Returns: string
+                           },
+"current_contract_template":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "current_labor_rate_cents":
 { Args: { "p_role": Database["public"]['Enums']["app_role"] }; Returns: number
@@ -1523,6 +1543,9 @@ isOneToOne: false
                            },
 "save_assembly":
 { Args: { "p_assembly"?: Json,"p_id"?: string,"p_items"?: Json }; Returns: string
+                           },
+"save_contract_template":
+{ Args: { "p_sections": Json }; Returns: number
                            },
 "save_cost_code":
 { Args: { "p_code"?: string,"p_description"?: string,"p_id"?: string,"p_name"?: string }; Returns: string

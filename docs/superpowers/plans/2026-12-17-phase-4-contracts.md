@@ -22,7 +22,7 @@
 - Priced files: `named_users`, `document_kind = 'contract'` (already in the `document_kind` enum since 0012), granted to each homeowner signer on redeem.
 - Every write through a security-definer function (`set search_path = ''`, revoke from public/anon); row rules wrap no-argument helpers in a sub-select; optional args `default null`; audit decision for every new table and column (link keys and drawings not audited); notification kinds link to `/office/jobs/<id>`.
 - Queued email payloads hold no URL; `deliverDue` builds `/sign/<key>` and portal paths from `PUBLIC_ORIGIN`; contract emails are held while `homeowner_messages_enabled` is off, as proposals.
-- Migration `0042`. No branch, no commits: each task ends "Stop for Chris". Claude runs typecheck, lint, `npm test` and build; Chris runs `db:push:test`, `db:types`, `db:test` and Playwright, and commits.
+- Migrations: 0042 (Task 2, applied on its own after Task 3), then a new migration per applied step since an applied one is never edited: 0043 the contract template (Task 4), 0044 the signing engine and contracts (Tasks 5–6, applied at the end of Task 6). No branch, no commits: each task ends "Stop for Chris". Claude runs typecheck, lint, `npm test` and build; Chris runs `db:push:test`, `db:types`, `db:test` and Playwright, and commits.
 
 ## Review Focus
 

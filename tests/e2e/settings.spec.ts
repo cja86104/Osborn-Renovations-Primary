@@ -290,6 +290,52 @@ test("the owner removes a labor rate that has not started", async ({ page }) => 
   await expect(page.getByRole("row").filter({ hasText: "$87.65" })).toHaveCount(0);
 });
 
+// Phase 4 spec §6: the contract template is sections, each optionally initialled; a save is a new frozen version.
+// Versions this test saves are deleted again with the secret key (allowed while no contract uses them).
+async function latestTemplateNumber(): Promise<number> {
+  const { data, error } = await adminClient().from("contract_template_versions").select("number").order("number", { ascending: false }).limit(1);
+  if (error !== null) throw error;
+  return data[0]?.number ?? 0;
+}
+
+test("owner edits sections and marks Initial here", async ({ page }) => {
+  const before = await latestTemplateNumber();
+  const run = randomUUID().slice(0, 6);
+  let cleanup: Error | null = null;
+  try {
+    await signInThroughUi(page, owner);
+    await page.goto("/office/settings/terms");
+    const template = page.getByRole("region", { name: "Contract template", exact: true });
+    await template.getByLabel("Section 1 title").fill(`Scope of work ${run}`);
+    await template.getByLabel("Section 1 text").fill("What we build, as listed above.");
+    await template.getByRole("button", { name: "Add section" }).click();
+    await template.getByLabel("Section 2 title").fill("Changes to the work");
+    await template.getByLabel("Section 2 text").fill("Changes are made by signed change order.");
+    await template.getByLabel("Initial here, section 2").check();
+    await template.getByRole("button", { name: "Move section 2 up" }).click();
+    await expect(template.getByLabel("Section 1 title")).toHaveValue("Changes to the work");
+    await template.getByRole("button", { name: `Save as version ${String(before + 1)}` }).click();
+    await expect(template.getByRole("status")).toHaveText(`Contract template saved as version ${String(before + 1)}.`);
+    const { data } = await adminClient().from("contract_template_versions").select("sections").eq("number", before + 1).single();
+    expect((data?.sections as unknown[] | undefined)?.slice(0, 2)).toMatchObject([
+      { title: "Changes to the work", text: "Changes are made by signed change order.", initial: true },
+      { title: `Scope of work ${run}`, text: "What we build, as listed above.", initial: false },
+    ]);
+    await expect(template).toContainText(`Version ${String(before + 1)} · saved`);
+
+    await page.context().clearCookies();
+    await signInThroughUi(page, office);
+    await page.goto("/office/settings/terms");
+    const read = page.getByRole("region", { name: "Contract template", exact: true });
+    await expect(read.getByRole("heading", { name: /1 · Changes to the work/ })).toContainText("Initial here");
+    await expect(read.getByRole("button", { name: /Save as version/ })).toHaveCount(0);
+  } finally {
+    const { error } = await adminClient().from("contract_template_versions").delete().gt("number", before);
+    if (error !== null) cleanup = new Error(`remove this test's template versions: ${error.message}`);
+  }
+  if (cleanup !== null) throw cleanup;
+});
+
 test("the owner saves contract terms", async ({ page }) => {
   await signInThroughUi(page, owner);
   await page.goto("/office/settings/terms");
