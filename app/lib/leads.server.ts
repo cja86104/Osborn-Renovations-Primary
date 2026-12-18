@@ -4,6 +4,7 @@ import type { AppSupabaseClient } from "~/lib/supabase/server.server";
 import { createInvitationToken } from "~/lib/auth/tokens.server";
 import { todayIn } from "~/lib/clock";
 import { getCompanyPublic } from "~/lib/company.server";
+import { JobActionError, sendJobInvite } from "~/lib/jobs.server";
 import type { GeocodeResult } from "~/lib/geocode.server";
 import { addressKey, type JobAddressColumns } from "~/lib/job-site";
 import { PRICE_VIEWS } from "~/lib/proposals";
@@ -790,7 +791,8 @@ export async function getLeadSettings(ctx: ServerCtx): Promise<LeadSettings> {
   return { ...data, proposal_price_view: view };
 }
 
-export type HeldInviteFailure = { leadId: string; name: string; message: string };
+/** A held homeowner invite that could not be sent: from a won lead (0026) or a job made on New projects (0042). */
+export type HeldInviteFailure = { leadId: string | null; jobId: string | null; name: string; message: string };
 
 /** Sends one held homeowner invite (0026) with a fresh token; true when an invitation was made. */
 export async function releaseHeldInvite(ctx: ServerCtx, leadId: string): Promise<boolean> {
@@ -816,7 +818,18 @@ export async function releaseHeldInvites(ctx: ServerCtx): Promise<{ released: nu
       if (await releaseHeldInvite(ctx, lead.id)) released += 1;
     } catch (error) {
       if (!(error instanceof LeadActionError)) throw error;
-      failed.push({ leadId: lead.id, name: lead.customer.display_name, message: error.message });
+      failed.push({ leadId: lead.id, jobId: null, name: lead.customer.display_name, message: error.message });
+    }
+  }
+  // Jobs made on New projects while homeowner email was off hold their own invite (0042).
+  const heldJobs = await ctx.supabase.from("jobs").select("id, name, customer:customers(display_name)").not("invite_held_at", "is", null);
+  if (heldJobs.error !== null) throw heldJobs.error;
+  for (const job of heldJobs.data) {
+    try {
+      if (await sendJobInvite(ctx, job.id)) released += 1;
+    } catch (error) {
+      if (!(error instanceof JobActionError)) throw error;
+      failed.push({ leadId: null, jobId: job.id, name: job.customer?.display_name ?? job.name, message: error.message });
     }
   }
   return { released, failed };

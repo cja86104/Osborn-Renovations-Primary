@@ -593,14 +593,14 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"customer_id": string | null,"id": string,"lead_id": string | null,"name": string,"property_id": string | null,"status": string,"updated_at": string,"work_details": string | null
+                    "created_at": string,"created_by": string | null,"customer_id": string | null,"id": string,"invite_email": string | null,"invite_held_at": string | null,"lead_id": string | null,"name": string,"property_id": string | null,"status": string,"updated_at": string,"work_details": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"id"?: string,"lead_id"?: string | null,"name": string,"property_id"?: string | null,"status"?: string,"updated_at"?: string,"work_details"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"id"?: string,"invite_email"?: string | null,"invite_held_at"?: string | null,"lead_id"?: string | null,"name": string,"property_id"?: string | null,"status"?: string,"updated_at"?: string,"work_details"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"id"?: string,"lead_id"?: string | null,"name"?: string,"property_id"?: string | null,"status"?: string,"updated_at"?: string,"work_details"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"id"?: string,"invite_email"?: string | null,"invite_held_at"?: string | null,"lead_id"?: string | null,"name"?: string,"property_id"?: string | null,"status"?: string,"updated_at"?: string,"work_details"?: string | null
                   }
                   Relationships: [
                     {
@@ -1119,7 +1119,7 @@ isOneToOne: false
 { Args: { "p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token": string }; Returns: string
                            },
 "create_job":
-{ Args: { "p_crew_notes"?: string,"p_name": string,"p_site": Json,"p_status": string,"p_work_details"?: string }; Returns: string
+{ Args: { "p_crew_notes"?: string,"p_customer"?: string,"p_customer_name"?: string,"p_email"?: string,"p_invite"?: boolean,"p_invite_token"?: string,"p_name": string,"p_phone"?: string,"p_site": Json,"p_status": string,"p_work_details"?: string }; Returns: string
                            },
 "create_lead":
 { Args: { "p_address"?: Json,"p_customer"?: string,"p_customer_name"?: string,"p_description": string,"p_email"?: string,"p_next_step": string,"p_next_step_due": string,"p_owner": string,"p_phone"?: string,"p_property"?: string,"p_referred_by"?: string,"p_source": string,"p_source_note"?: string }; Returns: string
@@ -1232,6 +1232,9 @@ isOneToOne: false
 "homeowner_message_still_due":
 { Args: { "p_key": string }; Returns: boolean
                            },
+"invite_job_customer":
+{ Args: { "p_job": string,"p_token": string }; Returns: undefined
+                           },
 "invite_staff_with_pay":
 { Args: { "p_amount_cents"?: number,"p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_pay_type"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_token": string }; Returns: string
                            },
@@ -1251,6 +1254,9 @@ isOneToOne: false
 { Args: { "p_job": string }; Returns: {
               "display_name": string,"job_role": Database["public"]['Enums']["job_role"],"phone": string,"user_id": string
             }[]
+                           },
+"job_customer":
+{ Args: { "p_customer": string,"p_email": string,"p_name": string,"p_phone": string }; Returns: string
                            },
 "job_status_counts":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1539,6 +1545,9 @@ isOneToOne: false
 "save_trade_partner":
 { Args: { "p_company"?: string,"p_details"?: Json,"p_name"?: string,"p_notes"?: string,"p_trade"?: string }; Returns: string
                            },
+"send_job_invite":
+{ Args: { "p_job": string,"p_token": string }; Returns: string
+                           },
 "send_proposal_email":
 { Args: { "p_proposal": string }; Returns: undefined
                            },
@@ -1556,6 +1565,9 @@ isOneToOne: false
                            },
 "set_job_crew_notes":
 { Args: { "p_job": string,"p_notes": string }; Returns: undefined
+                           },
+"set_job_customer":
+{ Args: { "p_customer"?: string,"p_customer_name"?: string,"p_email"?: string,"p_job": string,"p_phone"?: string }; Returns: string
                            },
 "set_lead_next_step":
 { Args: { "p_due": string,"p_lead": string,"p_step": string }; Returns: undefined

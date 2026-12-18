@@ -453,3 +453,21 @@ test("after Win the job panel shows the estimate read-only", async ({ page }) =>
   await expect(page).toHaveURL(new RegExp(`/office/leads/${leadId}/estimate\\?version=`));
   await expect(page.getByText("Version 1 · read-only").filter({ visible: true })).toBeVisible();
 });
+
+// Phase 4 spec §5: a job made before customers were required gets Add customer on its panel.
+test("an older job gets Add customer", async ({ page }) => {
+  const older = await createJob(`Panel Older ${RUN}`);
+  await signInThroughUi(page, office);
+  await page.goto(`/office/jobs/${older}`);
+  const card = page.getByRole("region", { name: "Customer", exact: true });
+  await expect(card).toContainText("No customer on this job yet.");
+  await card.getByRole("button", { name: "Add customer" }).click();
+  await card.getByLabel("New customer").check();
+  await card.getByLabel("Name", { exact: true }).fill(`Pat Lee ${RUN}`);
+  await card.getByLabel("Email", { exact: true }).fill(`pat-${RUN}@example.test`);
+  await card.getByRole("button", { name: "Save customer" }).click();
+  await expect(card).toContainText(`Pat Lee ${RUN}`);
+  await expect(card).toContainText(`pat-${RUN}@example.test`);
+  const { data } = await adminClient().from("jobs").select("customer:customers(display_name)").eq("id", older).single();
+  expect(data?.customer).toEqual({ display_name: `Pat Lee ${RUN}` });
+});

@@ -11,6 +11,7 @@ const createdUsers: string[] = [];
 const createdEmails: string[] = [];
 const createdSubCompanies: string[] = [];
 const createdJobs: string[] = [];
+const createdCustomers: string[] = [];
 // One sign-in per identity per test file: Supabase Auth rate-limits sign-ins per IP.
 const sessions = new Map<string, TestClient>();
 
@@ -93,6 +94,14 @@ export async function jobSite(jobId: string): Promise<Required<FixtureSite>> {
 /** Records a job or trade partner company a test created through the app (not a fixture), so cleanup removes it. */
 export function trackJob(id: string): void {
   createdJobs.push(id);
+}
+/** A customer a test made (Phase 4: New job adds one); removed after its jobs, once nothing else points to it. */
+export function trackCustomer(id: string): void {
+  createdCustomers.push(id);
+}
+/** An address that may receive a queued email in this test (a homeowner invite), removed from the queue at the end. */
+export function trackEmail(email: string): void {
+  createdEmails.push(email);
 }
 export function trackSubCompany(id: string): void {
   createdSubCompanies.push(id);
@@ -204,6 +213,10 @@ export async function disposeIdentities(): Promise<void> {
     // Their properties (0024) go too, unless another job still points to one.
     const owned = await admin.from("jobs").select("property_id").in("id", ids).not("property_id", "is", null);
     if (owned.error !== null) fail("disposeIdentities job properties", owned.error);
+    // New job adds a customer (0042): it goes after its houses, unless something else still points to it.
+    const customers = await admin.from("jobs").select("customer_id").in("id", ids).not("customer_id", "is", null);
+    if (customers.error !== null) fail("disposeIdentities job customers", customers.error);
+    for (const c of customers.data) createdCustomers.push(c.customer_id);
     const { error } = await admin.from("jobs").delete().in("id", ids);
     if (error !== null) fail("disposeIdentities jobs", error);
     const propertyIds = [...new Set(owned.data.map((j) => j.property_id))];
@@ -216,6 +229,23 @@ export async function disposeIdentities(): Promise<void> {
         const removed = await admin.from("properties").delete().in("id", unused);
         if (removed.error !== null) fail("disposeIdentities properties", removed.error);
       }
+    }
+  }
+  const customerIds = [...new Set(createdCustomers.splice(0))];
+  if (customerIds.length > 0) {
+    const [jobs, leads, houses] = await Promise.all([
+      admin.from("jobs").select("customer_id").in("customer_id", customerIds),
+      admin.from("leads").select("customer_id").in("customer_id", customerIds),
+      admin.from("properties").select("customer_id").in("customer_id", customerIds),
+    ]);
+    if (jobs.error !== null) fail("disposeIdentities customer jobs", jobs.error);
+    if (leads.error !== null) fail("disposeIdentities customer leads", leads.error);
+    if (houses.error !== null) fail("disposeIdentities customer houses", houses.error);
+    const used = new Set([...jobs.data, ...leads.data, ...houses.data].map((r) => r.customer_id));
+    const unused = customerIds.filter((id) => !used.has(id));
+    if (unused.length > 0) {
+      const removed = await admin.from("customers").delete().in("id", unused);
+      if (removed.error !== null) fail("disposeIdentities customers", removed.error);
     }
   }
   for (const id of createdUsers.splice(0)) {

@@ -2,6 +2,8 @@ import type { AppRole, JobRole } from "~/lib/auth/roles";
 import type { ServerCtx } from "~/lib/auth/session.server";
 import type { JobSite, PinSource } from "~/lib/job-site";
 import { z } from "zod";
+import { createInvitationToken } from "~/lib/auth/tokens.server";
+import { normalizeEmail, normalizePhone } from "~/lib/leads";
 import { charCount, CREW_NOTES_MAX, JOB_GONE, NEW_JOB_STATUSES, WORK_DETAILS_MAX } from "~/lib/jobs";
 import { propertyShareCount, type PropertySite } from "~/lib/properties.server";
 
@@ -38,6 +40,81 @@ export const jobDetailsSchema = z.object({
   crewNotes: jobText("Crew notes", CREW_NOTES_MAX),
 });
 
+// ───────────────────────── A job's customer (Phase 4, 0042) ─────────────────────────
+
+const formText = (max: number) =>
+  z
+    .string()
+    .nullish()
+    .transform((v) => (v ?? "").trim())
+    .refine((v) => v.length <= max, { error: `Use ${String(max)} characters or fewer.` });
+
+/**
+ * The Customer section of New job and Add customer (spec 2026-12-17 §5): an existing customer by id, or a new one with
+ * a name and a phone or an email, stored as customers stores them (10 digits, lowercase). `invite` is the
+ * "Invite them to the portal" box.
+ */
+export const jobCustomerSchema = z
+  .object({
+    customerMode: z.enum(["existing", "new"]).default("new"),
+    customerId: formText(36),
+    customerName: formText(120),
+    customerPhone: formText(40),
+    customerEmail: formText(254),
+    invite: z.literal("on").optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.customerMode === "existing") {
+      if (!z.uuid().safeParse(v.customerId).success) ctx.addIssue({ code: "custom", path: ["customerId"], message: "Pick the customer, or add a new one." });
+      return;
+    }
+    if (v.customerName === "") ctx.addIssue({ code: "custom", path: ["customerName"], message: "Add the customer's name." });
+    else if (v.customerPhone === "" && v.customerEmail === "") ctx.addIssue({ code: "custom", path: ["customerPhone"], message: "Add a phone number or an email." });
+    else if (v.customerPhone !== "" && normalizePhone(v.customerPhone) === null) ctx.addIssue({ code: "custom", path: ["customerPhone"], message: "Use a 10-digit phone number." });
+    else if (v.customerEmail !== "" && normalizeEmail(v.customerEmail) === null) ctx.addIssue({ code: "custom", path: ["customerEmail"], message: "Check the email address." });
+  })
+  .transform((v) =>
+    v.customerMode === "existing"
+      ? { customerId: v.customerId, name: null, phone: null, email: null, invite: v.invite === "on" }
+      : {
+          customerId: null,
+          name: v.customerName,
+          phone: v.customerPhone === "" ? null : normalizePhone(v.customerPhone),
+          email: v.customerEmail === "" ? null : normalizeEmail(v.customerEmail),
+          invite: v.invite === "on",
+        },
+  );
+export type JobCustomerInput = z.infer<typeof jobCustomerSchema>;
+
+/** The customer's arguments for create_job and set_job_customer. */
+function customerArgs(c: JobCustomerInput) {
+  return {
+    p_customer: c.customerId ?? undefined,
+    p_customer_name: c.name ?? undefined,
+    p_phone: c.phone ?? undefined,
+    p_email: c.email ?? undefined,
+  };
+}
+
+export type JobCustomer = { id: string; name: string; phone: string | null; email: string | null };
+
+/** Gives a job made by hand its customer (set_job_customer, 0042), reading the job back. */
+export async function setJobCustomer(ctx: ServerCtx, jobId: string, customer: JobCustomerInput): Promise<void> {
+  const { data, error } = await ctx.supabase.rpc("set_job_customer", { p_job: jobId, ...customerArgs(customer) });
+  if (error !== null) refusal(error);
+  const saved = await ctx.supabase.from("jobs").select("customer_id").eq("id", jobId).maybeSingle();
+  if (saved.error !== null) throw saved.error;
+  if (saved.data === null || saved.data.customer_id !== data) throw new JobActionError("refused", "Nothing was saved. Try again.");
+}
+
+/** Sends a job's held homeowner invite (send_job_invite, 0042); true when an invitation was made. */
+export async function sendJobInvite(ctx: ServerCtx, jobId: string): Promise<boolean> {
+  const { data, error } = await ctx.supabase.rpc("send_job_invite", { p_job: jobId, p_token: createInvitationToken().token });
+  if (error !== null) refusal(error);
+  // send_job_invite returns null when nothing is held; the generated types can't say a uuid result may be null.
+  return (data as string | null) !== null;
+}
+
 export type JobMemberRow = {
   userId: string;
   displayName: string;
@@ -64,6 +141,12 @@ export type JobDetail = {
   crewNotes: string | null;
   /** The lead this job was won from (0026), and its homeowner invite if one is held until email is on. */
   lead: { id: string; heldInviteEmail: string | null } | null;
+  /** Who the job is for (0024; every job made on New projects since 0042); null on an older job. */
+  customer: JobCustomer | null;
+  /** This job's own held homeowner invite (0042), for a job made on New projects while email is off. */
+  heldInviteEmail: string | null;
+  /** A homeowner is on the job: its customer can no longer be changed (set_job_customer). */
+  hasHomeowner: boolean;
   members: JobMemberRow[];
   /** delete_job's rule, so Delete is offered only when it would work (0018): the database still decides. */
   canDelete: boolean;
@@ -81,6 +164,9 @@ const MEMBER_ROLES: readonly AppRole[] = ["crew_lead", "crew", "sub", "homeowner
 export function jobActionErrorFor(error: { code: string; message: string }): JobActionError | null {
   if (error.code === "P0002" && error.message === "Person not found") {
     return new JobActionError("refused", "That person can't be added. Reload and try again.");
+  }
+  if (error.code === "P0002" && error.message === "Customer not found") {
+    return new JobActionError("refused", "That customer is no longer on file. Pick another or add them again.");
   }
   if (error.code === "P0002" || error.code === "23503") return new JobActionError("not_found", JOB_GONE);
   if (error.code === "22023" || error.code === "42501") return new JobActionError("refused", error.message);
@@ -133,7 +219,7 @@ export async function getJobDetail(ctx: ServerCtx, jobId: string): Promise<JobDe
   const job = await supabase
     .from("jobs")
     .select(
-      `id, name, status, created_at, property_id, work_details, property:properties(${SITE_COLUMNS}), lead:leads!jobs_lead_id_fkey(id, invite_email, invite_held_at)`,
+      `id, name, status, created_at, property_id, work_details, invite_email, invite_held_at, property:properties(${SITE_COLUMNS}), lead:leads!jobs_lead_id_fkey(id, invite_email, invite_held_at), customer:customers(id, display_name, phone, email)`,
     )
     .eq("id", jobId)
     .maybeSingle();
@@ -201,6 +287,9 @@ export async function getJobDetail(ctx: ServerCtx, jobId: string): Promise<JobDe
     workDetails: j.work_details,
     crewNotes: notes.data?.body ?? null,
     lead: j.lead === null ? null : { id: j.lead.id, heldInviteEmail: j.lead.invite_held_at === null ? null : j.lead.invite_email },
+    customer: j.customer === null ? null : { id: j.customer.id, name: j.customer.display_name, phone: j.customer.phone, email: j.customer.email },
+    heldInviteEmail: j.invite_held_at === null ? null : j.invite_email,
+    hasHomeowner: active.some((m) => m.job_role === "homeowner"),
     members,
     canDelete: j.status === "pre_construction" && memberships.data.length === 0 && files.count === 0 && invitations.count === 0,
   };
@@ -293,9 +382,9 @@ export async function memberCandidates(ctx: ServerCtx, jobId: string): Promise<M
 /** Creates a job as the signed-in owner or office (0018 notifies the other org staff) and returns its id. */
 export async function createJob(
   ctx: ServerCtx,
-  input: { name: string; status: (typeof NEW_JOB_STATUSES)[number] } & SavedJobSite & JobDetailsText,
+  input: { name: string; status: (typeof NEW_JOB_STATUSES)[number]; customer: JobCustomerInput } & SavedJobSite & JobDetailsText,
 ): Promise<{ id: string }> {
-  const { name, status, workDetails, crewNotes, ...site } = input;
+  const { name, status, workDetails, crewNotes, customer, ...site } = input;
   // One transaction (create_job, 0029/0033): the job, its house, work details and crew notes are all saved, or none.
   const { data, error } = await ctx.supabase.rpc("create_job", {
     p_name: name,
@@ -303,6 +392,9 @@ export async function createJob(
     p_site: site,
     p_work_details: workDetails ?? undefined,
     p_crew_notes: crewNotes ?? undefined,
+    ...customerArgs(customer),
+    p_invite: customer.invite,
+    p_invite_token: customer.invite ? createInvitationToken().token : undefined,
   });
   if (error !== null) {
     if (error.code === "42501") throw new JobActionError("refused", "Only owner or office can create jobs.");
@@ -310,12 +402,18 @@ export async function createJob(
   }
   if (typeof data !== "string") throw new JobActionError("refused", "Nothing was saved. Try again.");
   const [created, notes] = await Promise.all([
-    ctx.supabase.from("jobs").select("id, work_details").eq("id", data).maybeSingle(),
+    ctx.supabase.from("jobs").select("id, work_details, customer_id").eq("id", data).maybeSingle(),
     ctx.supabase.from("job_crew_notes").select("body").eq("job_id", data).maybeSingle(),
   ]);
   if (created.error !== null) throw created.error;
   if (notes.error !== null) throw notes.error;
-  if (created.data === null || created.data.work_details !== workDetails || (notes.data?.body ?? null) !== crewNotes)
+  if (
+    created.data === null ||
+    created.data.customer_id === null ||
+    (customer.customerId !== null && created.data.customer_id !== customer.customerId) ||
+    created.data.work_details !== workDetails ||
+    (notes.data?.body ?? null) !== crewNotes
+  )
     throw new JobActionError("refused", "Nothing was saved. Try again.");
   return { id: created.data.id };
 }

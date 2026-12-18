@@ -4,7 +4,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings } from "../integration/support/company";
-import { createIdentity, createJob, disposeIdentities, jobSite, trackJob, type TestIdentity } from "../integration/support/identities";
+import { createIdentity, createJob, disposeIdentities, jobSite, trackCustomer, trackEmail, trackJob, type TestIdentity } from "../integration/support/identities";
 import { signInThroughUi } from "./support/auth";
 
 const RUN = Math.random().toString(36).slice(2, 8);
@@ -52,6 +52,16 @@ function trackFromUrl(page: Page): string {
   return id;
 }
 
+/** The Customer section of New job (Phase 4 spec §5, locked mockup NewJob): a new customer by name and phone. */
+async function fillNewCustomer(page: Page, name: string, opts: { email?: string; invite?: boolean } = {}): Promise<void> {
+  const customer = page.getByRole("group", { name: /^Customer/ });
+  await customer.getByLabel("New customer").check();
+  await customer.getByLabel("Name", { exact: true }).fill(name);
+  await customer.getByLabel("Phone", { exact: true }).fill("717-555-0148");
+  if (opts.email !== undefined) await customer.getByLabel("Email", { exact: true }).fill(opts.email);
+  if (opts.invite === false) await customer.getByLabel("Invite them to the portal").uncheck();
+}
+
 test("New projects lists jobs not started yet, and nothing else", async ({ page }, testInfo) => {
   await signInThroughUi(page, owner);
   await openNewProjects(page, testInfo.project.name === "iphone-webkit");
@@ -64,6 +74,7 @@ test("creating a job opens its panel and lists it under New projects", async ({ 
   await openNewProjects(page, testInfo.project.name === "iphone-webkit");
   await page.getByRole("button", { name: "New job" }).click();
   await page.getByLabel("Job name").fill(`Created Bath ${RUN}`);
+  await fillNewCustomer(page, `Client Created Bath ${RUN}`);
   await page.getByLabel("Status").selectOption("scheduled");
   await page.getByLabel("City or town").fill("Mechanicsburg");
   await page.getByRole("button", { name: "Create job" }).click();
@@ -82,6 +93,7 @@ test("a new job keeps its work details and crew notes", async ({ page }, testInf
   await openNewProjects(page, testInfo.project.name === "iphone-webkit");
   await page.getByRole("button", { name: "New job" }).click();
   await page.getByLabel("Job name").fill(`Details Bath ${RUN}`);
+  await fillNewCustomer(page, `Client Details Bath ${RUN}`);
   await page.getByLabel("Work details").fill("Gut and retile the hall bath\nNew tub");
   await page.getByLabel("Crew notes").fill("Lockbox 4417");
   await page.getByRole("button", { name: "Create job" }).click();
@@ -117,6 +129,7 @@ test("ticking 'Put this job on the map' pins a new job at its address, and the s
   await page.goto("/office/projects");
   await page.getByRole("button", { name: "New job" }).click();
   await page.getByLabel("Job name").fill(`Address Pin ${RUN}`);
+  await fillNewCustomer(page, `Client Address Pin ${RUN}`);
   await fillWinchester(page);
   await page.getByLabel("Put this job on the map").check();
   await expect(page.getByText(/^Pin at .+\. Drag the map if it's off\.$/)).toBeVisible({ timeout: 15_000 });
@@ -131,6 +144,7 @@ test("the job is pinned at its address even when the small map never loads", asy
   await page.goto("/office/projects");
   await page.getByRole("button", { name: "New job" }).click();
   await page.getByLabel("Job name").fill(`Address No Map ${RUN}`);
+  await fillNewCustomer(page, `Client Address No Map ${RUN}`);
   await fillWinchester(page);
   await page.getByLabel("Put this job on the map").check();
   await page.getByRole("button", { name: "Create job" }).click();
@@ -143,6 +157,7 @@ test("a job without a pin is created and stays off the map", async ({ page }) =>
   await page.goto("/office/projects");
   await page.getByRole("button", { name: "New job" }).click();
   await page.getByLabel("Job name").fill(`No Pin Yet ${RUN}`);
+  await fillNewCustomer(page, `Client No Pin Yet ${RUN}`);
   await page.getByRole("button", { name: "Create job" }).click();
   await expect(page.getByRole("heading", { level: 1, name: `No Pin Yet ${RUN}` })).toBeVisible();
   trackFromUrl(page);
@@ -169,6 +184,7 @@ test("the new job notifies the other owner, not the one who made it", async ({ p
   await page.goto("/office/projects");
   await page.getByRole("button", { name: "New job" }).click();
   await page.getByLabel("Job name").fill(`Notice Deck ${RUN}`);
+  await fillNewCustomer(page, `Client Notice Deck ${RUN}`);
   await page.getByRole("button", { name: "Create job" }).click();
   await expect(page.getByRole("heading", { level: 1, name: `Notice Deck ${RUN}` })).toBeVisible();
   const id = trackFromUrl(page);
@@ -178,4 +194,79 @@ test("the new job notifies the other owner, not the one who made it", async ({ p
   expect(recipients).toContain(office.id);
   expect(recipients).not.toContain(owner.id);
   expect(data?.find((n) => n.recipient_id === secondOwner.id)).toMatchObject({ title: `New job: Notice Deck ${RUN}`, link_path: `/office/jobs/${id}` });
+});
+
+// Phase 4 spec §5: every new job has a customer, picked or added, and the portal invite goes out or is held.
+test("new job with a new customer shows them on the job panel", async ({ page }) => {
+  await signInThroughUi(page, office);
+  await page.goto("/office/projects");
+  await page.getByRole("button", { name: "New job" }).click();
+  await page.getByLabel("Job name").fill(`Customer Bath ${RUN}`);
+  await fillNewCustomer(page, `Rosa Alvarez ${RUN}`, { invite: false });
+  await page.getByRole("button", { name: "Create job" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Customer Bath ${RUN}` })).toBeVisible();
+  const id = trackFromUrl(page);
+  const card = page.getByRole("region", { name: "Customer", exact: true });
+  await expect(card).toContainText(`Rosa Alvarez ${RUN}`);
+  await expect(card.getByRole("link", { name: "(717) 555-0148" })).toHaveAttribute("href", "tel:7175550148");
+  const { data } = await adminClient().from("jobs").select("customer:customers(display_name, phone)").eq("id", id).single();
+  expect(data?.customer).toEqual({ display_name: `Rosa Alvarez ${RUN}`, phone: "7175550148" });
+});
+
+test("new job with an existing customer", async ({ page }) => {
+  const existing = await adminClient().from("customers").insert({ display_name: `Pat Millhouse ${RUN}`, phone: "7175550102" }).select("id").single();
+  if (existing.error !== null) throw existing.error;
+  trackCustomer(existing.data.id);
+  await signInThroughUi(page, owner);
+  await page.goto("/office/projects");
+  await page.getByRole("button", { name: "New job" }).click();
+  await page.getByLabel("Job name").fill(`Existing Deck ${RUN}`);
+  const customer = page.getByRole("group", { name: /^Customer/ });
+  await customer.getByLabel("Existing").check();
+  await customer.getByLabel("Find a customer").fill(`Pat Millhouse ${RUN}`);
+  await customer.getByRole("button", { name: new RegExp(`Pat Millhouse ${RUN}`) }).click();
+  await page.getByRole("button", { name: "Create job" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Existing Deck ${RUN}` })).toBeVisible();
+  const id = trackFromUrl(page);
+  const { data } = await adminClient().from("jobs").select("customer_id").eq("id", id).single();
+  expect(data?.customer_id).toBe(existing.data.id);
+});
+
+test("a new job needs a customer", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto("/office/projects");
+  await page.getByRole("button", { name: "New job" }).click();
+  await page.getByLabel("Job name").fill(`No Customer ${RUN}`);
+  await page.getByRole("group", { name: /^Customer/ }).getByLabel("New customer").check();
+  await page.getByRole("button", { name: "Create job" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Add the customer's name.");
+  await expect(page).toHaveURL(/\/office\/projects$/);
+});
+
+test("invite held while messages are off, then Send invite", async ({ page }) => {
+  const settings = await adminClient().from("company_lead_settings").select("homeowner_messages_enabled").eq("id", true).single();
+  if (settings.error !== null) throw settings.error;
+  const restore = settings.data.homeowner_messages_enabled;
+  const email = `rosa-${RUN}@example.test`;
+  trackEmail(email);
+  try {
+    await adminClient().from("company_lead_settings").update({ homeowner_messages_enabled: false }).eq("id", true);
+    await signInThroughUi(page, office);
+    await page.goto("/office/projects");
+    await page.getByRole("button", { name: "New job" }).click();
+    await page.getByLabel("Job name").fill(`Held Invite ${RUN}`);
+    await fillNewCustomer(page, `Rosa Held ${RUN}`, { email });
+    await page.getByRole("button", { name: "Create job" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: `Held Invite ${RUN}` })).toBeVisible();
+    const id = trackFromUrl(page);
+    const card = page.getByRole("region", { name: "Customer", exact: true });
+    await expect(card).toContainText("Invite held");
+    await adminClient().from("company_lead_settings").update({ homeowner_messages_enabled: true }).eq("id", true);
+    await card.getByRole("button", { name: "Send invite" }).click();
+    await expect(card.getByRole("status")).toHaveText(`Invite sent to ${email}.`);
+    const { data } = await adminClient().from("invitations").select("email").eq("job_id", id);
+    expect(data).toEqual([{ email }]);
+  } finally {
+    await adminClient().from("company_lead_settings").update({ homeowner_messages_enabled: restore }).eq("id", true);
+  }
 });

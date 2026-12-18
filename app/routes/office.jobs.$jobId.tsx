@@ -28,13 +28,17 @@ import {
   getJobDetail,
   getJobPin,
   JobActionError,
+  jobCustomerSchema,
   jobDetailsSchema,
+  sendJobInvite,
+  setJobCustomer,
   memberCandidates,
   removeMember,
   updateJob,
 } from "~/lib/jobs.server";
 import type { AppSupabaseClient } from "~/lib/supabase/server.server";
 import { cn } from "~/lib/utils";
+import { JobCustomerCard } from "~/components/jobs/JobCustomerCard";
 import type { Route } from "./+types/office.jobs.$jobId";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -89,9 +93,19 @@ const intentSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("add-member"), userId: z.uuid({ error: "Choose a person." }) }),
   z.object({ intent: z.literal("remove-member"), userId: z.uuid() }),
   z.object({ intent: z.literal("delete") }),
+  z.object({ intent: z.literal("set-customer") }),
+  z.object({ intent: z.literal("send-invite") }),
 ]);
 
-type Result = { form: "details" | "people" | "delete"; ok?: string; error?: string };
+type Result = { form: "details" | "people" | "delete" | "customer"; ok?: string; error?: string };
+
+const CUSTOMER_INTENTS = new Set(["set-customer", "send-invite"]);
+function formFor(intent: FormDataEntryValue | null): Result["form"] {
+  if (intent === "update") return "details";
+  if (intent === "delete") return "delete";
+  if (typeof intent === "string" && CUSTOMER_INTENTS.has(intent)) return "customer";
+  return "people";
+}
 
 export async function action({ request, params }: Route.ActionArgs) {
   const session = await requireArea(request, "office");
@@ -101,11 +115,10 @@ export async function action({ request, params }: Route.ActionArgs) {
   const form = await request.formData();
   const parsed = intentSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) {
-    const formName = form.get("intent") === "update" ? "details" : form.get("intent") === "delete" ? "delete" : "people";
-    return reply({ form: formName, error: parsed.error.issues[0]?.message ?? "Check the form." }, 400);
+    return reply({ form: formFor(form.get("intent")), error: parsed.error.issues[0]?.message ?? "Check the form." }, 400);
   }
   const input = parsed.data;
-  const formName: Result["form"] = input.intent === "update" ? "details" : input.intent === "delete" ? "delete" : "people";
+  const formName = formFor(input.intent);
   try {
     switch (input.intent) {
       case "update": {
@@ -135,6 +148,17 @@ export async function action({ request, params }: Route.ActionArgs) {
       case "delete":
         await deleteJob(session, jobId.data);
         throw redirect("/office", { headers: session.headers });
+      case "set-customer": {
+        const customer = jobCustomerSchema.safeParse(Object.fromEntries(form));
+        if (!customer.success) return reply({ form: formName, error: customer.error.issues[0]?.message ?? "Check the customer." }, 400);
+        await setJobCustomer(session, jobId.data, customer.data);
+        return reply({ form: formName, ok: "Customer saved." });
+      }
+      case "send-invite": {
+        const before = await getJobDetail(session, jobId.data);
+        const sent = await sendJobInvite(session, jobId.data);
+        return reply({ form: formName, ok: sent ? `Invite sent to ${before?.heldInviteEmail ?? "the homeowner"}.` : "No invite is waiting." });
+      }
     }
   } catch (error) {
     if (error instanceof JobActionError) return reply({ form: formName, error: error.message }, error.kind === "not_found" ? 404 : 409);
@@ -376,6 +400,14 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
             </Button>
           </Form>
         </Panel>
+        <JobCustomerCard
+          customer={job.customer}
+          heldInviteEmail={job.heldInviteEmail}
+          canChange={job.lead === null && !job.hasHomeowner}
+          saved={result?.form === "customer" && result.ok !== undefined}
+          message={message("customer")}
+          busy={busy}
+        />
         {estimate !== null && <JobEstimateCard summary={estimate} savedText={estimateSaved} accepted={accepted} timeZone={timeZone} />}
       </div>
     </JobPanelFrame>
