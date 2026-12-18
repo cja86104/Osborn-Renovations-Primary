@@ -187,7 +187,7 @@ describe("deep review: a new job and its house are saved together", () => {
 
   it("office creates a job with its house in one call", async () => {
     const office = await fx.as(await fx.person("office"));
-    const { rows } = await office.query<{ id: string }>("select public.create_job('High St Porch', 'scheduled', $1) as id", [JSON.stringify(site)]);
+    const { rows } = await office.query<{ id: string }>("select public.create_job('High St Porch', 'scheduled', $1, p_customer_name => 'Test Client', p_phone => '7175550100') as id", [JSON.stringify(site)]);
     const job = await database().admin.query<{ name: string; status: string; city: string; site_lat: string }>(
       "select j.name, j.status, p.city, p.site_lat from public.jobs j join public.properties p on p.id = j.property_id where j.id = $1",
       [rows[0]?.id],
@@ -198,7 +198,7 @@ describe("deep review: a new job and its house are saved together", () => {
 
   it("a job with no address gets no house", async () => {
     const office = await fx.as(await fx.person("office"));
-    const { rows } = await office.query<{ id: string }>("select public.create_job('Bare Job', 'pre_construction', '{}') as id");
+    const { rows } = await office.query<{ id: string }>("select public.create_job('Bare Job', 'pre_construction', '{}', p_customer_name => 'Test Client', p_phone => '7175550100') as id");
     const job = await database().admin.query<{ property_id: string | null }>("select property_id from public.jobs where id = $1", [rows[0]?.id]);
     expect(job.rows[0]?.property_id).toBeNull();
   });
@@ -206,7 +206,7 @@ describe("deep review: a new job and its house are saved together", () => {
   it("a refused job leaves no house behind", async () => {
     const office = await fx.as(await fx.person("office"));
     const before = Number((await database().admin.query<{ n: string }>("select count(*) as n from public.properties")).rows[0]?.n);
-    expect(await sqlState(office.query("select public.create_job('Bad Status', 'not_a_status', $1)", [JSON.stringify(site)]))).toBe("23514");
+    expect(await sqlState(office.query("select public.create_job('Bad Status', 'not_a_status', $1, p_customer_name => 'Test Client', p_phone => '7175550100')", [JSON.stringify(site)]))).toBe("23514");
     const after = Number((await database().admin.query<{ n: string }>("select count(*) as n from public.properties")).rows[0]?.n);
     expect(after).toBe(before);
   });

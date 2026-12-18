@@ -27,7 +27,7 @@ const SITE = JSON.stringify({});
 
 async function createJob(client: Client, workDetails: string | null, crewNotes: string | null): Promise<string> {
   const { rows } = await client.query<{ id: string }>(
-    "select public.create_job('Hall bath', 'pre_construction', $1::jsonb, p_work_details => $2, p_crew_notes => $3) as id",
+    "select public.create_job('Hall bath', 'pre_construction', $1::jsonb, p_work_details => $2, p_crew_notes => $3, p_customer_name => 'Test Client', p_phone => '7175550100') as id",
     [SITE, workDetails, crewNotes],
   );
   const id = rows[0]?.id;
