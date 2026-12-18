@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { initialKeys, percentOf, scheduleRemainderCents, shapeContractView, splitByPercent, type PaymentRow } from "~/lib/contracts";
+import { ProposalShapeError } from "~/lib/proposals";
+import { rawContract } from "./support/contract-fixture";
+
+const row = (amountCents: number): PaymentRow => ({ name: "Payment", amountCents, dueKind: "on_signing", dueOn: null, stage: null });
+
+describe("contract payment schedule", () => {
+  it("the mockup schedule adds up to the price", () => {
+    expect(scheduleRemainderCents([row(682667), row(682667), row(682666)], 2048000)).toBe(0);
+  });
+
+  it("three typed thirds a cent over are surfaced", () => {
+    expect(scheduleRemainderCents([row(682667), row(682667), row(682667)], 2048000)).toBe(-1);
+  });
+
+  it("percents that don't make 100 leave a remainder", () => {
+    const amounts = splitByPercent(2048000, [33.33, 33.33, 33.33]);
+    expect(amounts).toEqual([682598, 682598, 682598]);
+    expect(scheduleRemainderCents(amounts.map(row), 2048000)).toBe(206);
+  });
+
+  it("splitByPercent puts the remainder on the last row", () => {
+    const amounts = splitByPercent(2048000, [33.33, 33.33, 33.34]);
+    expect(amounts).toEqual([682598, 682598, 682804]);
+    expect(amounts.reduce((a, b) => a + b, 0)).toBe(2048000);
+  });
+
+  it("shows a row's share of the price with two decimals", () => {
+    expect(percentOf(682667, 2048000)).toBe("33.33");
+    expect(percentOf(0, 0)).toBe("0.00");
+  });
+});
+
+describe("contract shaping", () => {
+  it("reads the mockup contract", () => {
+    const view = shapeContractView(rawContract());
+    expect(view.totalCents).toBe(2048000);
+    expect(view.parties.homeowners.map((h) => h.name)).toEqual(["Dana Miller", "Sam Miller"]);
+    expect(view.schedule[1]).toEqual({ name: "Cabinets installed", amountCents: 682667, dueKind: "at_stage", dueOn: null, stage: "Cabinets set and level" });
+    expect(view.sections.every((s) => s.fixed)).toBe(true);
+    expect(view.parties.company.insurer).toEqual({ name: "Keystone Mutual", policy: "KM-1" });
+  });
+
+  it("refuses a cost key nested in a section", () => {
+    const payload = rawContract();
+    const sections = payload.sections as { options: Record<string, unknown>[] }[];
+    const option = sections[0]?.options[0];
+    if (option === undefined) throw new Error("fixture");
+    option.unit_cost_cents = 1;
+    expect(() => shapeContractView(payload)).toThrow(ProposalShapeError);
+  });
+
+  it("returns the marked terms as initial keys", () => {
+    expect(initialKeys(shapeContractView(rawContract()))).toEqual(["t2", "t3"]);
+  });
+});

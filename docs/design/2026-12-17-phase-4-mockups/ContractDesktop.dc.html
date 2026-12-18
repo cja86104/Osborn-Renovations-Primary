@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Contract page on a desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&family=Instrument+Serif:ital@1&display=swap">
+<style>
+body{margin:0;background:#0A1220}
+a{color:#C9A46A}a:hover{color:#E2C48E}
+.cut{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.num{font-family:'Chakra Petch',sans-serif;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="min-height:760px;box-sizing:border-box;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif">
+  <header style="border-bottom:1px solid #3B3424">
+    <div style="max-width:1280px;margin:0 auto;padding:16px 32px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+      <span style="display:flex;flex-direction:column;line-height:1.05"><span style="font-family:'Playfair Display',serif;font-size:22px;letter-spacing:.2em">OSBORN</span><span style="font-size:10px;letter-spacing:.5em;color:#A8A090">RENOVATIONS</span></span>
+      <nav aria-label="Portal" style="display:flex;gap:6px;flex-wrap:wrap">
+        <a href="#" style="min-height:44px;display:flex;align-items:center;padding:0 12px;color:#D9D1C0;text-decoration:none;font-size:14px">Home</a>
+        <a href="#" aria-current="page" style="min-height:44px;display:flex;align-items:center;padding:0 12px;color:#0A1220;background:#C9A46A;text-decoration:none;font-size:14px;font-weight:600">Your contracts</a>
+        <a href="#" style="min-height:44px;display:flex;align-items:center;padding:0 12px;color:#D9D1C0;text-decoration:none;font-size:14px">Notifications</a>
+      </nav>
+    </div>
+  </header>
+  <div style="max-width:1280px;margin:0 auto;padding:28px 32px 40px;display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start">
+    <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:22px">
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <span class="hud" style="font-size:11px;color:#C9A46A">Contract · revision 1 · for your signature</span>
+        <h1 style="margin:0;font-family:'Playfair Display',serif;font-weight:600;font-size:40px;line-height:1.1">Kitchen remodel</h1>
+        <span style="font-size:15px;color:#A8A090">418 Walnut St, Carlisle PA · between [COMPANY LEGAL NAME], PA HIC # [NUMBER], and Dana Miller and Sam Miller</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px">
+        <section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:16px;display:flex;flex-direction:column;gap:8px">
+          <h2 class="hud" style="margin:0;font-size:11px;color:#A8A090;font-weight:600">The work and the price</h2>
+          <dl style="margin:0;display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px">
+            <dt>Cabinets · Better</dt><dd class="num" style="margin:0">$11,950.00</dd>
+            <dt>Countertops · Better</dt><dd class="num" style="margin:0">$5,280.00</dd>
+            <dt>Flooring · Standard</dt><dd class="num" style="margin:0">$3,250.00</dd>
+          </dl>
+          <a href="#" style="font-size:14px">What's included in each</a>
+        </section>
+        <section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:16px;display:flex;flex-direction:column;gap:8px">
+          <h2 class="hud" style="margin:0;font-size:11px;color:#A8A090;font-weight:600">Payments</h2>
+          <dl style="margin:0;display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px">
+            <dt>Deposit · on signing</dt><dd class="num" style="margin:0">$6,826.67</dd>
+            <dt>Cabinets installed · when set and level</dt><dd class="num" style="margin:0">$6,826.67</dd>
+            <dt>Completion · Mar 26, 2027</dt><dd class="num" style="margin:0">$6,826.66</dd>
+          </dl>
+          <span style="font-size:13px;color:#A8A090">Work about Feb 8 to Mar 26, 2027.</span>
+        </section>
+      </div>
+      <section style="display:flex;flex-direction:column;gap:14px">
+        <h2 class="hud" style="margin:0;font-size:11px;color:#A8A090;font-weight:600">Terms</h2>
+        <article style="display:flex;flex-direction:column;gap:6px"><h3 style="margin:0;font-family:'Playfair Display',serif;font-size:20px;font-weight:600">1 · Scope of work</h3><p style="margin:0;font-size:15px;line-height:1.6;color:#D9D1C0;max-width:72ch">[Text of this section, from the company's contract template in Settings · Terms.]</p></article>
+        <article style="border:1px solid #C9A46A;padding:14px 16px;display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
+          <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:6px"><h3 style="margin:0;font-family:'Playfair Display',serif;font-size:20px;font-weight:600">2 · Changes to the work</h3><p style="margin:0;font-size:15px;line-height:1.6;color:#D9D1C0">[Text of this section, from the company's contract template.]</p></div>
+          <div style="display:flex;flex-direction:column;gap:4px"><label for="i1" style="font-size:12px;color:#A8A090">Your initials</label><input id="i1" value="DM" class="num" style="width:84px;min-height:44px;border:1px solid #C9A46A;background:#0F1A2C;color:#EEE7D8;font-size:18px;text-align:center"></div>
+        </article>
+        <article style="border:1px solid #6E5B3B;padding:14px 16px;display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
+          <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:6px"><h3 style="margin:0;font-family:'Playfair Display',serif;font-size:20px;font-weight:600">3 · Payment and late payment</h3><p style="margin:0;font-size:15px;line-height:1.6;color:#D9D1C0">[Text of this section, from the company's contract template.]</p></div>
+          <div style="display:flex;flex-direction:column;gap:4px"><label for="i2" style="font-size:12px;color:#A8A090">Your initials</label><input id="i2" value="" class="num" style="width:84px;min-height:44px;border:1px solid #6E5B3B;background:#0F1A2C;color:#EEE7D8;font-size:18px;text-align:center"></div>
+        </article>
+        <article style="display:flex;flex-direction:column;gap:6px"><h3 style="margin:0;font-family:'Playfair Display',serif;font-size:20px;font-weight:600">4 · Warranty</h3><p style="margin:0;font-size:15px;line-height:1.6;color:#D9D1C0;max-width:72ch">[Warranty terms from Settings · Terms.]</p></article>
+      </section>
+    </main>
+    <aside style="flex:1 1 340px;max-width:400px;display:flex;flex-direction:column;gap:14px">
+      <section class="cut" style="background:#0F1A2C;border:1px solid #C9A46A;padding:18px;display:flex;flex-direction:column;gap:12px">
+        <span class="hud" style="font-size:10px;color:#A8A090">Contract price</span>
+        <span class="num" style="font-size:36px;font-weight:600;line-height:1">$20,480.00</span>
+        <span class="num" style="font-size:13px;color:#E2C48E">1 of 2 sections initialled</span>
+        <label style="display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45"><input type="checkbox" style="margin:3px 0 0;width:20px;height:20px;accent-color:#C9A46A;flex:none">I have read this contract and agree to it.</label>
+        <div role="radiogroup" aria-label="How to sign" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
+          <button type="button" role="radio" aria-checked="true" style="min-height:44px;border:1px solid #C9A46A;background:#15243A;color:#EEE7D8;font:600 14px 'Hanken Grotesk',sans-serif">Type</button>
+          <button type="button" role="radio" aria-checked="false" style="min-height:44px;border:1px solid #3B3424;background:none;color:#EEE7D8;font:600 14px 'Hanken Grotesk',sans-serif">Draw</button>
+        </div>
+        <label for="nm" style="font-size:12px;color:#A8A090">Your full name</label>
+        <input id="nm" value="Dana Miller" style="min-height:52px;padding:0 12px;border:1px solid #6E5B3B;background:#0A1220;color:#EEE7D8;font:italic 26px 'Instrument Serif',serif">
+        <button type="button" disabled class="cut" style="min-height:50px;border:0;background:#2A2F3A;color:#A8A090;font:600 16px 'Hanken Grotesk',sans-serif">Sign the contract</button>
+        <span style="font-size:12px;line-height:1.45;color:#A8A090">Initial every marked section to sign. Recorded with the time, this device and the contract's fingerprint.</span>
+      </section>
+      <a href="#" style="font-size:14px;min-height:28px">Download the contract (PDF)</a>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings · Terms · Contract template</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&display=swap">
+<style>
+body{margin:0;background:#0A1220}
+a{color:#C9A46A}a:hover{color:#E2C48E}
+.cut{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.num{font-family:'Chakra Petch',sans-serif;font-variant-numeric:tabular-nums}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</helmet>
+<div style="width:1440px;min-height:880px;box-sizing:border-box;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif;display:flex">
+  <nav aria-label="Settings" style="width:240px;flex:none;border-right:1px solid #3B3424;padding:28px 18px;display:flex;flex-direction:column;gap:4px">
+    <span class="hud" style="font-size:11px;color:#A8A090;margin-bottom:10px">Settings</span>
+    <a href="#" style="min-height:40px;display:flex;align-items:center;padding:0 10px;color:#D9D1C0;text-decoration:none;font-size:14px">Company</a>
+    <a href="#" style="min-height:40px;display:flex;align-items:center;padding:0 10px;color:#D9D1C0;text-decoration:none;font-size:14px">Financial</a>
+    <a href="#" style="min-height:40px;display:flex;align-items:center;padding:0 10px;color:#D9D1C0;text-decoration:none;font-size:14px">Identifiers</a>
+    <a href="#" style="min-height:40px;display:flex;align-items:center;padding:0 10px;color:#D9D1C0;text-decoration:none;font-size:14px">Labor rates</a>
+    <a href="#" style="min-height:40px;display:flex;align-items:center;padding:0 10px;color:#D9D1C0;text-decoration:none;font-size:14px">Leads</a>
+    <a href="#" style="min-height:40px;display:flex;align-items:center;padding:0 10px;color:#D9D1C0;text-decoration:none;font-size:14px">Notifications</a>
+    <a href="#" aria-current="page" style="min-height:40px;display:flex;align-items:center;padding:0 10px;color:#0A1220;background:#C9A46A;text-decoration:none;font-size:14px;font-weight:600">Terms</a>
+  </nav>
+  <main style="flex:1;min-width:0;padding:28px 40px 40px;display:flex;flex-direction:column;gap:20px;max-width:980px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px">
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <span class="hud" style="font-size:11px;color:#A8A090">Settings · Terms</span>
+        <h1 style="margin:0;font-family:'Playfair Display',serif;font-style:italic;font-weight:500;font-size:32px">Contract template</h1>
+        <span class="num" style="font-size:13px;color:#A8A090">Version 3 · saved Dec 17 by John Osborn · 2 contracts sent with it</span>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button type="button" style="min-height:46px;padding:0 16px;border:1px solid #6E5B3B;background:none;color:#EEE7D8;font:500 14px 'Hanken Grotesk',sans-serif">Preview PDF</button>
+        <button type="submit" class="cut" style="min-height:46px;padding:0 22px;border:0;background:#C9A46A;color:#0A1220;font:600 14px 'Hanken Grotesk',sans-serif">Save as version 4</button>
+      </div>
+    </div>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:#A8A090;max-width:760px">Your contract's own wording, in sections. The app adds the parties, the work and price, the payment schedule and dates above these sections. Contracts already sent keep the version they were sent with. Only owners can edit; office can read.</p>
+
+    <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">
+      <li class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:14px;display:grid;grid-template-columns:48px minmax(0,1fr) 200px;gap:14px;align-items:start">
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center"><span class="num" style="font-size:18px;color:#C9A46A">1</span><button type="button" aria-label="Move section 1 down" style="width:44px;height:44px;border:1px solid #3B3424;background:none;color:#A8A090"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <label for="t1" class="vh">Section 1 title</label>
+          <input id="t1" value="Scope of work" style="min-height:44px;padding:0 10px;border:1px solid #6E5B3B;background:#0A1220;color:#EEE7D8;font:600 16px 'Hanken Grotesk',sans-serif">
+          <label for="b1" class="vh">Section 1 text</label>
+          <textarea id="b1" rows="3" style="padding:8px 10px;border:1px solid #6E5B3B;background:#0A1220;color:#D9D1C0;font:400 14px/1.5 'Hanken Grotesk',sans-serif;resize:vertical">[John's wording for this section.]</textarea>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <label style="min-height:44px;padding:0 10px;border:1px solid #3B3424;display:flex;gap:10px;align-items:center;font-size:14px;color:#A8A090"><input type="checkbox" style="margin:0;width:18px;height:18px;accent-color:#C9A46A">Initial here</label>
+          <button type="button" style="min-height:44px;border:1px solid #3B3424;background:none;color:#A8A090;font:500 13px 'Hanken Grotesk',sans-serif">Remove section</button>
+        </div>
+      </li>
+      <li class="cut" style="background:#0F1A2C;border:1px solid #C9A46A;padding:14px;display:grid;grid-template-columns:48px minmax(0,1fr) 200px;gap:14px;align-items:start">
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center"><span class="num" style="font-size:18px;color:#C9A46A">2</span><button type="button" aria-label="Move section 2 up" style="width:44px;height:44px;border:1px solid #3B3424;background:none;color:#A8A090"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button><button type="button" aria-label="Move section 2 down" style="width:44px;height:44px;border:1px solid #3B3424;background:none;color:#A8A090"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <label for="t2" class="vh">Section 2 title</label>
+          <input id="t2" value="Changes to the work" style="min-height:44px;padding:0 10px;border:1px solid #6E5B3B;background:#0A1220;color:#EEE7D8;font:600 16px 'Hanken Grotesk',sans-serif">
+          <label for="b2" class="vh">Section 2 text</label>
+          <textarea id="b2" rows="3" style="padding:8px 10px;border:1px solid #6E5B3B;background:#0A1220;color:#D9D1C0;font:400 14px/1.5 'Hanken Grotesk',sans-serif;resize:vertical">[John's wording for this section.]</textarea>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <label style="min-height:44px;padding:0 10px;border:1px solid #C9A46A;background:#15243A;display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600"><input type="checkbox" checked style="margin:0;width:18px;height:18px;accent-color:#C9A46A">Initial here</label>
+          <button type="button" style="min-height:44px;border:1px solid #3B3424;background:none;color:#A8A090;font:500 13px 'Hanken Grotesk',sans-serif">Remove section</button>
+        </div>
+      </li>
+      <li class="cut" style="background:#0F1A2C;border:1px solid #C9A46A;padding:14px;display:grid;grid-template-columns:48px minmax(0,1fr) 200px;gap:14px;align-items:start">
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center"><span class="num" style="font-size:18px;color:#C9A46A">3</span><button type="button" aria-label="Move section 3 up" style="width:44px;height:44px;border:1px solid #3B3424;background:none;color:#A8A090"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button></div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <label for="t3" class="vh">Section 3 title</label>
+          <input id="t3" value="Payment and late payment" style="min-height:44px;padding:0 10px;border:1px solid #6E5B3B;background:#0A1220;color:#EEE7D8;font:600 16px 'Hanken Grotesk',sans-serif">
+          <label for="b3" class="vh">Section 3 text</label>
+          <textarea id="b3" rows="3" style="padding:8px 10px;border:1px solid #6E5B3B;background:#0A1220;color:#D9D1C0;font:400 14px/1.5 'Hanken Grotesk',sans-serif;resize:vertical">[John's wording for this section.]</textarea>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <label style="min-height:44px;padding:0 10px;border:1px solid #C9A46A;background:#15243A;display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600"><input type="checkbox" checked style="margin:0;width:18px;height:18px;accent-color:#C9A46A">Initial here</label>
+          <button type="button" style="min-height:44px;border:1px solid #3B3424;background:none;color:#A8A090;font:500 13px 'Hanken Grotesk',sans-serif">Remove section</button>
+        </div>
+      </li>
+    </ol>
+    <button type="button" style="min-height:48px;border:1px dashed #6E5B3B;background:none;color:#EEE7D8;font:500 15px 'Hanken Grotesk',sans-serif">Add section</button>
+
+    <section style="border-top:1px solid #3B3424;padding-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+      <div style="display:flex;flex-direction:column;gap:4px"><span class="hud" style="font-size:10px;color:#A8A090">Warranty terms</span><span style="font-size:13px;color:#D9D1C0">Printed as the last section. Edited below, as today.</span></div>
+      <div style="display:flex;flex-direction:column;gap:4px"><span class="hud" style="font-size:10px;color:#A8A090">Payment terms</span><span style="font-size:13px;color:#D9D1C0">Printed under the payment schedule.</span></div>
+      <div style="display:flex;flex-direction:column;gap:4px"><span class="hud" style="font-size:10px;color:#A8A090">Deposit rules</span><span style="font-size:13px;color:#D9D1C0">Shown to office beside the schedule on Prepare.</span></div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

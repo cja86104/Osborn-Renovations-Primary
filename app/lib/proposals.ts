@@ -88,7 +88,7 @@ export class ProposalShapeError extends Error {
 /** Keys that must never reach a homeowner, at any depth. */
 const FORBIDDEN_KEYS = /cost|markup|margin|overhead/i;
 
-function refuseCostKeys(value: unknown, path: string): void {
+export function refuseCostKeys(value: unknown, path: string): void {
   if (Array.isArray(value)) {
     value.forEach((v, i) => {
       refuseCostKeys(v, `${path}[${String(i)}]`);
@@ -183,7 +183,7 @@ function shapeOption(v: unknown, priceView: PriceView, path: string): ProposalOp
   return option;
 }
 
-function shapeSection(v: unknown, priceView: PriceView, path: string): ProposalSection {
+export function shapeSection(v: unknown, priceView: PriceView, path: string): ProposalSection {
   const o = obj(v, path);
   const options = arr(o.options, `${path}.options`).map((opt, i) => shapeOption(opt, priceView, `${path}.options[${String(i)}]`));
   if (options.length === 0) throw new ProposalShapeError(`${path}.options must not be empty`);
@@ -205,6 +205,9 @@ function shapeAcceptance(v: unknown): ProposalAcceptance | null {
     acceptedAt: str(o, "accepted_at", "acceptance"),
   };
 }
+
+/** The field checks, shared with contract shaping (app/lib/contracts.ts) so both documents refuse the same things. */
+export const shapeParts = { obj, arr, str, strOrNull, int, oneOf, bool };
 
 /** Checks and converts what `proposal_for_homeowner` returns; throws ProposalShapeError on anything else. */
 export function shapeProposalView(raw: unknown): ProposalView {

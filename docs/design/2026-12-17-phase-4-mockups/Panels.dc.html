@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Contract card states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&display=swap">
+<style>
+body{margin:0;background:#0A1220}
+a{color:#C9A46A}a:hover{color:#E2C48E}
+.cut{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.num{font-family:'Chakra Petch',sans-serif;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="width:1440px;min-height:560px;box-sizing:border-box;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif;padding:36px 40px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;align-items:start">
+  <h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Contract card on the job panel</h1>
+
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <span class="hud" style="font-size:11px;color:#A8A090">Job panel · sent, waiting</span>
+    <section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B">
+      <div style="padding:12px 14px;border-bottom:1px solid #3B3424;display:flex;justify-content:space-between;align-items:baseline">
+        <h2 style="margin:0;font-family:'Playfair Display',serif;font-size:20px;font-weight:600">Contract</h2>
+        <span class="hud" style="font-size:10px;color:#0A1220;background:#C9A46A;padding:2px 6px">Sent</span>
+      </div>
+      <div style="padding:14px;display:flex;flex-direction:column;gap:10px">
+        <span class="num" style="font-size:13px;color:#A8A090">Revision 1 · sent Dec 19 · $20,480.00</span>
+        <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px">
+          <li style="border:1px solid #3B3424;padding:8px 10px;display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:600;font-size:14px">Dana Miller</span><span class="hud" style="font-size:10px;color:#0A1220;background:#8FBF8A;padding:2px 6px">Signed Dec 19</span></div>
+          </li>
+          <li style="border:1px solid #3B3424;padding:8px 10px;display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:600;font-size:14px">Sam Miller</span><span class="hud" style="font-size:10px;color:#E2C48E;border:1px solid #6E5B3B;padding:1px 6px">Opened</span></div>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
+              <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none;font-size:13px">Copy link</a>
+              <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none;font-size:13px">Resend email</a>
+            </div>
+          </li>
+          <li style="border:1px dashed #3B3424;padding:8px 10px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:14px;color:#A8A090">An owner countersigns</span><span class="hud" style="font-size:10px;color:#A8A090">Last</span></li>
+        </ul>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+          <a href="Pdf.dc.html" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none;font-size:13px">View PDF</a>
+          <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none;font-size:13px">Revise</a>
+          <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none;font-size:13px">Withdraw</a>
+        </div>
+        <p style="margin:0;font-size:12px;line-height:1.45;color:#A8A090">Revise after a signature makes revision 2; Dana signs again.</p>
+      </div>
+    </section>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <span class="hud" style="font-size:11px;color:#A8A090">Job panel · ready to countersign (owner)</span>
+    <section class="cut" style="background:#0F1A2C;border:1px solid #C9A46A">
+      <div style="padding:12px 14px;border-bottom:1px solid #3B3424;display:flex;justify-content:space-between;align-items:baseline">
+        <h2 style="margin:0;font-family:'Playfair Display',serif;font-size:20px;font-weight:600">Contract</h2>
+        <span class="hud" style="font-size:10px;color:#0A1220;background:#C9A46A;padding:2px 6px">Your turn</span>
+      </div>
+      <div style="padding:14px;display:flex;flex-direction:column;gap:10px">
+        <span style="font-size:14px;line-height:1.45">Dana Miller and Sam Miller have signed revision 1.</span>
+        <span class="num" style="font-size:28px;font-weight:600">$20,480.00</span>
+        <a href="#" class="cut" style="min-height:46px;display:flex;align-items:center;justify-content:center;background:#C9A46A;color:#0A1220;text-decoration:none;font-weight:600;font-size:15px">Review and countersign</a>
+        <p style="margin:0;font-size:12px;line-height:1.45;color:#A8A090">Office sees “Waiting for an owner to countersign”.</p>
+      </div>
+    </section>
+    <span class="hud" style="font-size:11px;color:#A8A090;margin-top:8px">Job panel · emails held</span>
+    <section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:14px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-family:'Playfair Display',serif;font-size:20px;font-weight:600">Contract</h2><span class="hud" style="font-size:10px;color:#E2C48E;border:1px solid #6E5B3B;padding:1px 6px">Emails held</span></div>
+      <span style="font-size:13px;color:#A8A090">Homeowner emails are off. Copy each signer's link, or send the emails now.</span>
+      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none;font-size:14px">Send emails</a>
+    </section>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <span class="hud" style="font-size:11px;color:#A8A090">Job panel · executed</span>
+    <section class="cut" style="background:#0F1A2C;border:1px solid #8FBF8A">
+      <div style="padding:12px 14px;border-bottom:1px solid #3B3424;display:flex;justify-content:space-between;align-items:baseline">
+        <h2 style="margin:0;font-family:'Playfair Display',serif;font-size:20px;font-weight:600">Contract</h2>
+        <span class="hud" style="font-size:10px;color:#0A1220;background:#8FBF8A;padding:2px 6px">Executed</span>
+      </div>
+      <div style="padding:14px;display:flex;flex-direction:column;gap:10px">
+        <dl style="margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px">
+          <dt style="color:#A8A090">Signed</dt><dd class="num" style="margin:0">Dec 20 · John Osborn</dd>
+          <dt style="color:#A8A090">Price</dt><dd class="num" style="margin:0">$20,480.00</dd>
+          <dt style="color:#A8A090">Billing</dt><dd style="margin:0;color:#8FBF8A">Deposit can be requested</dd>
+          <dt style="color:#A8A090">Fingerprint</dt><dd class="num" style="margin:0">5f2c…a91e</dd>
+        </dl>
+        <span class="hud" style="font-size:10px;color:#A8A090">Signed copy delivered</span>
+        <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13px">
+          <li style="display:flex;justify-content:space-between"><span>Dana Miller</span><span style="color:#8FBF8A">Emailed Dec 20</span></li>
+          <li style="display:flex;justify-content:space-between;align-items:center"><span>Sam Miller</span><span style="display:flex;gap:8px;align-items:center"><span style="color:#E8A37A">Failed</span><a href="#" style="min-height:32px;display:flex;align-items:center">Resend</a></span></li>
+        </ul>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
+          <a href="SigningRecord.dc.html" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none;font-size:13px">Signed PDF</a>
+          <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #6E5B3B;color:#EEE7D8;text-decoration:none;font-size:13px">Cancel contract</a>
+        </div>
+        <p style="margin:0;font-size:12px;line-height:1.45;color:#A8A090">Changes to an executed contract go through change orders.</p>
+      </div>
+    </section>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <span class="hud" style="font-size:11px;color:#A8A090">Cancel contract (owner)</span>
+    <form class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <h2 style="margin:0;font-family:'Playfair Display',serif;font-size:22px;font-weight:600">Cancel this contract?</h2>
+      <p style="margin:0;font-size:13px;line-height:1.45;color:#A8A090">The signed contract and its PDF are kept. No payment can be requested under it after this.</p>
+      <label for="ab" class="hud" style="font-size:10px;color:#A8A090">Agreed by</label>
+      <input id="ab" value="Dana Miller, by phone" style="min-height:44px;padding:0 10px;border:1px solid #6E5B3B;background:#0A1220;color:#EEE7D8;font:400 14px 'Hanken Grotesk',sans-serif">
+      <label for="rs" class="hud" style="font-size:10px;color:#A8A090">Reason</label>
+      <textarea id="rs" rows="2" style="padding:8px 10px;border:1px solid #6E5B3B;background:#0A1220;color:#EEE7D8;font:400 14px/1.4 'Hanken Grotesk',sans-serif;resize:none">Homeowners are selling the house.</textarea>
+      <label for="st" class="hud" style="font-size:10px;color:#A8A090">Settlement (optional)</label>
+      <textarea id="st" rows="2" style="padding:8px 10px;border:1px solid #6E5B3B;background:#0A1220;color:#EEE7D8;font:400 14px/1.4 'Hanken Grotesk',sans-serif;resize:none">Deposit kept for cabinets already ordered.</textarea>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
+        <button type="button" style="min-height:46px;border:1px solid #6E5B3B;background:none;color:#EEE7D8;font:500 14px 'Hanken Grotesk',sans-serif">Keep it</button>
+        <button type="submit" style="min-height:46px;border:1px solid #E8A37A;background:none;color:#E8A37A;font:600 14px 'Hanken Grotesk',sans-serif">Cancel contract</button>
+      </div>
+      <span style="font-size:12px;color:#A8A090">Any refund is the owner's call (Phase 5).</span>
+    </form>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

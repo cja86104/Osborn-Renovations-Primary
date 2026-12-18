@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prepare contract on a desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Hanken+Grotesk:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&display=swap">
+<style>
+body{margin:0;background:#0A1220}
+a{color:#C9A46A}a:hover{color:#E2C48E}
+.cut{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.num{font-family:'Chakra Petch',sans-serif;font-variant-numeric:tabular-nums}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.f{min-height:42px;box-sizing:border-box;padding:0 10px;border:1px solid #6E5B3B;background:#0A1220;color:#EEE7D8;font:400 14px 'Hanken Grotesk',sans-serif;width:100%}
+</style>
+</helmet>
+<div style="min-height:660px;box-sizing:border-box;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif">
+  <div style="max-width:1320px;margin:0 auto;padding:28px 32px 36px;display:flex;flex-direction:column;gap:20px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <span class="hud" style="font-size:11px;color:#A8A090">Job map › Kitchen remodel · Dana Miller</span>
+        <h1 style="margin:0;font-family:'Playfair Display',serif;font-style:italic;font-weight:500;font-size:32px">Prepare contract</h1>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" style="min-height:46px;padding:0 16px;border:1px solid #6E5B3B;background:none;color:#EEE7D8;font:500 14px 'Hanken Grotesk',sans-serif">Save draft</button>
+        <button type="submit" class="cut" style="min-height:46px;padding:0 22px;border:0;background:#C9A46A;color:#0A1220;font:600 14px 'Hanken Grotesk',sans-serif">Send for signing</button>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start">
+      <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:18px">
+        <section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+          <div style="display:flex;flex-direction:column;gap:4px"><span class="hud" style="font-size:10px;color:#A8A090">From the accepted proposal · Dec 18 · Dana Miller, in the portal</span><span style="font-size:15px">Version 2 · Cabinets · Better · Countertops · Better · Flooring · Standard · one price per option</span></div>
+          <span class="num" style="font-size:30px;font-weight:600">$20,480.00</span>
+        </section>
+        <section style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap"><h2 class="hud" style="margin:0;font-size:11px;color:#A8A090;font-weight:600">Payment schedule</h2><span style="font-size:12px;color:#A8A090">Deposit rules: one third at signing, never over $10,000 before work starts.</span></div>
+          <div style="overflow-x:auto;border:1px solid #3B3424">
+            <table style="width:100%;border-collapse:collapse;font-size:14px;min-width:720px">
+              <thead><tr style="border-bottom:1px solid #6E5B3B;text-align:left">
+                <th scope="col" class="hud" style="padding:10px;font-size:10px;color:#A8A090;font-weight:600;width:28px">#</th>
+                <th scope="col" class="hud" style="padding:10px;font-size:10px;color:#A8A090;font-weight:600">Payment</th>
+                <th scope="col" class="hud" style="padding:10px;font-size:10px;color:#A8A090;font-weight:600;width:150px">Due</th>
+                <th scope="col" class="hud" style="padding:10px;font-size:10px;color:#A8A090;font-weight:600">Date or stage</th>
+                <th scope="col" class="hud" style="padding:10px;font-size:10px;color:#A8A090;font-weight:600;width:70px;text-align:right">%</th>
+                <th scope="col" class="hud" style="padding:10px;font-size:10px;color:#A8A090;font-weight:600;width:130px;text-align:right">Amount</th>
+                <th scope="col" style="width:52px"><span class="vh">Remove</span></th>
+              </tr></thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #3B3424"><td class="num" style="padding:6px 10px;color:#C9A46A">1</td><td style="padding:6px"><label class="vh" for="p1">Payment 1 name</label><input id="p1" class="f" value="Deposit"></td><td style="padding:6px"><label class="vh" for="d1">Payment 1 due</label><select id="d1" class="f"><option>On signing</option></select></td><td style="padding:6px;color:#A8A090;font-size:13px">—</td><td class="num" style="padding:6px 10px;text-align:right;color:#A8A090">33.33</td><td style="padding:6px"><label class="vh" for="a1">Payment 1 amount</label><input id="a1" class="f num" value="$6,826.67" style="text-align:right"></td><td style="padding:6px"><button type="button" aria-label="Remove payment 1" style="width:44px;height:42px;border:1px solid #3B3424;background:none;color:#A8A090"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></td></tr>
+                <tr style="border-bottom:1px solid #3B3424"><td class="num" style="padding:6px 10px;color:#C9A46A">2</td><td style="padding:6px"><label class="vh" for="p2">Payment 2 name</label><input id="p2" class="f" value="Cabinets installed"></td><td style="padding:6px"><label class="vh" for="d2">Payment 2 due</label><select id="d2" class="f"><option>At a stage</option></select></td><td style="padding:6px"><label class="vh" for="s2">Payment 2 stage</label><input id="s2" class="f" value="Cabinets set and level"></td><td class="num" style="padding:6px 10px;text-align:right;color:#A8A090">33.33</td><td style="padding:6px"><label class="vh" for="a2">Payment 2 amount</label><input id="a2" class="f num" value="$6,826.67" style="text-align:right"></td><td style="padding:6px"><button type="button" aria-label="Remove payment 2" style="width:44px;height:42px;border:1px solid #3B3424;background:none;color:#A8A090"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></td></tr>
+                <tr><td class="num" style="padding:6px 10px;color:#C9A46A">3</td><td style="padding:6px"><label class="vh" for="p3">Payment 3 name</label><input id="p3" class="f" value="Completion"></td><td style="padding:6px"><label class="vh" for="d3">Payment 3 due</label><select id="d3" class="f"><option>On a date</option></select></td><td style="padding:6px"><label class="vh" for="s3">Payment 3 date</label><input id="s3" class="f num" value="Mar 26, 2027"></td><td class="num" style="padding:6px 10px;text-align:right;color:#A8A090">33.33</td><td style="padding:6px"><label class="vh" for="a3">Payment 3 amount</label><input id="a3" class="f num" value="$6,826.66" style="text-align:right"></td><td style="padding:6px"><button type="button" aria-label="Remove payment 3" style="width:44px;height:42px;border:1px solid #3B3424;background:none;color:#A8A090"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <button type="button" style="min-height:44px;padding:0 14px;border:1px solid #6E5B3B;background:none;color:#EEE7D8;font:500 14px 'Hanken Grotesk',sans-serif">Add payment</button>
+            <span class="num" style="font-size:14px;color:#8FBF8A">$20,480.00 of $20,480.00 · adds up to the price</span>
+          </div>
+        </section>
+        <section style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:520px">
+          <h2 class="hud" style="grid-column:1 / -1;margin:0;font-size:11px;color:#A8A090;font-weight:600">Approximate dates</h2>
+          <div style="display:flex;flex-direction:column;gap:4px"><label for="st" style="font-size:12px;color:#A8A090">Start</label><input id="st" class="f num" value="Feb 8, 2027"></div>
+          <div style="display:flex;flex-direction:column;gap:4px"><label for="fn" style="font-size:12px;color:#A8A090">Finish</label><input id="fn" class="f num" value="Mar 26, 2027"></div>
+          <span style="grid-column:1 / -1;font-size:12px;color:#A8A090">On the proposal: “Start early February, about 7 weeks.”</span>
+        </section>
+      </div>
+      <aside style="flex:1 1 340px;max-width:420px;display:flex;flex-direction:column;gap:18px">
+        <section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:16px;display:flex;flex-direction:column;gap:10px">
+          <h2 class="hud" style="margin:0;font-size:11px;color:#A8A090;font-weight:600">Homeowners who sign</h2>
+          <div style="display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:6px">
+            <label class="vh" for="n1">Signer 1 name</label><input id="n1" class="f" value="Dana Miller">
+            <label class="vh" for="e1">Signer 1 email</label><input id="e1" class="f" value="dana.miller@example.com">
+            <label class="vh" for="n2">Signer 2 name</label><input id="n2" class="f" value="Sam Miller" style="margin-top:8px">
+            <label class="vh" for="e2">Signer 2 email</label><input id="e2" class="f" value="sam.miller@example.com">
+          </div>
+          <button type="button" style="min-height:44px;border:1px dashed #6E5B3B;background:none;color:#EEE7D8;font:500 14px 'Hanken Grotesk',sans-serif">Add a homeowner (up to 4)</button>
+          <span style="font-size:12px;line-height:1.45;color:#A8A090">Signer 1 is the customer. Homeowners sign first, in any order; then an owner countersigns.</span>
+        </section>
+        <section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:16px;display:flex;flex-direction:column;gap:8px">
+          <h2 class="hud" style="margin:0;font-size:11px;color:#A8A090;font-weight:600">Also on the contract</h2>
+          <label style="min-height:40px;display:flex;gap:10px;align-items:flex-start;font-size:14px"><input type="checkbox" checked style="margin:3px 0 0;accent-color:#C9A46A">Insurance · [INSURER] · policy [POLICY NUMBER]</label>
+          <label style="min-height:40px;display:flex;gap:10px;align-items:flex-start;font-size:14px"><input type="checkbox" checked style="margin:3px 0 0;accent-color:#C9A46A">Keystone Plumbing · Plumbing</label>
+          <label style="min-height:40px;display:flex;gap:10px;align-items:flex-start;font-size:14px;color:#A8A090"><input type="checkbox" style="margin:3px 0 0;accent-color:#C9A46A">Cumberland Electric · Electrical</label>
+          <span style="font-size:12px;color:#A8A090">Contract template version 3 · Settings · Terms</span>
+        </section>
+        <p style="margin:0;font-size:12px;line-height:1.45;color:#E2C48E;border:1px solid #6E5B3B;padding:8px 10px">Homeowner emails are off. Sending holds the emails; send them from the Contract card, or copy each signer's link.</p>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":660}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
