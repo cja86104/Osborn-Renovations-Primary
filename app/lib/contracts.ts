@@ -6,6 +6,7 @@
  * `shapeContractView` checks the JSON `contract_for_signer` returns by hand, with the proposal's field checks, and
  * refuses any cost, markup, margin or overhead field at any depth, as `shapeProposalView` does.
  */
+import { formatDate } from "~/lib/clock";
 import { PRICE_VIEWS, refuseCostKeys, shapeParts, shapeSection, type PriceView, type ProposalSection } from "~/lib/proposals";
 
 const { obj, arr, str, strOrNull, int, oneOf, bool } = shapeParts;
@@ -240,3 +241,35 @@ export type MyContract = {
   requestStatus: RequestStatus;
   signedAt: string | null;
 };
+
+// ───────────────────────── Words the page and the PDFs share ─────────────────────────
+
+/** "Dec 19, 2026" for a calendar date (YYYY-MM-DD), whatever the viewer's time zone. */
+export function contractDay(day: string): string {
+  return formatDate(new Date(`${day}T12:00:00Z`), "UTC");
+}
+
+/** When a payment is due, in words. */
+export function dueText(row: PaymentRow): string {
+  if (row.dueKind === "on_date" && row.dueOn !== null) return contractDay(row.dueOn);
+  if (row.dueKind === "at_stage" && row.stage !== null) return row.stage;
+  return "On signing";
+}
+
+/** "Work starts about Feb 8, 2027 and finishes about Mar 26, 2027.", or null when no date is given. */
+export function datesText(view: Pick<ContractView, "startOn" | "finishOn">): string | null {
+  const start = view.startOn === null ? null : `starts about ${contractDay(view.startOn)}`;
+  const finish = view.finishOn === null ? null : `finishes about ${contractDay(view.finishOn)}`;
+  return start === null && finish === null ? null : `Work ${[start, finish].filter((v) => v !== null).join(" and ")}.`;
+}
+
+/** "Plumbing by Keystone Plumbing." for each trade partner the contract names. */
+export function tradePartnerTexts(view: Pick<ContractView, "tradePartners">): string[] {
+  return view.tradePartners.map((t) => (t.trade === "" ? `${t.name} is a trade partner on this job.` : `${t.trade} by ${t.name}.`));
+}
+
+/** The numbered terms. A contract sent before 0045 keeps its warranty apart; it prints last, without initials. */
+export function numberedTerms(view: Pick<ContractView, "terms" | "warrantyTerms">): (ContractTerm & { heading: string })[] {
+  const terms = view.warrantyTerms === null ? view.terms : [...view.terms, { key: "warranty", title: "Warranty", text: view.warrantyTerms, initial: false }];
+  return terms.map((t, i) => ({ ...t, heading: `${String(i + 1)} · ${t.title}` }));
+}

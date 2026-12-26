@@ -2,6 +2,7 @@
 // written with the secret key (no signed-in person, so nobody is notified); everything is removed by disposeLeads.
 import { createHash, randomUUID } from "node:crypto";
 import { adminClient } from "./clients";
+import { removeContractsOfJobs } from "./contracts";
 import { createIdentity, signInAs, type TestIdentity } from "./identities";
 
 const createdLeads: string[] = [];
@@ -136,6 +137,12 @@ export async function disposeLeads(owner?: TestIdentity): Promise<void> {
     await step("queued email", () =>
       admin.from("outbound_operations").delete().in("recipient", emails),
     );
+  // A job holds its contract (0044), so the contract goes first.
+  try {
+    await removeContractsOfJobs(jobIds);
+  } catch (e) {
+    failures.push(`contracts: ${e instanceof Error ? e.message : String(e)}`);
+  }
   if (jobIds.length > 0) {
     await step("invitations", () =>
       admin.from("invitations").delete().in("job_id", jobIds),

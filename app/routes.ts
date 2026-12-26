@@ -40,10 +40,13 @@ export default [
   route("portal", "routes/portal.tsx", [
     index("routes/portal._index.tsx"),
     route("proposals/:proposalId", "routes/portal.proposals.$proposalId.tsx"),
+    route("contracts/:contractId", "routes/portal.contracts.$contractId.tsx"),
     ...areaPages("portal"),
   ]),
   // The proposal PDF: a resource route outside the portal layout (a redirect to a short-lived signed link).
   route("portal/proposals/:proposalId/pdf", "routes/portal.proposals.$proposalId.pdf.ts"),
+  // The contract PDF, as sent or signed by everyone: a redirect like the proposal's.
+  route("portal/contracts/:contractId/pdf", "routes/portal.contracts.$contractId.pdf.ts"),
   // View PDF on the office's Proposal card: outside the office layout for the same reason.
   route("office/proposals/:proposalId/pdf", "routes/office.proposals.$proposalId.pdf.ts"),
   route("sub", "routes/sub.tsx", [index("routes/sub._index.tsx"), ...areaPages("sub")]),
@@ -53,6 +56,7 @@ export default [
   route("auth/sign-out", "routes/auth.sign-out.tsx"),
   route("invite/:token", "routes/invite.$token.tsx"),
   route("proposal/:key", "routes/proposal.$key.tsx"),
+  route("sign/:key", "routes/sign.$key.tsx"),
   route("manifest.webmanifest", "routes/manifest[.]webmanifest.ts"),
   route("icons/:file", "routes/icons.$file.ts"),
   route("api/files/upload", "routes/api.files.upload.ts"),

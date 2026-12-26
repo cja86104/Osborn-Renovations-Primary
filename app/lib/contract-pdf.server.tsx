@@ -11,7 +11,7 @@
  */
 import { Fragment } from "react";
 import { Document, Image, Page, Path, renderToBuffer, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
-import type { ContractView, PaymentRow } from "~/lib/contracts";
+import { datesText, dueText, numberedTerms, tradePartnerTexts, type ContractView } from "~/lib/contracts";
 import { formatCents } from "~/lib/money";
 import { contactLines, FONTS, optionScope, mapTexts, PAPER, printableModel, printableText, registerFonts, type OptionScope, type PdfBrand } from "~/lib/proposal-pdf.server";
 import { fitSignature } from "~/lib/signature-path";
@@ -69,7 +69,6 @@ function format(iso: string, timeZone: string, options: Intl.DateTimeFormatOptio
   return new Intl.DateTimeFormat("en-US", { timeZone, ...options }).format(new Date(iso)).replace(/\u202f/g, " ");
 }
 const DAY: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" };
-const companyDay = (day: string) => format(`${day}T12:00:00Z`, "UTC", DAY);
 
 /** "Eastern" for America/New_York; a zone with no such name keeps the one it has. */
 function zoneName(iso: string, timeZone: string): string {
@@ -103,18 +102,6 @@ export function describeBrowser(userAgent: string | null): string | null {
   return browser === undefined || device === undefined ? userAgent.slice(0, 80) : `${browser} on ${device}`;
 }
 
-function dueText(row: PaymentRow): string {
-  if (row.dueKind === "on_date" && row.dueOn !== null) return companyDay(row.dueOn);
-  if (row.dueKind === "at_stage" && row.stage !== null) return row.stage;
-  return "On signing";
-}
-
-function datesNote(view: ContractView): string | null {
-  const start = view.startOn === null ? null : `starts about ${companyDay(view.startOn)}`;
-  const finish = view.finishOn === null ? null : `finishes about ${companyDay(view.finishOn)}`;
-  return start === null && finish === null ? null : `Work ${[start, finish].filter((v) => v !== null).join(" and ")}.`;
-}
-
 /** The homeowners in the order the contract names them, then the owner; throws when anyone hasn't signed. */
 function inPartyOrder(view: ContractView, signers: ContractPdfSigner[]): ContractPdfSigner[] {
   const homeowners = view.parties.homeowners.map((h) => {
@@ -136,7 +123,7 @@ function buildModel(view: ContractView, brand: PdfBrand, state: ContractPdfState
   const zone = brand.timezone;
   const signed = state.signing === null ? null : inPartyOrder(view, state.signing.signers);
   const heading = `${view.title} · revision ${String(view.revision)}`;
-  const terms = view.warrantyTerms === null ? view.terms : [...view.terms, { key: "warranty", title: "Warranty", text: view.warrantyTerms, initial: false }];
+  const terms = numberedTerms(view);
   const caption = (role: "homeowner" | "owner", name: string) => (role === "homeowner" ? `${name} · homeowner` : `${name} · for ${company.legalName}`);
 
   /** "DM · § 2, § 3": each different set of initials with the sections it is on. */
@@ -198,12 +185,12 @@ function buildModel(view: ContractView, brand: PdfBrand, state: ContractPdfState
     exclusions: view.exclusions,
     payments: view.schedule.map((r) => ({ name: r.name, due: dueText(r), amount: formatCents(r.amountCents) })),
     notes: [
-      datesNote(view),
-      ...view.tradePartners.map((t) => (t.trade === "" ? `${t.name} is a trade partner on this job.` : `${t.trade} by ${t.name}.`)),
+      datesText(view),
+      ...tradePartnerTexts(view),
       view.paymentTerms,
     ].filter((v): v is string => v !== null),
-    terms: terms.map((t, i) => ({
-      heading: `${String(i + 1)} · ${t.title}`,
+    terms: terms.map((t) => ({
+      heading: t.heading,
       text: t.text,
       initials: t.initial ? homeowners.map((_, at) => signed?.[at]?.initials[t.key] ?? "") : null,
     })),

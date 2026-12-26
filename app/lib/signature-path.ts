@@ -60,3 +60,46 @@ export function fitSignature(path: string, width: number, height: number): strin
   const place = (n: number, i: number) => (i % 2 === 0 ? 1 + (n - left) * scale : drop + (n - top) * scale).toFixed(2);
   return segments.map((s) => `${s.command}${s.points.map(place).join(" ")}`).join("");
 }
+
+export type Point = { x: number; y: number };
+export type Stroke = Point[];
+
+/** The longest drawing Postgres stores (sign_document). */
+export const DRAWING_MAX = 20000;
+/** Ink, in CSS pixels, below which a drawing is a tap or a slip rather than a signature. */
+const MIN_INK = 30;
+
+const num = (n: number) => String(Math.round(n * 10) / 10);
+
+function strokePath(stroke: Stroke, every: number): string {
+  const [first] = stroke;
+  if (first === undefined) return "";
+  const rest = stroke.slice(1).filter((_, i, all) => i % every === 0 || i === all.length - 1);
+  const line = rest.length === 0 ? [{ x: first.x + 0.5, y: first.y }] : rest;
+  return `M${num(first.x)} ${num(first.y)}${line.map((p) => `L${num(p.x)} ${num(p.y)}`).join("")}`;
+}
+
+/**
+ * What was drawn on the pad as path data. A drawing too long to store keeps every stroke and thins the points along
+ * them; past that (thousands of taps), the last strokes go.
+ */
+export function strokesToPath(strokes: Stroke[]): string {
+  let path = "";
+  for (let every = 1; every <= 1024; every *= 2) {
+    path = strokes.map((s) => strokePath(s, every)).join("");
+    if (path.length <= DRAWING_MAX) return path;
+  }
+  return path.slice(0, path.lastIndexOf("M", DRAWING_MAX - 1));
+}
+
+/** Whether enough was drawn to be a signature. */
+export function hasInk(strokes: Stroke[]): boolean {
+  let ink = 0;
+  for (const s of strokes) {
+    s.forEach((p, i) => {
+      const before = s[i - 1];
+      if (before !== undefined) ink += Math.hypot(p.x - before.x, p.y - before.y);
+    });
+  }
+  return ink >= MIN_INK;
+}

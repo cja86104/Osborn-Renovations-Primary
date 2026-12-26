@@ -113,6 +113,8 @@
     --color-paper-deep: var(--cc-raised);
     /* Errors use the spec's dark-theme alert color (overdue text); the light-theme red is unreadable on navy. */
     --color-danger: #f2a66a;
+    /* Signed, accepted and saved: the mockups' light green; the daylight green is unreadable on navy. */
+    --color-success: #8fbf8a;
     background: var(--color-paper);
     color: var(--color-ink);
   }

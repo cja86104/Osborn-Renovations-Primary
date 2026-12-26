@@ -28,7 +28,7 @@ import { normalizeId } from "~/lib/ids";
 import { charCount } from "~/lib/jobs";
 import { PRICE_VIEWS } from "~/lib/proposals";
 import { loadPdfBrand, requestIp } from "~/lib/proposals.server";
-import { fitSignature } from "~/lib/signature-path";
+import { DRAWING_MAX, fitSignature } from "~/lib/signature-path";
 import { createSupabaseAdminClient, createSupabaseAnonClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
 
 // ───────────────────────── Errors ─────────────────────────
@@ -168,7 +168,6 @@ export const cancelSchema = z.object({
 const NAME = "Type your full name to sign.";
 const INITIALS = "Initial every marked section with 1 to 4 letters.";
 const DRAW = "Draw your signature in the box.";
-const DRAWING_MAX = 20000;
 
 /** A signature. The drawing must be one the PDF can draw: Postgres checks only its characters. */
 export const signSchema = z
@@ -582,7 +581,7 @@ const KEY = /^[0-9a-f]{64}$/;
  * What a signing link's page shows before anyone is signed in: its address, who signs and the contract's title. Read
  * with the secret key on the server only, as findProposalByKey does; null for an unknown key.
  */
-export async function findSigningRequestByKey(key: string): Promise<{ email: string; signerName: string; title: string } | null> {
+export async function findSigningRequestByKey(key: string): Promise<{ email: string; signerName: string; title: string; address: string | null } | null> {
   if (!KEY.test(key)) return null;
   const admin = createSupabaseAdminClient();
   const request = await admin.from("signing_requests").select("document_id, signer_email, signer_name").eq("link_key", key).eq("document_kind", "contract").maybeSingle();
@@ -591,8 +590,8 @@ export async function findSigningRequestByKey(key: string): Promise<{ email: str
   const revision = await admin.from("contract_revisions").select("document").eq("id", request.data.document_id).maybeSingle();
   if (revision.error !== null) throw revision.error;
   if (revision.data === null) return null;
-  const { title } = z.object({ title: z.string() }).parse(revision.data.document);
-  return { email: request.data.signer_email, signerName: request.data.signer_name ?? "", title };
+  const { title, address } = z.object({ title: z.string(), address: z.string().nullish() }).parse(revision.data.document);
+  return { email: request.data.signer_email, signerName: request.data.signer_name ?? "", title, address: address ?? null };
 }
 
 /**
@@ -627,7 +626,7 @@ const signerSchema = z.object({
 });
 
 /** The contract a request is for, as its signer reads it: the homeowner whose link it was, or an owner countersigning. */
-export async function loadContractForSigner(ctx: ServerCtx, requestId: string): Promise<SignerContract> {
+export async function loadContractForSigner(ctx: Pick<ServerCtx, "supabase">, requestId: string): Promise<SignerContract> {
   const { data, error } = await ctx.supabase.rpc("contract_for_signer", { p_request: mustId(requestId) });
   if (error !== null) fail(error);
   const s = signerSchema.parse(data);
@@ -650,6 +649,20 @@ export async function loadContractForSigner(ctx: ServerCtx, requestId: string): 
     },
     signers: s.signers.map((x) => ({ name: x.name, role: x.role, status: x.status, signedAt: x.signed_at })),
   };
+}
+
+/**
+ * The contract a homeowner's page is about: the request in the address when it is one of this contract's (a link to a
+ * replaced or withdrawn revision), else their request on the current revision. Null when they sign neither.
+ */
+export async function contractForPage(ctx: ServerCtx, contractId: string, requestId: string | null): Promise<SignerContract | null> {
+  const contract = normalizeId(contractId);
+  if (contract === null) return null;
+  const asked = requestId === null ? null : normalizeId(requestId);
+  const request = asked ?? (await myContracts(ctx)).find((c) => c.contractId === contract)?.requestId;
+  if (request === undefined) return null;
+  const found = await loadContractForSigner(ctx, request);
+  return found.contractId === contract ? found : null;
 }
 
 export async function recordContractOpen(ctx: ServerCtx, requestId: string): Promise<void> {

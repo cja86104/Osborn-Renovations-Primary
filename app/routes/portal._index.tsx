@@ -5,11 +5,15 @@ import { ContactOfficePanel } from "~/components/shell/ContactOfficePanel";
 import { NotificationsPanel } from "~/components/shell/NotificationsPanel";
 import { requireArea } from "~/lib/auth/area-guard.server";
 import { getBrand } from "~/lib/brand.server";
+import type { MyContract } from "~/lib/contracts";
+import { myContracts } from "~/lib/contracts.server";
+import { formatDate } from "~/lib/clock";
 import { latestNotifications } from "~/lib/notifications.server";
 import { pickJob } from "~/lib/portal";
 import type { MyProposal } from "~/lib/proposals";
 import { myProposals } from "~/lib/proposals.server";
 import { jobParam } from "~/lib/search-params";
+import { cn } from "~/lib/utils";
 import type { Route } from "./+types/portal._index";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -20,12 +24,13 @@ export async function loader({ request }: Route.LoaderArgs) {
   const session = await requireArea(request, "portal");
   const requested = jobParam(new URL(request.url));
   // RLS limits jobs to the ones this homeowner is a member of.
-  const [jobs, brand, latest, proposals] = await Promise.all([
+  const [jobs, brand, latest, proposals, contracts] = await Promise.all([
     // Work details only: crew notes are never read for a homeowner (0033 keeps them out in Postgres too).
     session.supabase.from("jobs").select("id, name, status, created_at, work_details").order("created_at", { ascending: false }),
     getBrand(session.supabase),
     latestNotifications(session, 3),
     myProposals(session),
+    myContracts(session),
   ]);
   if (jobs.error !== null) throw jobs.error;
   if (brand === null) throw data("The company isn't set up yet.", { status: 503, headers: session.headers });
@@ -37,6 +42,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       projects: jobs.data.map((j) => ({ id: j.id, name: j.name })),
       latest,
       proposals,
+      contracts,
     },
     { headers: session.headers },
   );
@@ -68,6 +74,46 @@ function ProposalsPanel({ proposals }: { proposals: MyProposal[] }) {
                   {new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${p.expiresOn}T12:00:00Z`))}
                 </span>
                 {tag.needsYou && <span className="text-[13px] text-accent">Review and choose →</span>}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
+
+function contractTag(c: MyContract): { label: string; tone: "act" | "done" | "quiet" } {
+  if (c.status === "sent" && c.requestStatus === "pending") return { label: "Sign now", tone: "act" };
+  if (c.status === "cancelled") return { label: "Cancelled", tone: "quiet" };
+  if (c.status === "executed") return { label: "Signed", tone: "done" };
+  return { label: "You signed", tone: "quiet" };
+}
+
+/** Your contracts (Phase 4, locked mockup SignStates): each with its state; one waiting for them says Sign now. */
+function ContractsPanel({ contracts, timeZone }: { contracts: MyContract[]; timeZone: string }) {
+  return (
+    <Panel title="Your contracts" headingId="your-contracts">
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {contracts.map((c) => {
+          const tag = contractTag(c);
+          return (
+            <li key={c.contractId}>
+              <Link to={`/portal/contracts/${c.contractId}`} className="flex min-h-11 items-center justify-between gap-3 border border-line-strong p-3 text-ink no-underline">
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-base font-semibold [overflow-wrap:anywhere]">{c.title}</span>
+                  <span className="tabular font-hud text-xs text-ink-muted">
+                    {c.status === "executed" ? "Signed by everyone" : `Revision ${String(c.revision)} · sent ${formatDate(new Date(c.sentAt), timeZone)}`}
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    "hud shrink-0 px-1.5 py-0.5 text-[10px]",
+                    tag.tone === "act" ? "bg-accent text-accent-ink" : tag.tone === "done" ? "bg-success text-paper" : "border border-line text-ink-muted",
+                  )}
+                >
+                  {tag.label}
+                </span>
               </Link>
             </li>
           );
@@ -109,20 +155,21 @@ function ProjectSwitcher({ projects, current }: { projects: { id: string; name: 
 }
 
 export default function HomeownerHome({ loaderData }: Route.ComponentProps) {
-  const { brand, job, projects, latest, proposals } = loaderData;
+  const { brand, job, projects, latest, proposals, contracts } = loaderData;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-3">
           <h1 className="m-0 font-heading text-4xl leading-tight font-semibold text-ink lg:text-6xl">{job === null ? "Welcome" : job.name}</h1>
           {job === null ? (
-            proposals.length === 0 && <p className="m-0 text-lg text-ink-muted">The office will add your project here.</p>
+            proposals.length === 0 && contracts.length === 0 && <p className="m-0 text-lg text-ink-muted">The office will add your project here.</p>
           ) : (
             <StatusBadge status={job.status} className="self-start" />
           )}
         </div>
         {job !== null && projects.length > 1 && <ProjectSwitcher key={job.id} projects={projects} current={job.id} />}
       </div>
+      {contracts.length > 0 && <ContractsPanel contracts={contracts} timeZone={brand.timeZone} />}
       {job === null && proposals.length > 0 && <ProposalsPanel proposals={proposals} />}
       {job !== null && job.workDetails !== null && (
         <Panel title="Work details">
