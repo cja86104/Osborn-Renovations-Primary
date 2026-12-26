@@ -186,6 +186,10 @@ describe("notificationDefaultsSchema", () => {
       proposal_declined: { inApp: false, email: false },
       proposal_question: { inApp: false, email: false },
       proposal_stale_attempt: { inApp: false, email: false },
+      contract_opened: { inApp: false, email: false },
+      contract_signed: { inApp: false, email: false },
+      contract_ready_to_countersign: { inApp: false, email: false },
+      contract_executed: { inApp: false, email: false },
     });
   });
 });

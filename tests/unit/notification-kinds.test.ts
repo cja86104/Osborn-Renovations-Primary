@@ -23,6 +23,10 @@ describe("notification kinds", () => {
       proposal_declined: ["owner", "office"],
       proposal_question: ["owner", "office"],
       proposal_stale_attempt: ["owner", "office"],
+      contract_opened: ["owner", "office"],
+      contract_signed: ["owner", "office"],
+      contract_ready_to_countersign: ["owner"],
+      contract_executed: ["owner", "office"],
     });
   });
 
@@ -36,5 +40,9 @@ describe("notification kinds", () => {
     expect(labels.proposal_declined).toBe("When a homeowner declines a proposal");
     expect(labels.proposal_question).toBe("When a homeowner asks about a proposal");
     expect(labels.proposal_stale_attempt).toBe("When a homeowner tries to act on an old proposal");
+    expect(labels.contract_opened).toBe("When a homeowner opens a contract");
+    expect(labels.contract_signed).toBe("When a homeowner signs a contract");
+    expect(labels.contract_ready_to_countersign).toBe("When a contract is ready to countersign");
+    expect(labels.contract_executed).toBe("When a contract is executed");
   });
 });

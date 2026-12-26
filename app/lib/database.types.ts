@@ -153,6 +153,76 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"contract_payment_items": {
+                  Row: {
+                    "amount_cents": number,"due_kind": string,"due_on": string | null,"name": string,"revision_id": string,"sort": number,"stage": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"due_kind": string,"due_on"?: string | null,"name": string,"revision_id": string,"sort": number,"stage"?: string | null
+                  }
+                  Update: {
+                    "amount_cents"?: number,"due_kind"?: string,"due_on"?: string | null,"name"?: string,"revision_id"?: string,"sort"?: number,"stage"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "contract_payment_items_revision_id_fkey"
+      columns: ["revision_id"]
+isOneToOne: false
+      referencedRelation: "contract_revisions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"contract_revisions": {
+                  Row: {
+                    "contract_id": string,"created_at": string,"document": NonNullable<Json>,"executed_at": string | null,"executed_pdf_file_id": string | null,"executed_sha256": string | null,"finish_on": string | null,"id": string,"in_person_at": string | null,"in_person_by": string | null,"include_insurance": boolean,"number": number,"picks": NonNullable<Json>,"price_view": string,"proposal_id": string | null,"section_prices": NonNullable<Json>,"sent_at": string | null,"sent_by": string | null,"sent_pdf_file_id": string | null,"sent_sha256": string | null,"signers": NonNullable<Json>,"source_kind": string,"start_on": string | null,"status": string,"template_version_id": string,"total_cents": number,"version_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contract_id": string,"created_at"?: string,"document": NonNullable<Json>,"executed_at"?: string | null,"executed_pdf_file_id"?: string | null,"executed_sha256"?: string | null,"finish_on"?: string | null,"id"?: string,"in_person_at"?: string | null,"in_person_by"?: string | null,"include_insurance": boolean,"number": number,"picks": NonNullable<Json>,"price_view": string,"proposal_id"?: string | null,"section_prices": NonNullable<Json>,"sent_at"?: string | null,"sent_by"?: string | null,"sent_pdf_file_id"?: string | null,"sent_sha256"?: string | null,"signers": NonNullable<Json>,"source_kind": string,"start_on"?: string | null,"status"?: string,"template_version_id": string,"total_cents": number,"version_id": string
+                  }
+                  Update: {
+                    "contract_id"?: string,"created_at"?: string,"document"?: NonNullable<Json>,"executed_at"?: string | null,"executed_pdf_file_id"?: string | null,"executed_sha256"?: string | null,"finish_on"?: string | null,"id"?: string,"in_person_at"?: string | null,"in_person_by"?: string | null,"include_insurance"?: boolean,"number"?: number,"picks"?: NonNullable<Json>,"price_view"?: string,"proposal_id"?: string | null,"section_prices"?: NonNullable<Json>,"sent_at"?: string | null,"sent_by"?: string | null,"sent_pdf_file_id"?: string | null,"sent_sha256"?: string | null,"signers"?: NonNullable<Json>,"source_kind"?: string,"start_on"?: string | null,"status"?: string,"template_version_id"?: string,"total_cents"?: number,"version_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "contract_revisions_contract_id_fkey"
+      columns: ["contract_id"]
+isOneToOne: false
+      referencedRelation: "contracts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contract_revisions_executed_pdf_file_id_fkey"
+      columns: ["executed_pdf_file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contract_revisions_proposal_id_fkey"
+      columns: ["proposal_id"]
+isOneToOne: false
+      referencedRelation: "proposals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contract_revisions_sent_pdf_file_id_fkey"
+      columns: ["sent_pdf_file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contract_revisions_template_version_id_fkey"
+      columns: ["template_version_id"]
+isOneToOne: false
+      referencedRelation: "contract_template_versions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contract_revisions_version_id_fkey"
+      columns: ["version_id"]
+isOneToOne: false
+      referencedRelation: "estimate_versions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"contract_template_versions": {
                   Row: {
                     "id": string,"number": number,"saved_at": string,"saved_by": string | null,"sections": NonNullable<Json>
@@ -166,6 +236,32 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"contracts": {
+                  Row: {
+                    "cancel_agreed_by": string | null,"cancel_reason": string | null,"cancel_settlement": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"created_at": string,"created_by": string | null,"current_revision_id": string | null,"draft": NonNullable<Json>,"draft_saved_at": string | null,"draft_saved_by": string | null,"email_held_at": string | null,"email_queued_at": string | null,"executed_at": string | null,"id": string,"job_id": string,"status": string,"withdrawn_at": string | null,"withdrawn_by": string | null,"withdrawn_reason": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancel_agreed_by"?: string | null,"cancel_reason"?: string | null,"cancel_settlement"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"current_revision_id"?: string | null,"draft"?: NonNullable<Json>,"draft_saved_at"?: string | null,"draft_saved_by"?: string | null,"email_held_at"?: string | null,"email_queued_at"?: string | null,"executed_at"?: string | null,"id"?: string,"job_id": string,"status"?: string,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null,"withdrawn_reason"?: string | null
+                  }
+                  Update: {
+                    "cancel_agreed_by"?: string | null,"cancel_reason"?: string | null,"cancel_settlement"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"current_revision_id"?: string | null,"draft"?: NonNullable<Json>,"draft_saved_at"?: string | null,"draft_saved_by"?: string | null,"email_held_at"?: string | null,"email_queued_at"?: string | null,"executed_at"?: string | null,"id"?: string,"job_id"?: string,"status"?: string,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null,"withdrawn_reason"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "contracts_current_revision_fk"
+      columns: ["current_revision_id"]
+isOneToOne: false
+      referencedRelation: "contract_revisions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contracts_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"cost_codes": {
                   Row: {
@@ -214,6 +310,26 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"document_deliveries": {
+                  Row: {
+                    "attempts": number,"channel": string,"created_at": string,"document_id": string,"document_kind": string,"file_id": string | null,"file_sha256": string,"id": string,"last_error": string | null,"recipient_email": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"channel": string,"created_at"?: string,"document_id": string,"document_kind": string,"file_id"?: string | null,"file_sha256": string,"id"?: string,"last_error"?: string | null,"recipient_email": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "attempts"?: number,"channel"?: string,"created_at"?: string,"document_id"?: string,"document_kind"?: string,"file_id"?: string | null,"file_sha256"?: string,"id"?: string,"last_error"?: string | null,"recipient_email"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "document_deliveries_file_id_fkey"
+      columns: ["file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"estimate_lines": {
                   Row: {
@@ -939,6 +1055,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"signatures": {
+                  Row: {
+                    "agreed_at": string,"document_sha256": string,"drawing": string | null,"initials": NonNullable<Json>,"ip": string | null,"method": string,"request_id": string,"signed_at": string,"typed_name": string,"user_agent": string | null,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agreed_at": string,"document_sha256": string,"drawing"?: string | null,"initials"?: NonNullable<Json>,"ip"?: string | null,"method": string,"request_id": string,"signed_at"?: string,"typed_name": string,"user_agent"?: string | null,"user_id"?: string | null
+                  }
+                  Update: {
+                    "agreed_at"?: string,"document_sha256"?: string,"drawing"?: string | null,"initials"?: NonNullable<Json>,"ip"?: string | null,"method"?: string,"request_id"?: string,"signed_at"?: string,"typed_name"?: string,"user_agent"?: string | null,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "signatures_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: true
+      referencedRelation: "signing_requests"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"signing_requests": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"document_file_id": string | null,"document_id": string,"document_kind": string,"document_sha256": string,"id": string,"initials_required": (string)[],"link_key": string | null,"opened_at": string | null,"signer_email": string | null,"signer_name": string | null,"signer_order": number,"signer_role": string,"status": string,"user_id": string | null,"void_reason": string | null,"voided_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"document_file_id"?: string | null,"document_id": string,"document_kind": string,"document_sha256": string,"id"?: string,"initials_required"?: (string)[],"link_key"?: string | null,"opened_at"?: string | null,"signer_email"?: string | null,"signer_name"?: string | null,"signer_order": number,"signer_role": string,"status"?: string,"user_id"?: string | null,"void_reason"?: string | null,"voided_at"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"document_file_id"?: string | null,"document_id"?: string,"document_kind"?: string,"document_sha256"?: string,"id"?: string,"initials_required"?: (string)[],"link_key"?: string | null,"opened_at"?: string | null,"signer_email"?: string | null,"signer_name"?: string | null,"signer_order"?: number,"signer_role"?: string,"status"?: string,"user_id"?: string | null,"void_reason"?: string | null,"voided_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "signing_requests_document_file_id_fkey"
+      columns: ["document_file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "signing_requests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"site_visits": {
                   Row: {
                     "created_at": string,"created_by": string | null,"duration_minutes": number,"id": string,"lead_id": string,"notes": string | null,"starts_at": string,"status": string,"updated_at": string
@@ -1090,6 +1252,9 @@ isOneToOne: false
 "can_write_object":
 { Args: { "p_bucket": string,"p_name": string }; Returns: boolean
                            },
+"cancel_contract":
+{ Args: { "p_agreed_by": string,"p_contract": string,"p_reason": string,"p_settlement"?: string }; Returns: undefined
+                           },
 "check_pay":
 { Args: { "p_amount_cents": number,"p_type": string }; Returns: undefined
                            },
@@ -1123,8 +1288,23 @@ isOneToOne: false
 "company_today":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"contract_billing_open":
+{ Args: { "p_job": string }; Returns: boolean
+                           },
+"contract_card":
+{ Args: { "p_job": string }; Returns: Json
+                           },
+"contract_draft_date":
+{ Args: { "p": Json,"p_label": string }; Returns: string
+                           },
+"contract_for_signer":
+{ Args: { "p_request": string }; Returns: Json
+                           },
 "contract_template_sections":
 { Args: { "p_sections": Json }; Returns: Json
+                           },
+"contracts_awaiting_execution":
+{ Args: Record<PropertyKey, never>; Returns: string[]
                            },
 "copy_version_to_draft":
 { Args: { "p_expected": string,"p_version": string }; Returns: string
@@ -1161,6 +1341,9 @@ isOneToOne: false
                            },
 "delete_job":
 { Args: { "p_job": string }; Returns: undefined
+                           },
+"discard_contract_revision":
+{ Args: { "p_revision": string }; Returns: undefined
                            },
 "discard_proposal":
 { Args: { "p_proposal": string }; Returns: undefined
@@ -1237,6 +1420,12 @@ isOneToOne: false
 "file_id_from_object_name":
 { Args: { "p_name": string }; Returns: string
                            },
+"finish_contract_execution":
+{ Args: { "p_pdf_file": string,"p_revision": string,"p_sha256": string }; Returns: boolean
+                           },
+"finish_contract_send":
+{ Args: { "p_pdf_file": string,"p_revision": string,"p_sha256": string }; Returns: Json
+                           },
 "finish_proposal":
 { Args: { "p_pdf_file": string,"p_proposal": string }; Returns: string
                            },
@@ -1307,6 +1496,35 @@ isOneToOne: false
 "lock_active_owners":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"lock_contract":
+{ Args: { "p_contract": string }; Returns: {
+              "cancel_agreed_by": string | null,
+"cancel_reason": string | null,
+"cancel_settlement": string | null,
+"cancelled_at": string | null,
+"cancelled_by": string | null,
+"created_at": string,
+"created_by": string | null,
+"current_revision_id": string | null,
+"draft": NonNullable<Json>,
+"draft_saved_at": string | null,
+"draft_saved_by": string | null,
+"email_held_at": string | null,
+"email_queued_at": string | null,
+"executed_at": string | null,
+"id": string,
+"job_id": string,
+"status": string,
+"withdrawn_at": string | null,
+"withdrawn_by": string | null,
+"withdrawn_reason": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "contracts"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "lock_open_lead":
 { Args: { "p_lead": string }; Returns: {
               "created_at": string,
@@ -1387,6 +1605,11 @@ isOneToOne: false
               "display_name": string,"id": string,"role": Database["public"]['Enums']["app_role"],"status": Database["public"]['Enums']["user_status"],"sub_company_id": string,"sub_company_removed": boolean
             }[]
                            },
+"my_contracts":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "contract_id": string,"request_id": string,"request_status": string,"revision": number,"sent_at": string,"signed_at": string,"status": string,"title": string
+            }[]
+                           },
 "my_notification_prefs":
 { Args: { "p_kinds": (string)[] }; Returns: {
               "email": boolean,"in_app": boolean,"kind": string
@@ -1445,8 +1668,41 @@ isOneToOne: false
 "notify":
 { Args: { "p_body": string,"p_entity_id": string,"p_entity_type": string,"p_kind": string,"p_link": string,"p_recipient": string,"p_title": string }; Returns: string
                            },
+"notify_contract_staff":
+{ Args: { "p_contract": string,"p_job": string,"p_kind": string,"p_title": string,"p_with_office": boolean }; Returns: undefined
+                           },
 "notify_org_staff":
 { Args: { "p_entity_id": string,"p_entity_type": string,"p_kind": string,"p_link": string,"p_title": string }; Returns: undefined
+                           },
+"open_signing_requests":
+{ Args: { "p_document": string,"p_file": string,"p_initials": (string)[],"p_kind": string,"p_sha256": string,"p_signers": Json }; Returns: {
+              "created_at": string,
+"created_by": string | null,
+"document_file_id": string | null,
+"document_id": string,
+"document_kind": string,
+"document_sha256": string,
+"id": string,
+"initials_required": (string)[],
+"link_key": string | null,
+"opened_at": string | null,
+"signer_email": string | null,
+"signer_name": string | null,
+"signer_order": number,
+"signer_role": string,
+"status": string,
+"user_id": string | null,
+"void_reason": string | null,
+"voided_at": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "signing_requests"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"prepare_contract":
+{ Args: { "p_contract": string }; Returns: string
                            },
 "prepare_proposal":
 { Args: { "p_email": string,"p_expires_on"?: string,"p_payment_schedule"?: string,"p_price_view"?: string,"p_timing"?: string,"p_version": string }; Returns: string
@@ -1484,6 +1740,12 @@ isOneToOne: false
 "public_site_path":
 { Args: { "p_file": string }; Returns: string
                            },
+"queue_contract_executed_emails":
+{ Args: { "p_contract": string }; Returns: number
+                           },
+"queue_contract_signing_emails":
+{ Args: { "p_contract": string }; Returns: number
+                           },
 "queue_homeowner_message":
 { Args: { "p_extra": Json,"p_key": string,"p_lead": string,"p_template": string }; Returns: number
                            },
@@ -1499,6 +1761,9 @@ isOneToOne: false
 "record_proposal_open":
 { Args: { "p_proposal": string }; Returns: undefined
                            },
+"record_signing_open":
+{ Args: { "p_request": string }; Returns: boolean
+                           },
 "record_stale_attempt":
 { Args: { "v": Omit<Database["public"]['Tables']["proposals"]['Row'], Database["public"]['Tables']["proposals"]['ComputedFields']> }; Returns: undefined
                            },
@@ -1507,6 +1772,9 @@ isOneToOne: false
                            },
 "redeem_proposal_link":
 { Args: { "p_key": string }; Returns: string
+                           },
+"redeem_signing_link":
+{ Args: { "p_key": string }; Returns: Json
                            },
 "release_held_invite":
 { Args: { "p_lead": string,"p_token": string }; Returns: string
@@ -1544,6 +1812,9 @@ isOneToOne: false
 "save_assembly":
 { Args: { "p_assembly"?: Json,"p_id"?: string,"p_items"?: Json }; Returns: string
                            },
+"save_contract_draft":
+{ Args: { "p_draft": Json,"p_job": string }; Returns: string
+                           },
 "save_contract_template":
 { Args: { "p_sections": Json }; Returns: number
                            },
@@ -1567,6 +1838,9 @@ isOneToOne: false
                            },
 "save_trade_partner":
 { Args: { "p_company"?: string,"p_details"?: Json,"p_name"?: string,"p_notes"?: string,"p_trade"?: string }; Returns: string
+                           },
+"send_contract_emails":
+{ Args: { "p_contract": string }; Returns: number
                            },
 "send_job_invite":
 { Args: { "p_job": string,"p_token": string }; Returns: string
@@ -1613,6 +1887,12 @@ isOneToOne: false
 "shares_job_with":
 { Args: { "p_user": string }; Returns: boolean
                            },
+"sign_document":
+{ Args: { "p_drawing"?: string,"p_initials"?: Json,"p_ip"?: string,"p_method": string,"p_request": string,"p_sha256": string,"p_typed_name": string,"p_user_agent"?: string }; Returns: Json
+                           },
+"signing_document_event":
+{ Args: { "p_document": string,"p_event": string,"p_kind": string,"p_request": string }; Returns: undefined
+                           },
 "staff_never_signed_in":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
@@ -1639,8 +1919,14 @@ isOneToOne: false
 "visit_message_details":
 { Args: { "p_visit": string }; Returns: Json
                            },
+"void_signing_requests":
+{ Args: { "p_document": string,"p_kind": string,"p_reason": string }; Returns: number
+                           },
 "win_lead":
 { Args: { "p_in_person"?: Json,"p_invite_email"?: string,"p_invite_token"?: string,"p_job_name": string,"p_lead": string }; Returns: string
+                           },
+"withdraw_contract":
+{ Args: { "p_contract": string,"p_reason": string }; Returns: undefined
                            },
 "withdraw_proposal":
 { Args: { "p_proposal": string }; Returns: undefined
