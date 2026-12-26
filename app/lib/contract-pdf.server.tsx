@@ -13,7 +13,7 @@ import { Fragment } from "react";
 import { Document, Image, Page, Path, renderToBuffer, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import type { ContractView, PaymentRow } from "~/lib/contracts";
 import { formatCents } from "~/lib/money";
-import { contactLines, FONTS, optionScope, PAPER, printableText, registerFonts, unprintableCharacters, type OptionScope, type PdfBrand } from "~/lib/proposal-pdf.server";
+import { contactLines, FONTS, optionScope, mapTexts, PAPER, printableModel, printableText, registerFonts, type OptionScope, type PdfBrand } from "~/lib/proposal-pdf.server";
 import { fitSignature } from "~/lib/signature-path";
 import { accentOnLight, brandShades } from "~/lib/theme/brand";
 
@@ -127,16 +127,8 @@ function inPartyOrder(view: ContractView, signers: ContractPdfSigner[]): Contrac
   return [...homeowners, owner];
 }
 
-/** The same value with every text in it made printable (printableText). */
-function printable<T>(value: T): T {
-  if (typeof value === "string") return printableText(value) as T;
-  if (Array.isArray(value)) return value.map((v: unknown) => printable(v)) as T;
-  if (value !== null && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]: [string, unknown]) => [k, printable(v)])) as T;
-  return value;
-}
-
 export function contractPdfModel(view: ContractView, brand: PdfBrand, state: ContractPdfState): ContractPdfModel {
-  return printable(buildModel(view, brand, state));
+  return mapTexts(buildModel(view, brand, state), printableText);
 }
 
 function buildModel(view: ContractView, brand: PdfBrand, state: ContractPdfState): ContractPdfModel {
@@ -576,32 +568,9 @@ function ContractDocument({ model: m, brand }: { model: ContractPdfModel; brand:
   );
 }
 
-/** The contract holds characters the brand fonts can't draw; printing it would put other letters in their place. */
-export class UnprintableContractError extends Error {
-  override name = "UnprintableContractError";
-  constructor(readonly characters: string[]) {
-    super(`The PDF can't print these characters: ${characters.join(" ")}`);
-  }
-}
-
-/** Signer names, signatures and browsers come after the contract was checked: a character with no glyph becomes "?". */
-async function printableSigner(signer: ContractPdfSigner): Promise<ContractPdfSigner> {
-  const missing = await unprintableCharacters([signer.name, signer.typedName, signer.userAgent ?? ""]);
-  const clean = (text: string) => missing.reduce((t, c) => t.replaceAll(c, "?"), printableText(text));
-  return { ...signer, name: clean(signer.name), typedName: clean(signer.typedName), userAgent: signer.userAgent === null ? null : clean(signer.userAgent) };
-}
-
-/**
- * The contract as a PDF file: as sent, or executed. A contract with a character the fonts can't draw is refused as
- * sent (UnprintableContractError), so nobody signs a page that says something else; the executed copy always prints.
- */
+/** The contract as a PDF file: as sent, or executed. */
 export async function renderContractPdf(view: ContractView, brand: PdfBrand, state: ContractPdfState): Promise<Uint8Array> {
-  if (state.signing === null) {
-    const missing = await unprintableCharacters(contractPdfText(view, brand, state));
-    if (missing.length > 0) throw new UnprintableContractError(missing);
-  }
-  const signing = state.signing === null ? null : { signers: await Promise.all(state.signing.signers.map(printableSigner)) };
-  const model = contractPdfModel(view, brand, { ...state, signing });
   registerFonts();
+  const model = await printableModel(contractPdfModel(view, brand, state));
   return new Uint8Array(await renderToBuffer(<ContractDocument model={model} brand={brand} />));
 }

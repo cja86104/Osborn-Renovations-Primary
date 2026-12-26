@@ -160,9 +160,13 @@ export async function sendProposalWith(ports: SendPorts, input: SendProposalInpu
   }
 }
 
-/** The company's letterhead for the PDF; the logo is the light logo's derivative, as PNG (null when unset or unreadable). */
-export async function loadPdfBrand(ctx: ServerCtx): Promise<PdfBrand> {
-  const [c, pub] = await Promise.all([getCompanySettings(ctx), getCompanyPublic(ctx.supabase)]);
+/**
+ * The company's letterhead for the proposal and contract PDFs; the logo is the light logo's derivative, as PNG (null
+ * when unset or unreadable). `visitor` reads the public company details: with the secret key as `ctx`, pass the
+ * anonymous client, since 0017 lets visitors and signed-in people read them, not the secret key.
+ */
+export async function loadPdfBrand(ctx: Pick<ServerCtx, "supabase">, visitor: AppSupabaseClient = ctx.supabase): Promise<PdfBrand> {
+  const [c, pub] = await Promise.all([getCompanySettings(ctx), getCompanyPublic(visitor)]);
   const logoPath = pub?.logo_path ?? null;
   let logo: PdfBrand["logo"] = null;
   if (logoPath !== null) {
@@ -171,10 +175,10 @@ export async function loadPdfBrand(ctx: ServerCtx): Promise<PdfBrand> {
       try {
         logo = { data: new Uint8Array(await sharp(Buffer.from(await download.data.arrayBuffer())).png().toBuffer()), format: "png" };
       } catch (error) {
-        console.error("Proposal PDF: the logo couldn't be read; the company name is used instead.", error);
+        console.error("PDF letterhead: the logo couldn't be read; the company name is used instead.", error);
       }
     } else {
-      console.error("Proposal PDF: the logo couldn't be downloaded; the company name is used instead.", download.error.message);
+      console.error("PDF letterhead: the logo couldn't be downloaded; the company name is used instead.", download.error.message);
     }
   }
   const cityLine = [c.city, [c.region, c.postal_code].filter((v) => v !== null && v.trim() !== "").join(" ")]

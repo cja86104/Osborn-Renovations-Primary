@@ -31,6 +31,12 @@ describe("the proposal PDF (locked mockup Pdf.dc.html)", () => {
     expect(fonts(bytes)).toBeGreaterThan(fonts(plain));
   });
 
+  it("prints symbols such as ≤ and ☐ instead of another letter, and never fails on one it can't", async () => {
+    const pdf = Buffer.from(await renderProposalPdf(shapeProposalView({ ...raw("option_totals"), timing: "≤ 3 days ☐ 工" }), brand)).toString("latin1");
+    expect(pdf).toContain("NotoSansMath");
+    expect(pdf).toContain("NotoSansSymbols2");
+  });
+
   it("draws the sections, every option price, the totals, the schedule and the timing", () => {
     const lines = proposalPdfText(shapeProposalView(raw("option_totals")), brand);
     for (const expected of [

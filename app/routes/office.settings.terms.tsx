@@ -85,7 +85,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 const FIELDS = [
-  { name: "warrantyTerms", id: "warranty-terms", label: "Warranty terms", rows: 5, hint: "Printed as the contract's last section." },
+  { name: "warrantyTerms", id: "warranty-terms", label: "Warranty terms", rows: 5, hint: "Printed as the contract's last section. Homeowners initial it." },
   { name: "paymentTerms", id: "payment-terms", label: "Payment terms", rows: 4, hint: "Printed under the payment schedule." },
   { name: "depositRules", id: "deposit-rules", label: "Deposit rules", rows: 4, hint: "Shown to office beside the schedule on Prepare contract." },
 ] as const;

@@ -132,3 +132,111 @@ export function shapeContractView(raw: unknown): ContractView {
 export function initialKeys(view: ContractView): string[] {
   return view.terms.filter((t) => t.initial).map((t) => t.key);
 }
+
+export const CONTRACT_STATUSES = ["draft", "sent", "signed", "executed", "withdrawn", "cancelled"] as const;
+export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
+export const REQUEST_STATUSES = ["pending", "signed", "voided"] as const;
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+export type SignerRole = "homeowner" | "owner";
+
+/** Why a signature was refused (sign_document, 0044), and what the page says. */
+export const SIGN_REFUSALS = {
+  voided: "This contract was replaced or withdrawn, so it can't be signed.",
+  not_your_turn: "Every homeowner signs first. You can countersign after them.",
+  changed: "This contract changed since you opened it. Reload the page to read the current one.",
+} as const;
+export type SignRefusal = keyof typeof SIGN_REFUSALS;
+
+/** The Prepare form as it was last saved. */
+export type ContractDraft = {
+  /** Options agreed in person, for a job won with no proposal; null when the price is the accepted proposal's. */
+  source: { version: string; picks: Record<string, string> } | null;
+  schedule: PaymentRow[];
+  startOn: string | null;
+  finishOn: string | null;
+  signers: { name: string; email: string }[];
+  includeInsurance: boolean;
+  tradePartnerIds: string[];
+};
+
+/** The job panel's Contract card, and what Prepare contract starts from (contract_card, 0044). */
+export type ContractCard = {
+  customer: { name: string; email: string | null } | null;
+  proposal: {
+    id: string;
+    versionId: string;
+    versionNumber: number;
+    title: string;
+    totalCents: number;
+    priceView: PriceView;
+    picks: Record<string, string>;
+    acceptanceKind: "homeowner" | "in_person";
+    paymentSchedule: string | null;
+    timing: string | null;
+  } | null;
+  versions: { id: string; number: number; title: string; totalCents: number }[];
+  tradePartners: { id: string; name: string; trade: string | null }[];
+  insuranceSet: boolean;
+  depositRules: string | null;
+  templateSaved: boolean;
+  messagesOn: boolean;
+  contract: {
+    id: string;
+    status: ContractStatus;
+    draft: ContractDraft;
+    draftSavedAt: string | null;
+    emailHeld: boolean;
+    emailQueuedAt: string | null;
+    withdrawn: { reason: string; at: string } | null;
+    executedAt: string | null;
+    cancelled: { agreedBy: string; reason: string; settlement: string | null; at: string } | null;
+    revision: {
+      id: string;
+      number: number;
+      sentAt: string | null;
+      totalCents: number;
+      sentPdfFileId: string | null;
+      sentSha256: string | null;
+      executedPdfFileId: string | null;
+      executedSha256: string | null;
+    } | null;
+    signers: {
+      requestId: string;
+      role: SignerRole;
+      name: string | null;
+      email: string | null;
+      status: RequestStatus;
+      openedAt: string | null;
+      signedAt: string | null;
+      linkKey: string | null;
+    }[];
+    deliveries: { id: string; email: string; status: "queued" | "sent" | "failed"; attempts: number; updatedAt: string }[];
+  } | null;
+};
+
+/** A contract as one of its signers opens it: the contract, their own request and where everyone stands. */
+export type SignerContract = {
+  view: ContractView;
+  contractId: string;
+  contractStatus: ContractStatus;
+  /** False once a later revision was sent. */
+  current: boolean;
+  /** Their request on the current revision, when this one was replaced. */
+  newerRequestId: string | null;
+  sentPdfFileId: string | null;
+  executedPdfFileId: string | null;
+  request: { id: string; role: SignerRole; name: string | null; status: RequestStatus; voidReason: string | null; initialsRequired: string[]; signedAt: string | null };
+  signers: { name: string; role: SignerRole; status: RequestStatus; signedAt: string | null }[];
+};
+
+/** A homeowner's contract in their list (my_contracts, 0044). */
+export type MyContract = {
+  requestId: string;
+  contractId: string;
+  title: string;
+  status: ContractStatus;
+  revision: number;
+  sentAt: string;
+  requestStatus: RequestStatus;
+  signedAt: string | null;
+};

@@ -2,7 +2,7 @@ import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { contractPdfText, describeBrowser, renderContractPdf, type ContractPdfSigner } from "~/lib/contract-pdf.server";
 import { shapeContractView } from "~/lib/contracts";
-import { unprintableCharacters, type PdfBrand } from "~/lib/proposal-pdf.server";
+import { printableModel, unprintableCharacters, type PdfBrand } from "~/lib/proposal-pdf.server";
 import { rawContract } from "./support/contract-fixture";
 import { raw as rawProposal } from "./support/proposal-fixture";
 
@@ -22,11 +22,11 @@ const WINDOWS_EDGE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.
 
 const sam: ContractPdfSigner = {
   name: "Sam Miller", email: "sam.miller@example.com", role: "homeowner", method: "drawn", typedName: "Sam Miller",
-  drawing: "M20 70L60 30L90 78M140 74L290 62", initials: { t2: "SM", t3: "SM" }, signedAt: "2026-12-20T02:40:05Z", ip: "198.51.100.7", userAgent: ANDROID,
+  drawing: "M20 70L60 30L90 78M140 74L290 62", initials: { t1: "SM", t2: "SM", t3: "SM", warranty: "SM" }, signedAt: "2026-12-20T02:40:05Z", ip: "198.51.100.7", userAgent: ANDROID,
 };
 const dana: ContractPdfSigner = {
   name: "Dana Miller", email: "dana.miller@example.com", role: "homeowner", method: "typed", typedName: "Dana R. Miller",
-  drawing: null, initials: { t2: "DM", t3: "DRM" }, signedAt: "2026-12-20T01:12:41Z", ip: "203.0.113.24", userAgent: IPHONE,
+  drawing: null, initials: { t1: "DM", t2: "DM", t3: "DRM", warranty: "DM" }, signedAt: "2026-12-20T01:12:41Z", ip: "203.0.113.24", userAgent: IPHONE,
 };
 const john: ContractPdfSigner = {
   name: "John Osborn", email: null, role: "owner", method: "typed", typedName: "John Osborn",
@@ -57,7 +57,7 @@ describe("the contract PDF as sent (locked mockup Pdf.dc.html)", () => {
       "Deposit", "On signing", "Cabinets installed", "Cabinets set and level", "Completion", "Mar 26, 2027",
       "Work starts about Feb 8, 2027 and finishes about Mar 26, 2027.", "Plumbing by Keystone Plumbing.", "Due on receipt.",
       "1 · Scope of work", "Scope text.", "2 · Changes to the work", "Changes text.", "3 · Payment and late payment", "Payment text.",
-      "4 · Warranty", "One year on workmanship.", "Better work",
+      "4 · Warranty", "One year on workmanship.", "Maple shaker cabinets with soft-close doors and drawers", "Quartz countertops", "Luxury vinyl plank flooring",
       "Kitchen remodel · revision 1",
     ]) {
       expect(lines, expected).toContain(expected);
@@ -68,7 +68,7 @@ describe("the contract PDF as sent (locked mockup Pdf.dc.html)", () => {
 
   it("has an empty initial block on each marked section and an empty signature block per signer", () => {
     const lines = contractPdfText(view(), brand, sent);
-    expect(lines.filter((l) => l === "Initials")).toHaveLength(2);
+    expect(lines.filter((l) => l === "Initials")).toHaveLength(4);
     expect(lines).toContain("Signatures");
     for (const block of ["Dana Miller · homeowner", "Sam Miller · homeowner", "Owner · for Osborn Renovations LLC"]) expect(lines).toContain(block);
     expect(lines.join("\n")).not.toMatch(/Typed|Drawn|Signing record|SHA-256|5f2c8d4e/);
@@ -86,11 +86,19 @@ describe("the contract PDF as sent (locked mockup Pdf.dc.html)", () => {
     expect(lines.some((l) => /^\d+(\.\d+)? (each|hour|sq ft|linear ft)/.test(l))).toBe(true);
   });
 
+  it("a contract sent before 0045 keeps its warranty as it was sent, with no initials", () => {
+    const raw = rawContract();
+    const terms = (raw.terms as { key: string }[]).filter((t) => t.key !== "warranty");
+    const lines = contractPdfText(shapeContractView({ ...raw, terms, warranty_terms: "One year on workmanship." }), brand, sent);
+    expect(lines[lines.indexOf("4 · Warranty") + 1]).toBe("One year on workmanship.");
+  });
+
   it("leaves out what isn't on this contract", () => {
     const raw = rawContract();
     const parties = raw.parties as { company: Record<string, unknown> };
+    const terms = (raw.terms as { key: string }[]).filter((t) => t.key !== "warranty");
     const bare = shapeContractView({
-      ...raw, address: null, exclusions: null, start_on: null, finish_on: null, trade_partners: [], warranty_terms: null, payment_terms: null,
+      ...raw, address: null, exclusions: null, start_on: null, finish_on: null, trade_partners: [], terms, payment_terms: null,
       parties: { ...parties, company: { ...parties.company, insurer: null, identifiers: [] } },
     });
     const text = contractPdfText(bare, { ...brand, phone: null, email: null, addressLines: [] }, sent).join("\n");
@@ -139,7 +147,7 @@ describe("the executed contract PDF (locked mockup SigningRecord.dc.html)", () =
       "Dana R. Miller", "Dana Miller · homeowner", "Typed · Dec 19, 8:12 PM",
       "Sam Miller · homeowner", "Drawn · Dec 19, 9:40 PM",
       "John Osborn · for Osborn Renovations LLC", "Typed · Dec 20, 9:03 AM",
-      "DM · § 2", "DRM · § 3", "SM · § 2, § 3", "Dec 19, 2026 8:12:41 PM", "203.0.113.24", "Safari on iPhone", "Chrome on Android", "Not recorded",
+      "DM · § 1, § 2, § 4", "DRM · § 3", "SM · § 1, § 2, § 3, § 4", "Dec 19, 2026 8:12:41 PM", "203.0.113.24", "Safari on iPhone", "Chrome on Android", "Not recorded",
       SHA, "Kitchen remodel · revision 1 · executed",
     ]) {
       expect(lines, expected).toContain(expected);
@@ -169,21 +177,25 @@ describe("the executed contract PDF (locked mockup SigningRecord.dc.html)", () =
   });
 });
 
-describe("characters the brand fonts can't print", () => {
-  it("knows accented and extended Latin names, contract punctuation and spacing print", async () => {
-    expect(await unprintableCharacters(["José Łukasz Nuñez", "“as described” — § 517.7 • ½ × 2 … ™", "a\u00a0b\tc\nd\u202fe\u2011f"])).toEqual([]);
+describe("symbols (Chris, 26 Dec 2026: they never stop a contract from sending)", () => {
+  const withText = (text: string) => shapeContractView({ ...rawContract(), terms: [{ key: "t1", title: "Scope ☐", text, initial: false }] });
+  const fontsIn = (pdf: Uint8Array) => Buffer.from(pdf).toString("latin1");
+
+  it("prints names, punctuation, spacing and the symbols people paste in", async () => {
+    expect(
+      await unprintableCharacters(["José Łukasz Nuñez", "“as described” — § 517.7 • ½ × 2 … ™", "a\u00a0b\tc\nd\u202fe\u2011f", "≤ ≥ ≈ ≠ ± → ← ☐ ☑ ☒ ✓ ✔ ✗ ■ □ ● ★ ⚠\ufe0f Ω ′ ″ ⅓ ⅔ № ℃"]),
+    ).toEqual([]);
   });
-  it("names each one that wouldn't, once", async () => {
-    expect(await unprintableCharacters(["≤ 3 days", "☐ yes ☐ no", "≤"])).toEqual(["≤", "☐"]);
+  it("draws them from the symbol fonts", async () => {
+    const pdf = fontsIn(await renderContractPdf(withText("Finish in ≤ 3 days ☐ yes ☐ no"), brand, sent));
+    expect(pdf).toContain("NotoSansMath");
+    expect(pdf).toContain("NotoSansSymbols2");
   });
-  it("a contract with one isn't made; the error names it", async () => {
-    const raw = rawContract();
-    const terms = [{ key: "t1", title: "Scope", text: "Finish in ≤ 3 days ☐", initial: false }];
-    await expect(renderContractPdf(shapeContractView({ ...raw, terms }), brand, sent)).rejects.toThrow("The PDF can't print these characters: ≤ ☐");
-  });
-  it("one in what a signer typed never stops the executed copy", async () => {
-    const doc = { templateNumber: 3, signing: { signers: [sam, { ...dana, typedName: "Dana ☐", userAgent: "工" }, john] } };
-    expect(Buffer.from(await renderContractPdf(view(), brand, doc)).subarray(0, 5).toString()).toBe("%PDF-");
+  it("prints ? for anything still missing, and sends all the same", async () => {
+    expect(await unprintableCharacters(["工 and 😀", "工"])).toEqual(["工", "😀"]);
+    expect(await printableModel({ a: ["工 ok"], b: null, c: 3 })).toEqual({ a: ["? ok"], b: null, c: 3 });
+    const doc = { templateNumber: 3, signing: { signers: [sam, { ...dana, typedName: "Dana 工", userAgent: "工" }, john] } };
+    for (const state of [sent, doc]) expect(fontsIn(await renderContractPdf(withText("工 😀"), brand, state)).slice(0, 5)).toBe("%PDF-");
   });
 });
 

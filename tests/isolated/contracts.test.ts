@@ -320,6 +320,32 @@ describe("contracts", () => {
     expect(await sqlState(admin().query("update public.contract_payment_items set amount_cents = 1 where revision_id = $1", [sent.revision]))).toBe("42501");
   });
 
+  it("the warranty is the contract's last section, with initials of its own (0045)", async () => {
+    await admin().query("update public.company_settings set warranty_terms = 'One year on workmanship.'");
+    try {
+      const w = await wonWithProposal();
+      const sent = await send(w.office, w.job);
+      const doc = await p.one(admin().query<{ terms: { key: string; title: string; text: string; initial: boolean }[]; warranty: string | null }>(
+        "select document -> 'terms' as terms, document ->> 'warranty_terms' as warranty from public.contract_revisions where id = $1", [sent.revision],
+      ));
+      expect(doc.terms.map((t) => t.title)).toEqual(["Scope", "Changes", "Warranty"]);
+      expect(doc.terms.at(-1)).toEqual({ key: "warranty", title: "Warranty", text: "One year on workmanship.", initial: true });
+      expect(doc.warranty).toBeNull();
+      const request = sent.requests.find((r) => r.role === "homeowner");
+      const dana = await login(request?.email ?? "");
+      await dana.client.query("select public.redeem_signing_link($1)", [request?.link_key]);
+      const sign = (initials: Record<string, string>) =>
+        dana.client.query("select public.sign_document($1, $2, 'Dana Miller', 'typed', null, $3::jsonb)", [request?.id, SHA, JSON.stringify(initials)]);
+      const changes = { "1f1e2d3c-4b5a-4968-8778-695a4b3c2d1e": "DM" };
+      expect(await sqlState(sign(changes))).toBe("22023");
+      await sign({ ...changes, warranty: "DM" });
+      const saved = await p.one(admin().query<{ initials: Record<string, { initials: string }> }>("select initials from public.signatures where request_id = $1", [request?.id]));
+      expect(saved.initials.warranty?.initials).toBe("DM");
+    } finally {
+      await admin().query("update public.company_settings set warranty_terms = null");
+    }
+  });
+
   it("the signer reads their contract with no cost fields", async () => {
     const w = await wonWithProposal();
     const sent = await send(w.office, w.job, draft({ signers: [{ name: "Dana Miller", email: "dana-read@example.test" }] }));

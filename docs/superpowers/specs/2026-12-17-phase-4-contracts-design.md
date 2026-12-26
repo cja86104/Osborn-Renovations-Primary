@@ -99,7 +99,8 @@ who the client is. Every new job gets a customer; older jobs can be given one.
 
 - Settings · Terms' single "Contract boilerplate" box becomes **Contract template**: a list of sections, each a title
   (up to 120 characters), text (up to 20,000 characters) and an "Initial here" switch; add, remove, reorder. Warranty
-  terms, payment terms and deposit rules stay as they are (they print on the contract too).
+  terms, payment terms and deposit rules stay as they are (they print on the contract too). Homeowners always initial
+  the warranty, the contract's last section (Chris, 26 Dec 2026; 0045).
 - Owner only edits it (it is company settings, owner only per the blueprint); office can read it.
 - Saving makes a new **template version** (frozen, never changed). A contract keeps the version it was sent with.
 - The first version is made from today's boilerplate text as one section, the first time the page is saved (my call:

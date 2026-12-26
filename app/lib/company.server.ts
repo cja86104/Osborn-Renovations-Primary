@@ -197,7 +197,7 @@ export const notificationDefaultsSchema = z
 export type CompanySettings = Database["public"]["Tables"]["company_settings"]["Row"];
 
 /** The full company settings row (owner and office; RLS returns nothing for other roles). */
-export async function getCompanySettings(ctx: ServerCtx): Promise<CompanySettings> {
+export async function getCompanySettings(ctx: Pick<ServerCtx, "supabase">): Promise<CompanySettings> {
   const { data, error } = await ctx.supabase.from("company_settings").select("*").single();
   if (error !== null) throw error;
   return data;

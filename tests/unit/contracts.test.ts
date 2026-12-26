@@ -52,6 +52,8 @@ describe("contract shaping", () => {
   });
 
   it("returns the marked terms as initial keys", () => {
-    expect(initialKeys(shapeContractView(rawContract()))).toEqual(["t2", "t3"]);
+    const view = shapeContractView(rawContract());
+    expect(initialKeys(view)).toEqual(["t1", "t2", "t3", "warranty"]);
+    expect(initialKeys({ ...view, terms: view.terms.map((t) => (t.key === "t1" ? { ...t, initial: false } : t)) })).toEqual(["t2", "t3", "warranty"]);
   });
 });

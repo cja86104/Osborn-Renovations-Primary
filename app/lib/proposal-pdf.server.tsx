@@ -18,6 +18,8 @@ import instrumentSerifItalic from "@fontsource/instrument-serif/files/instrument
 import instrumentSerifExtItalic from "@fontsource/instrument-serif/files/instrument-serif-latin-ext-400-italic.woff?inline";
 import playfairDisplay from "@fontsource/playfair-display/files/playfair-display-latin-600-normal.woff?inline";
 import playfairDisplayExt from "@fontsource/playfair-display/files/playfair-display-latin-ext-600-normal.woff?inline";
+import notoSansMath from "~/assets/pdf-fonts/noto-sans-math-subset.woff?inline";
+import notoSansSymbols from "~/assets/pdf-fonts/noto-sans-symbols-2-subset.woff?inline";
 import { UNIT_LABELS } from "~/lib/estimate-math";
 import { formatCents } from "~/lib/money";
 import type { PriceView, ProposalOption, ProposalView } from "~/lib/proposals";
@@ -175,15 +177,16 @@ export function proposalPdfText(view: ProposalView, brand: PdfBrand): string[] {
 }
 
 /**
- * Each family, then where its missing letters come from: the font files are split, and a character in none of the
- * listed files is drawn as some other letter, never as a blank (Łukasz printed as Aukasz before the Ext files).
+ * Each family, then where its missing characters come from: the font files are split, and a character in none of the
+ * listed files is drawn as some other letter, never as a blank (Łukasz printed as Aukasz before the Ext files, "≤ 3"
+ * as "d3" before the symbol fonts, app/assets/pdf-fonts).
  */
-const TEXT_FONTS = ["Hanken Grotesk", "Hanken Grotesk Ext"];
+const TEXT_FONTS = ["Hanken Grotesk", "Hanken Grotesk Ext", "Noto Sans Math", "Noto Sans Symbols 2"];
 export const FONTS = {
   text: TEXT_FONTS,
   heading: ["Playfair Display", "Playfair Display Ext", ...TEXT_FONTS],
   figures: ["Chakra Petch", "Chakra Petch Ext", ...TEXT_FONTS],
-  signature: ["Instrument Serif", "Instrument Serif Ext"],
+  signature: ["Instrument Serif", "Instrument Serif Ext", "Signature Text", "Signature Text Ext", "Signature Math", "Signature Symbols"],
 };
 
 let fontsRegistered = false;
@@ -199,19 +202,30 @@ export function registerFonts(): void {
   Font.register({ family: "Chakra Petch Ext", src: chakraPetchExt, fontWeight: 500 });
   Font.register({ family: "Instrument Serif", src: instrumentSerifItalic, fontStyle: "italic" });
   Font.register({ family: "Instrument Serif Ext", src: instrumentSerifExtItalic, fontStyle: "italic" });
+  Font.register({ family: "Noto Sans Math", src: notoSansMath });
+  Font.register({ family: "Noto Sans Symbols 2", src: notoSansSymbols });
+  // An italic text falls back only to fonts registered as italic, so the text fonts are registered as such too.
+  Font.register({ family: "Signature Text", src: hankenGrotesk, fontStyle: "italic" });
+  Font.register({ family: "Signature Text Ext", src: hankenGroteskExt, fontStyle: "italic" });
+  Font.register({ family: "Signature Math", src: notoSansMath, fontStyle: "italic" });
+  Font.register({ family: "Signature Symbols", src: notoSansSymbols, fontStyle: "italic" });
   // Words are never split with a hyphen.
   Font.registerHyphenationCallback((word) => [word]);
   fontsRegistered = true;
 }
 
-/** The same text with spaces, hyphens and accents in the forms the fonts have (tabs, thin spaces, joined accents). */
+/** Characters written out because no font here has them. */
+const WRITTEN_OUT: Record<string, string> = { "⅓": "1/3", "⅔": "2/3", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8", "№": "No.", "℃": "°C", "℉": "°F" };
+
+/** The same text with spaces, hyphens, accents and small fractions in the forms the fonts have. */
 export function printableText(text: string): string {
   return text
     .normalize("NFC")
     .replace(/\r\n?/g, "\n")
     .replace(/[\t\u2000-\u200a\u202f\u205f\u3000]/g, " ")
     .replace(/[\u2010\u2011]/g, "-")
-    .replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, "");
+    .replace(/[\u00ad\u200b-\u200f\u2060\ufeff]|\ufe0e|\ufe0f/g, "")
+    .replace(/[⅓⅔⅛⅜⅝⅞№℃℉]/g, (c) => WRITTEN_OUT[c] ?? c);
 }
 
 /** The characters in these texts that the brand fonts have no glyph for, each once, in the order met. */
@@ -229,6 +243,31 @@ export async function unprintableCharacters(texts: string[]): Promise<string[]> 
     if (char !== "\n" && !files.some((f) => f?.hasGlyphForCodePoint(char.codePointAt(0) ?? 0) === true)) missing.add(char);
   }
   return [...missing];
+}
+
+/** The same value with every text in it changed. */
+export function mapTexts<T>(value: T, change: (text: string) => string): T {
+  if (typeof value === "string") return change(value) as T;
+  if (Array.isArray(value)) return value.map((v: unknown) => mapTexts(v, change)) as T;
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]: [string, unknown]) => [k, mapTexts(v, change)])) as T;
+  }
+  return value;
+}
+
+/**
+ * A PDF's model ready to draw. A character no font has (an emoji, Chinese) prints as "?", which can be seen, instead of
+ * a wrong letter, which can't; it never stops a document from being made (Chris, 26 Dec 2026).
+ */
+export async function printableModel<T>(model: T): Promise<T> {
+  const texts: string[] = [];
+  mapTexts(model, (text) => {
+    texts.push(text);
+    return text;
+  });
+  const missing = await unprintableCharacters(texts);
+  if (missing.length > 0) console.warn(`PDF: no font has ${missing.join(" ")}; printed as "?".`);
+  return mapTexts(model, (text) => missing.reduce((t, c) => t.replaceAll(c, "?"), printableText(text)));
 }
 
 function ProposalDocument({ model, brand }: { model: PdfModel; brand: PdfBrand }) {
@@ -379,6 +418,7 @@ function ProposalDocument({ model, brand }: { model: PdfModel; brand: PdfBrand }
 /** The proposal as a PDF file. */
 export async function renderProposalPdf(view: ProposalView, brand: PdfBrand): Promise<Uint8Array> {
   registerFonts();
-  const buffer = await renderToBuffer(<ProposalDocument model={proposalPdfModel(view, brand)} brand={brand} />);
+  const model = await printableModel(proposalPdfModel(view, brand));
+  const buffer = await renderToBuffer(<ProposalDocument model={model} brand={brand} />);
   return new Uint8Array(buffer);
 }
