@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import type { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { renderQueuedEmail } from "~/lib/outbound/queue.server";
 import { fixtures, sqlState } from "./support/fixtures";
 import { startIsolatedDatabase, type IsolatedDatabase } from "./support/postgres";
 import { proposalSteps } from "./support/proposals";
@@ -270,6 +271,46 @@ describe("contracts", () => {
     const danaEmail = sent.requests.find((r) => r.role === "homeowner")?.email;
     expect(deliveries.rows).toEqual([{ recipient_email: danaEmail, file_sha256: "c".repeat(64), channel: "email" }]);
     expect(await sqlState((await as(w.owner)).query("select public.finish_contract_execution($1, $2, $3)", [sent.revision, file, "c".repeat(64)]))).toBe("42501");
+  });
+
+  it("the queued emails are ones the sender can send, once, and only while they are due (Task 7)", async () => {
+    await admin().query("update public.company_lead_settings set homeowner_messages_enabled = true");
+    const w = await wonWithProposal();
+    const sent = await send(w.office, w.job);
+    const request = sent.requests.find((r) => r.role === "homeowner");
+    type Queued = { operation_key: string; recipient: string; payload: Record<string, unknown> };
+    const queued = (prefix: string) =>
+      p.one(admin().query<Queued>("select operation_key, recipient, payload from public.outbound_operations where starts_with(operation_key, $1)", [prefix]));
+    const due = async (key: string) => (await p.one(admin().query<{ due: boolean }>("select public.homeowner_message_still_due($1) as due", [key]))).due;
+
+    const signing = await queued(`contract:${String(request?.id)}:`);
+    const email = renderQueuedEmail("contract_signing", signing.payload, "https://www.example.com");
+    expect(email.text).toContain(`https://www.example.com/sign/${String(request?.link_key)}`);
+    expect(JSON.stringify(signing.payload)).not.toMatch(/https?:/);
+    expect(await due(signing.operation_key)).toBe(true);
+
+    await signAll(sent, w.owner);
+    expect(await due(signing.operation_key)).toBe(false);
+    await admin().query("select public.finish_contract_execution($1, $2, $3)", [sent.revision, await contractPdf(), "c".repeat(64)]);
+    const delivery = await p.one(admin().query<{ id: string; recipient_email: string }>("select id, recipient_email from public.document_deliveries where document_id = $1", [sent.revision]));
+    const executed = await queued(`contract_executed:${delivery.id}:`);
+    expect(executed.recipient).toBe(delivery.recipient_email);
+    expect(executed.payload).toMatchObject({ delivery: delivery.id, companyName: "Test Renovations" });
+    expect(executed.payload.title).toBe(signing.payload.title);
+    // What loadExecutedCopy reads for the delivery: one signer, and the contract the link goes to.
+    const read = await admin().query<{ contract_id: string }>(
+      `select v.contract_id from public.document_deliveries d join public.contract_revisions v on v.id = d.document_id
+       join public.signing_requests r on r.document_kind = 'contract' and r.document_id = v.id and r.signer_role = 'homeowner' and r.signer_email = d.recipient_email
+       where d.id = $1 and r.signer_name is not null`,
+      [delivery.id],
+    );
+    expect(read.rows).toEqual([{ contract_id: sent.contract }]);
+    expect(await due(executed.operation_key)).toBe(true);
+    // A failed copy can be sent again; a sent one can't.
+    await admin().query("update public.document_deliveries set status = 'failed', attempts = 1, last_error = 'x' where id = $1", [delivery.id]);
+    expect(await due(executed.operation_key)).toBe(true);
+    await admin().query("update public.document_deliveries set status = 'sent', attempts = 2, last_error = null where id = $1", [delivery.id]);
+    expect(await due(executed.operation_key)).toBe(false);
   });
 
   it("revisions and payment items can't change", async () => {

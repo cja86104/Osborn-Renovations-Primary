@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderProposalEmail, renderProposalNudgeEmail, renderVisitConfirmationEmail, renderVisitReminderEmail } from "~/lib/email/templates";
+import { renderContractExecutedEmail, renderContractSigningEmail, renderProposalEmail, renderProposalNudgeEmail, renderVisitConfirmationEmail, renderVisitReminderEmail } from "~/lib/email/templates";
 import { HOMEOWNER_TEMPLATES, renderQueuedEmail } from "~/lib/outbound/queue.server";
 
 const visit = {
@@ -74,5 +74,51 @@ describe("the proposal email (Phase 3B spec §6)", () => {
 
   it("is a homeowner message, so deliverDue checks it is still due", () => {
     expect(HOMEOWNER_TEMPLATES).toContain("proposal");
+  });
+});
+
+describe("the contract emails (Phase 4 Task 7)", () => {
+  const key = "b".repeat(64);
+  const signing = { key, companyName: "Osborn Renovations", signerName: "Dana Miller", title: "Kitchen remodel", revision: 1 };
+  const contractId = "0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e";
+  const pdf = { filename: "Signed contract - Kitchen remodel.pdf", content: new Uint8Array([1, 2, 3]) };
+
+  it("the signing email links to the signer's own page on this installation", () => {
+    const email = renderQueuedEmail("contract_signing", signing, "https://www.example.com/anything");
+    expect(email.subject).toBe("Osborn Renovations: your contract for Kitchen remodel is ready to sign");
+    expect(email.text).toContain(`https://www.example.com/sign/${key}`);
+    expect(email.html).toContain(`href="https://www.example.com/sign/${key}"`);
+    expect(email.text).toContain("Hi Dana Miller,");
+    expect(email.attachments).toBeUndefined();
+  });
+
+  it("refuses a malformed key and ignores a link stored with the payload", () => {
+    expect(() => renderQueuedEmail("contract_signing", { ...signing, key: "https://evil.example/x" }, "https://www.example.com")).toThrow();
+    const email = renderQueuedEmail("contract_signing", { ...signing, url: "https://evil.example/x" }, "https://www.example.com");
+    expect(email.html + email.text).not.toContain("evil.example");
+  });
+
+  it("the executed email carries the PDF and links to the contract in the portal", () => {
+    const email = renderContractExecutedEmail({ companyName: "Osborn Renovations", signerName: "Dana Miller", title: "Kitchen remodel", contractId }, "https://www.example.com/x", pdf);
+    expect(email.subject).toBe("Osborn Renovations: your signed contract for Kitchen remodel");
+    expect(email.text).toContain(`https://www.example.com/portal/contracts/${contractId}`);
+    expect(email.html).toContain(`href="https://www.example.com/portal/contracts/${contractId}"`);
+    expect(email.attachments).toEqual([pdf]);
+  });
+
+  it("escapes markup in both", () => {
+    const data = { companyName: "Osborn", signerName: "<b>Dana</b>", title: "<i>Kitchen</i>" };
+    for (const email of [
+      renderContractSigningEmail({ ...data, key }, "https://www.example.com"),
+      renderContractExecutedEmail({ ...data, contractId }, "https://www.example.com", pdf),
+    ]) {
+      expect(email.html).not.toContain("<b>Dana</b>");
+      expect(email.html).not.toContain("<i>Kitchen</i>");
+      expect(email.html).toContain("&lt;b&gt;Dana&lt;/b&gt;");
+    }
+  });
+
+  it("are homeowner messages, so deliverDue checks they are still due", () => {
+    expect(HOMEOWNER_TEMPLATES).toEqual(expect.arrayContaining(["contract_signing", "contract_executed"]));
   });
 });

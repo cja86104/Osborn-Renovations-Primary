@@ -7,7 +7,16 @@ export function createResendTransport(apiKey: string, from: string): EmailTransp
   return {
     async send(message) {
       const { data, error } = await resend.emails.send(
-        { from, to: message.to, subject: message.subject, html: message.html, text: message.text },
+        {
+          from,
+          to: message.to,
+          subject: message.subject,
+          html: message.html,
+          text: message.text,
+          ...(message.attachments === undefined
+            ? {}
+            : { attachments: message.attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content).toString("base64") })) }),
+        },
         { idempotencyKey: message.idempotencyKey },
       );
       if (error !== null) {

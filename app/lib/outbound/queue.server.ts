@@ -3,6 +3,8 @@ import { APP_ROLES, roleLabel } from "~/lib/auth/roles";
 import { TOKEN_PATTERN } from "~/lib/auth/tokens.server";
 import { safeRedirectPath } from "~/lib/auth/redirects";
 import {
+  renderContractExecutedEmail,
+  renderContractSigningEmail,
   renderInvitationEmail,
   renderNotificationEmail,
   renderProposalEmail,
@@ -12,6 +14,7 @@ import {
   type RenderedEmail,
 } from "~/lib/email/templates";
 import type { AppSupabaseClient } from "~/lib/supabase/server.server";
+import { loadExecutedCopy, recordDelivery, UnsendableError } from "./document-delivery.server";
 import { MAX_ATTEMPTS, retryDelayMinutes } from "./rules";
 
 export type OutboundEmail = RenderedEmail & { to: string; idempotencyKey: string };
@@ -73,6 +76,18 @@ const proposalPayload = z.object({
   title: z.string().min(1),
   expiresOn: z.iso.date(),
 });
+/** The signing email (0044): the signer's key, never a link. */
+const contractSigningPayload = z.object({
+  key: z.string().regex(/^[0-9a-f]{64}$/),
+  companyName: z.string().min(1),
+  signerName: z.string().min(1),
+  title: z.string().min(1),
+});
+/**
+ * The executed contract email (0044) names its delivery; the file, its fingerprint, the signer and the contract are
+ * read from the database at send time. The stored path is ignored: the link goes to the contract itself.
+ */
+const contractExecutedPayload = z.object({ delivery: z.uuid(), companyName: z.string().min(1), title: z.string().min(1) });
 
 /** The full link for a notification path on this installation (unsafe or missing paths go home). */
 export function notificationLink(publicOrigin: string, linkPath: string | null): string {
@@ -131,6 +146,7 @@ export function renderQueuedEmail(template: string, payload: unknown, publicOrig
       url: `${new URL(publicOrigin).origin}/proposal/${pr.key}`,
     });
   }
+  if (template === "contract_signing") return renderContractSigningEmail(contractSigningPayload.parse(payload), publicOrigin);
   if (template !== "invitation") throw new Error(`Unknown template: ${template}`);
   const parsed = invitationPayload.parse(payload);
   return renderInvitationEmail({
@@ -144,6 +160,18 @@ export function renderQueuedEmail(template: string, payload: unknown, publicOrig
   });
 }
 
+/** The executed contract email with its PDF attached; the file's name keeps only characters every system accepts. */
+async function renderExecutedContract(admin: AppSupabaseClient, payload: unknown, publicOrigin: string): Promise<RenderedEmail> {
+  const p = contractExecutedPayload.parse(payload);
+  const copy = await loadExecutedCopy(admin, p.delivery);
+  const title = p.title.replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/ +/g, " ").trim();
+  return renderContractExecutedEmail(
+    { companyName: p.companyName, signerName: copy.signerName, title: p.title, contractId: copy.contractId },
+    publicOrigin,
+    { filename: title === "" ? "Signed contract.pdf" : `Signed contract - ${title}.pdf`, content: copy.content },
+  );
+}
+
 function describeError(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
   return message.slice(0, 500);
@@ -152,14 +180,15 @@ function describeError(err: unknown): string {
 /** `missing`: the row was gone when its result was written back (deep review: every update is read back). */
 export type DeliverySummary = { sent: number; failed: number; deferred: number; withdrawn: number; missing: number };
 
-/** Homeowner messages from Leads (0027): checked again just before sending, since their reason can go away. */
-export const HOMEOWNER_TEMPLATES: readonly string[] = ["visit_confirmation", "visit_reminder", "proposal_nudge", "proposal"];
+/** Homeowner messages (0027, 0038, 0044): checked again just before sending, since their reason can go away. */
+export const HOMEOWNER_TEMPLATES: readonly string[] = ["visit_confirmation", "visit_reminder", "proposal_nudge", "proposal", "contract_signing", "contract_executed"];
 
 /**
  * Leases due operations (optionally only those whose key starts with keyPrefix), sends them with links on
  * `publicOrigin` (this installation's PUBLIC_ORIGIN), and records
  * the outcome. Retries back off 2→60 minutes; after MAX_ATTEMPTS the operation is failed. The payload is
- * erased once an operation is finished either way, and errors never include the message body.
+ * erased once an operation is finished either way, and errors never include the message body. An executed contract's
+ * delivery record (document_deliveries) follows each try; a file that can't be the one signed fails at once.
  */
 export async function deliverDue(
   admin: AppSupabaseClient,
@@ -182,6 +211,8 @@ export async function deliverDue(
     return false;
   };
   for (const op of claimed.data) {
+    const executed = op.template === "contract_executed" ? contractExecutedPayload.safeParse(op.payload) : null;
+    const deliveryId = executed?.success === true ? executed.data.delivery : null;
     try {
       if (HOMEOWNER_TEMPLATES.includes(op.template)) {
         // Switched off, visit cancelled or moved, lead lost, or the day passed (final review #2): never sent.
@@ -198,17 +229,32 @@ export async function deliverDue(
           continue;
         }
       }
-      const message = renderQueuedEmail(op.template, op.payload, opts.publicOrigin);
+      const message =
+        op.template === "contract_executed"
+          ? await renderExecutedContract(admin, op.payload, opts.publicOrigin)
+          : renderQueuedEmail(op.template, op.payload, opts.publicOrigin);
       const { providerId } = await transport.send({ ...message, to: op.recipient, idempotencyKey: op.operation_key });
+      // The delivery first: if the queue row then can't be written, the retry is withdrawn instead of sent again.
+      let delivered = true;
+      if (deliveryId !== null) {
+        delivered = await recordDelivery(admin, deliveryId, { result: "sent" });
+        if (!delivered) console.error(`Delivery ${deliveryId}: the row was gone when it was marked sent.`);
+      }
       const done = await admin
         .from("outbound_operations")
         .update({ status: "sent", sent_at: new Date().toISOString(), provider_id: providerId, payload: null, lease_until: null, last_error: null })
         .eq("id", op.id)
         .select("id");
       if (done.error !== null) throw done.error;
-      if (recorded(op, done.data, "sent")) summary.sent += 1;
+      if (recorded(op, done.data, "sent")) {
+        if (delivered) summary.sent += 1;
+        else summary.missing += 1;
+      }
     } catch (err) {
-      const finalAttempt = op.attempts >= MAX_ATTEMPTS || err instanceof z.ZodError;
+      const finalAttempt = op.attempts >= MAX_ATTEMPTS || err instanceof z.ZodError || err instanceof UnsendableError;
+      if (deliveryId !== null) {
+        await recordDelivery(admin, deliveryId, { result: finalAttempt ? "failed" : "retry", error: describeError(err) });
+      }
       const update = finalAttempt
         ? { status: "failed", payload: null, lease_until: null, last_error: describeError(err) }
         : {
