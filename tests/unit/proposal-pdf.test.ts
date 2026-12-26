@@ -24,6 +24,13 @@ describe("the proposal PDF (locked mockup Pdf.dc.html)", () => {
     expect(text).toMatch(/ChakraPetch/);
   });
 
+  it("embeds the extended Latin letters a customer's name needs (was printed as another letter)", async () => {
+    const bytes = await renderProposalPdf(shapeProposalView({ ...raw("option_totals"), customer_name: "Łukasz Nowak" }), brand);
+    const fonts = (pdf: Uint8Array) => new Set(Buffer.from(pdf).toString("latin1").match(/\/FontName \/[A-Z]{6}\+\S+/g)).size;
+    const plain = await renderProposalPdf(shapeProposalView(raw("option_totals")), brand);
+    expect(fonts(bytes)).toBeGreaterThan(fonts(plain));
+  });
+
   it("draws the sections, every option price, the totals, the schedule and the timing", () => {
     const lines = proposalPdfText(shapeProposalView(raw("option_totals")), brand);
     for (const expected of [

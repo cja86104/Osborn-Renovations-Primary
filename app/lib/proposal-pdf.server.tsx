@@ -9,12 +9,18 @@
  */
 import { Document, Font, Image, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
 import chakraPetch from "@fontsource/chakra-petch/files/chakra-petch-latin-500-normal.woff?inline";
+import chakraPetchExt from "@fontsource/chakra-petch/files/chakra-petch-latin-ext-500-normal.woff?inline";
 import hankenGrotesk from "@fontsource/hanken-grotesk/files/hanken-grotesk-latin-400-normal.woff?inline";
 import hankenGroteskSemibold from "@fontsource/hanken-grotesk/files/hanken-grotesk-latin-600-normal.woff?inline";
+import hankenGroteskExt from "@fontsource/hanken-grotesk/files/hanken-grotesk-latin-ext-400-normal.woff?inline";
+import hankenGroteskExtSemibold from "@fontsource/hanken-grotesk/files/hanken-grotesk-latin-ext-600-normal.woff?inline";
+import instrumentSerifItalic from "@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff?inline";
+import instrumentSerifExtItalic from "@fontsource/instrument-serif/files/instrument-serif-latin-ext-400-italic.woff?inline";
 import playfairDisplay from "@fontsource/playfair-display/files/playfair-display-latin-600-normal.woff?inline";
+import playfairDisplayExt from "@fontsource/playfair-display/files/playfair-display-latin-ext-600-normal.woff?inline";
 import { UNIT_LABELS } from "~/lib/estimate-math";
 import { formatCents } from "~/lib/money";
-import type { ProposalView } from "~/lib/proposals";
+import type { PriceView, ProposalOption, ProposalView } from "~/lib/proposals";
 import { accentOnLight, brandShades } from "~/lib/theme/brand";
 
 export type PdfBrand = {
@@ -30,12 +36,13 @@ export type PdfBrand = {
 };
 
 /** The cream paper of the daylight family (app.css --color-paper) and its deeper tone for the recommended column. */
-const PAPER = "#F7F2EA";
+export const PAPER = "#F7F2EA";
 const PAPER_DEEP = "#EFE6D6";
 
 type Cell = { name: string; price: string; recommended: boolean };
 type Fact = { label: string; body: string };
-type DetailOption = { heading: string | null; price: string; items: string[]; rows: { description: string; qty: string; price: string }[] };
+export type OptionScope = { items: string[]; rows: { description: string; qty: string; price: string }[] };
+type DetailOption = { heading: string | null; price: string } & OptionScope;
 
 export type PdfModel = {
   company: string;
@@ -67,11 +74,33 @@ function instantDate(iso: string, timezone: string): string {
 
 const QTY = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
 
-export function proposalPdfModel(view: ProposalView, brand: PdfBrand): PdfModel {
-  const contact = [
+/** The letterhead's lines: the address, then phone and email; what isn't set is left out. */
+export function contactLines(brand: PdfBrand): string[] {
+  return [
     brand.addressLines.join(", "),
     [brand.phone, brand.email].filter((v): v is string => v !== null && v !== "").join(" · "),
   ].filter((line) => line !== "");
+}
+
+/** What an option includes, in the proposal's price view: its items, or every line with its price. */
+export function optionScope(option: ProposalOption, priceView: PriceView): OptionScope {
+  return {
+    items:
+      priceView === "option_totals"
+        ? option.includes.map((i) => (i.allowanceCents === null ? i.description : `${i.description} · allowance ${formatCents(i.allowanceCents)}`))
+        : [],
+    rows:
+      priceView === "line_items"
+        ? (option.lines ?? []).map((l) => ({
+            description: l.description,
+            qty: `${QTY.format(l.qtyMilli / 1000)} ${UNIT_LABELS[l.unit]}`,
+            price: formatCents(l.priceCents),
+          }))
+        : [],
+  };
+}
+
+export function proposalPdfModel(view: ProposalView, brand: PdfBrand): PdfModel {
   const hasAllowance = view.sections.some((s) => s.options.some((o) => o.includes.some((i) => i.allowanceCents !== null)));
   const facts: Fact[] = [];
   if (view.paymentSchedule !== null) facts.push({ label: "Payment schedule", body: view.paymentSchedule });
@@ -84,7 +113,7 @@ export function proposalPdfModel(view: ProposalView, brand: PdfBrand): PdfModel 
 
   return {
     company: brand.companyName,
-    contact,
+    contact: contactLines(brand),
     identifiers: view.identifiers.map((i) => `${i.label} ${i.value}`),
     title: view.title,
     preparedFor: view.address === null ? `Prepared for ${view.customerName}` : `Prepared for ${view.customerName} · ${view.address}`,
@@ -111,18 +140,7 @@ export function proposalPdfModel(view: ProposalView, brand: PdfBrand): PdfModel 
       options: s.options.map((o) => ({
         heading: s.fixed ? null : o.name,
         price: formatCents(o.priceCents),
-        items:
-          view.priceView === "option_totals"
-            ? o.includes.map((i) => (i.allowanceCents === null ? i.description : `${i.description} · allowance ${formatCents(i.allowanceCents)}`))
-            : [],
-        rows:
-          view.priceView === "line_items"
-            ? (o.lines ?? []).map((l) => ({
-                description: l.description,
-                qty: `${QTY.format(l.qtyMilli / 1000)} ${UNIT_LABELS[l.unit]}`,
-                price: formatCents(l.priceCents),
-              }))
-            : [],
+        ...optionScope(o, view.priceView),
       })),
     })),
     terms,
@@ -156,51 +174,96 @@ export function proposalPdfText(view: ProposalView, brand: PdfBrand): string[] {
   return out;
 }
 
+/**
+ * Each family, then where its missing letters come from: the font files are split, and a character in none of the
+ * listed files is drawn as some other letter, never as a blank (Łukasz printed as Aukasz before the Ext files).
+ */
+const TEXT_FONTS = ["Hanken Grotesk", "Hanken Grotesk Ext"];
+export const FONTS = {
+  text: TEXT_FONTS,
+  heading: ["Playfair Display", "Playfair Display Ext", ...TEXT_FONTS],
+  figures: ["Chakra Petch", "Chakra Petch Ext", ...TEXT_FONTS],
+  signature: ["Instrument Serif", "Instrument Serif Ext"],
+};
+
 let fontsRegistered = false;
-function registerFonts(): void {
+/** The brand fonts for every PDF the app draws (the italic is for typed signatures). */
+export function registerFonts(): void {
   if (fontsRegistered) return;
   Font.register({ family: "Playfair Display", src: playfairDisplay, fontWeight: 600 });
+  Font.register({ family: "Playfair Display Ext", src: playfairDisplayExt, fontWeight: 600 });
   // Static Hanken Grotesk files: fontkit can't subset the variable WOFF2 the app's pages use.
   Font.register({ family: "Hanken Grotesk", fonts: [{ src: hankenGrotesk, fontWeight: 400 }, { src: hankenGroteskSemibold, fontWeight: 600 }] });
+  Font.register({ family: "Hanken Grotesk Ext", fonts: [{ src: hankenGroteskExt, fontWeight: 400 }, { src: hankenGroteskExtSemibold, fontWeight: 600 }] });
   Font.register({ family: "Chakra Petch", src: chakraPetch, fontWeight: 500 });
+  Font.register({ family: "Chakra Petch Ext", src: chakraPetchExt, fontWeight: 500 });
+  Font.register({ family: "Instrument Serif", src: instrumentSerifItalic, fontStyle: "italic" });
+  Font.register({ family: "Instrument Serif Ext", src: instrumentSerifExtItalic, fontStyle: "italic" });
   // Words are never split with a hyphen.
   Font.registerHyphenationCallback((word) => [word]);
   fontsRegistered = true;
+}
+
+/** The same text with spaces, hyphens and accents in the forms the fonts have (tabs, thin spaces, joined accents). */
+export function printableText(text: string): string {
+  return text
+    .normalize("NFC")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\t\u2000-\u200a\u202f\u205f\u3000]/g, " ")
+    .replace(/[\u2010\u2011]/g, "-")
+    .replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, "");
+}
+
+/** The characters in these texts that the brand fonts have no glyph for, each once, in the order met. */
+export async function unprintableCharacters(texts: string[]): Promise<string[]> {
+  registerFonts();
+  const files = await Promise.all(
+    TEXT_FONTS.map(async (fontFamily) => {
+      const descriptor = { fontFamily, fontWeight: 400 };
+      await Font.load(descriptor);
+      return Font.getFont(descriptor).data;
+    }),
+  );
+  const missing = new Set<string>();
+  for (const char of texts.flatMap((t) => Array.from(printableText(t)))) {
+    if (char !== "\n" && !files.some((f) => f?.hasGlyphForCodePoint(char.codePointAt(0) ?? 0) === true)) missing.add(char);
+  }
+  return [...missing];
 }
 
 function ProposalDocument({ model, brand }: { model: PdfModel; brand: PdfBrand }) {
   const shades = brandShades(brand.primary);
   const accent = accentOnLight(brand.secondary);
   const s = StyleSheet.create({
-    page: { backgroundColor: PAPER, color: shades.ink, fontFamily: "Hanken Grotesk", fontSize: 11, paddingTop: 40, paddingBottom: 56, paddingHorizontal: 46 },
+    page: { backgroundColor: PAPER, color: shades.ink, fontFamily: FONTS.text, fontSize: 11, paddingTop: 40, paddingBottom: 56, paddingHorizontal: 46 },
     letterhead: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", borderBottomWidth: 1.5, borderBottomColor: shades.ink, paddingBottom: 10, marginBottom: 16 },
-    company: { fontFamily: "Playfair Display", fontWeight: 600, fontSize: 20, letterSpacing: 2 },
+    company: { fontFamily: FONTS.heading, fontWeight: 600, fontSize: 20, letterSpacing: 2 },
     contact: { fontSize: 9.5, color: shades.inkMuted, textAlign: "right", lineHeight: 1.2 },
-    hud: { fontFamily: "Chakra Petch", fontWeight: 500, fontSize: 9, letterSpacing: 1.2, textTransform: "uppercase", color: shades.inkMuted },
-    title: { fontFamily: "Playfair Display", fontWeight: 600, fontSize: 26, marginTop: 2 },
+    hud: { fontFamily: FONTS.figures, fontWeight: 500, fontSize: 9, letterSpacing: 1.2, textTransform: "uppercase", color: shades.inkMuted },
+    title: { fontFamily: FONTS.heading, fontWeight: 600, fontSize: 26, marginTop: 2 },
     head: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 16 },
-    meta: { fontFamily: "Chakra Petch", fontWeight: 500, fontSize: 9.5, textAlign: "right", lineHeight: 1.45 },
+    meta: { fontFamily: FONTS.figures, fontWeight: 500, fontSize: 9.5, textAlign: "right", lineHeight: 1.45 },
     row: { flexDirection: "row", borderBottomWidth: 0.75, borderBottomColor: accent, paddingVertical: 7 },
     section: { width: "34%", fontWeight: 600, paddingRight: 8 },
     cell: { flex: 1, paddingHorizontal: 6 },
     cellRecommended: { flex: 1, paddingHorizontal: 6, backgroundColor: PAPER_DEEP },
-    money: { fontFamily: "Chakra Petch", fontWeight: 500 },
+    money: { fontFamily: FONTS.figures, fontWeight: 500 },
     totalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginTop: 10 },
-    total: { fontFamily: "Chakra Petch", fontWeight: 500, fontSize: 18 },
+    total: { fontFamily: FONTS.figures, fontWeight: 500, fontSize: 18 },
     range: { fontSize: 9.5, color: shades.inkMuted, textAlign: "right", marginTop: 2 },
     facts: { flexDirection: "row", flexWrap: "wrap", marginTop: 16 },
     fact: { width: "50%", paddingRight: 14, marginBottom: 12 },
     body: { lineHeight: 1.2 },
     closing: { fontSize: 10, color: shades.inkMuted, marginTop: 6, lineHeight: 1.2 },
-    h2: { fontFamily: "Playfair Display", fontWeight: 600, fontSize: 18, marginBottom: 10 },
+    h2: { fontFamily: FONTS.heading, fontWeight: 600, fontSize: 18, marginBottom: 10 },
     detailSection: { marginBottom: 12 },
     detailHead: { flexDirection: "row", justifyContent: "space-between", borderBottomWidth: 0.75, borderBottomColor: accent, paddingBottom: 3, marginTop: 6, marginBottom: 4 },
     item: { marginLeft: 8, marginBottom: 2, lineHeight: 1.2 },
     line: { flexDirection: "row", paddingVertical: 2, marginLeft: 8 },
     lineDescription: { flex: 1, paddingRight: 8 },
-    lineQty: { width: 90, fontFamily: "Chakra Petch", fontWeight: 500, fontSize: 9.5 },
-    linePrice: { width: 80, textAlign: "right", fontFamily: "Chakra Petch", fontWeight: 500 },
-    footer: { position: "absolute", left: 46, right: 46, bottom: 26, flexDirection: "row", justifyContent: "space-between", fontFamily: "Chakra Petch", fontWeight: 500, fontSize: 8.5, color: shades.inkMuted, borderTopWidth: 0.75, borderTopColor: accent, paddingTop: 6 },
+    lineQty: { width: 90, fontFamily: FONTS.figures, fontWeight: 500, fontSize: 9.5 },
+    linePrice: { width: 80, textAlign: "right", fontFamily: FONTS.figures, fontWeight: 500 },
+    footer: { position: "absolute", left: 46, right: 46, bottom: 26, flexDirection: "row", justifyContent: "space-between", fontFamily: FONTS.figures, fontWeight: 500, fontSize: 8.5, color: shades.inkMuted, borderTopWidth: 0.75, borderTopColor: accent, paddingTop: 6 },
     logo: { height: 36, objectFit: "contain" },
   });
   return (
