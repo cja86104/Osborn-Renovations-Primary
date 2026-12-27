@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { data, Form, Link, useSubmit } from "react-router";
 import { Panel } from "~/components/command/Panel";
 import { StatusBadge } from "~/components/command/StatusBadge";
@@ -125,14 +126,23 @@ function ContractsPanel({ contracts, timeZone }: { contracts: MyContract[]; time
 
 function ProjectSwitcher({ projects, current }: { projects: { id: string; name: string }[]; current: string }) {
   const submit = useSubmit();
+  const picker = useRef<HTMLSelectElement>(null);
+  // A project chosen before the page runs in the browser raises no change event here, so it is opened once it does
+  // (26 Dec 2026: the list said one project and the page showed another).
+  useEffect(() => {
+    if (picker.current !== null && picker.current.value !== current) void submit(picker.current.form);
+  }, [current, submit]);
   return (
     <Form method="get" className="flex flex-col gap-1.5">
       <label htmlFor="job" className="hud text-[11px] text-ink-muted">
         Your projects
       </label>
       <select
+        ref={picker}
         id="job"
         name="job"
+        // The browser must not put back an earlier choice on a reload: it would be opened as if just chosen.
+        autoComplete="off"
         defaultValue={current}
         onChange={(event) => {
           void submit(event.currentTarget.form);

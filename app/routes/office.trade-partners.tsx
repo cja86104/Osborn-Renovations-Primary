@@ -261,6 +261,8 @@ export default function TradePartners({ loaderData }: Route.ComponentProps) {
                         variant="secondary"
                         size="sm"
                         aria-label={`Edit ${company.name}`}
+                        // Not between a save and the reload after it: the form would open on the old details.
+                        disabled={busy}
                         onClick={() => {
                           openEdit(company.id);
                         }}

@@ -68,6 +68,25 @@ test("a homeowner on two jobs opens the newest and can switch", async ({ page })
   await expect(page).toHaveURL(/\?job=/);
 });
 
+test("a project chosen before the page runs in the browser still opens", async ({ page }) => {
+  await signIn(page, twoJobs);
+  // The page as the server sends it, with its code held back until the choice is made.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() === "script") await held;
+    await route.continue();
+  });
+  await page.goto("/portal", { waitUntil: "commit" });
+  await expect(page.getByRole("heading", { level: 1, name: "Portal Newer Bath" })).toBeVisible();
+  await page.getByLabel("Your projects").selectOption({ label: "Portal Older Deck" });
+  release();
+  await expect(page.getByRole("heading", { level: 1, name: "Portal Older Deck" })).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\?job=/);
+});
+
 test("a homeowner with no job yet gets a welcome and the office contact", async ({ page }) => {
   await signIn(page, noJobs);
   await expect(page.getByRole("heading", { level: 1, name: "Welcome" })).toBeVisible();

@@ -261,6 +261,8 @@ test("office archives a customer from their lead and restores them from Leads ·
   await expect(page.getByRole("button", { name: "Delete customer for good" })).toHaveCount(0);
   await page.getByRole("button", { name: "Archive customer" }).click();
   await page.getByRole("button", { name: "Archive", exact: true }).click();
+  // The confirmation stays once the page shows the customer as archived (the pop-up it came from is gone by then).
+  await expect(page.getByRole("button", { name: "Restore customer" })).toBeVisible();
   await expect(page.getByText("Customer archived.", { exact: false })).toBeVisible();
   await page.goto("/office/leads?show=archived");
   const archived = page.getByRole("list", { name: "Archived customers" }).getByRole("listitem").filter({ hasText: `Archive Ford ${RUN}` });

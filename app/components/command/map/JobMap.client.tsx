@@ -1,9 +1,9 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Map, Marker } from "react-map-gl/maplibre";
-import { Canvas } from "react-three-map/maplibre";
+import { Canvas, useMap } from "react-three-map/maplibre";
 import type { MapJob } from "~/lib/job-site";
 import type { MapView } from "~/lib/map/map-view";
 import { accentColor, pageBrand } from "~/lib/map/accent-color";
@@ -26,15 +26,26 @@ type JobMapProps = {
   onSelectJob: (jobId: string) => void;
   reducedMotion: boolean;
   touch: boolean;
+  /** A job panel covers the map: it stops redrawing until it can be seen again. */
+  covered: boolean;
   onBeaconReady: () => void;
 };
+
+/** The loop stops by not asking for another frame, so uncovering the map asks for one to start it again. */
+function WakeMap({ covered }: { covered: boolean }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!covered) map.triggerRepaint();
+  }, [covered, map]);
+  return null;
+}
 
 /**
  * The MapLibre map behind the Command Center stage. Client-only (loaded through React.lazy). Tile or style
  * failures are reported once to the console and never thrown, so the stage and its overlay always stay up; terrain
  * failures are not reported at all (the relief is optional).
  */
-export default function JobMap({ mapView, jobs, onSelectJob, reducedMotion, touch, onBeaconReady }: JobMapProps) {
+export default function JobMap({ mapView, jobs, onSelectJob, reducedMotion, touch, covered, onBeaconReady }: JobMapProps) {
   const style = useMemo(() => commandMapStyle(mapColors(pageBrand())), []);
   const color = useMemo(() => accentColor(), []);
   const warned = useRef(false);
@@ -68,8 +79,10 @@ export default function JobMap({ mapView, jobs, onSelectJob, reducedMotion, touc
       <Canvas
         latitude={mapView.lat}
         longitude={mapView.lng}
-        frameloop={reducedMotion ? "demand" : "always"}
+        // Each frame asks for the next only on "always", and every one redraws the whole map, terrain included.
+        frameloop={reducedMotion || covered ? "demand" : "always"}
       >
+        <WakeMap covered={covered} />
         <CompanyBeacon color={color} latitude={mapView.lat} reducedMotion={reducedMotion} onFirstFrame={onBeaconReady} />
         <JobColumns jobs={jobs} accent={color} reducedMotion={reducedMotion} onSelect={onSelectJob} />
       </Canvas>

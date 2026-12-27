@@ -1,5 +1,5 @@
 /**
- * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos, staff pay (0037) and proposals (0038). Fresh identities for every role sign in and query tables and storage
+ * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos, staff pay (0037), proposals (0038) and contracts (0042–0047). Fresh identities for every role sign in and query tables and storage
  * directly. Every refusal is paired with a control that shows the same query returning data for someone who
  * should see it, so a refusal can't pass because the query itself was broken.
  */
@@ -11,6 +11,16 @@ import { createInvitationToken } from "~/lib/auth/tokens.server";
 import { getFileUrl, uploadFile } from "~/lib/files/upload.server";
 import { adminClient } from "./support/clients";
 import {
+  countersignFixture,
+  createContractTemplateFixture,
+  disposeContractTemplate,
+  homeownerSignsFixture,
+  sendContractFixture,
+  wonJobFixture,
+  type SentContract,
+} from "./support/contracts";
+import {
+  createKitchenTemplateFixture,
   createLeadFixture,
   createTemplateFixture,
   disposeLeads,
@@ -206,6 +216,8 @@ afterAll(async () => {
   await step("cost library", disposeLibrary);
   // Leads with estimates go through the owner's delete_customer (0035), so before the identities.
   await step("leads", () => disposeLeads(owner));
+  // Contracts go with their leads' jobs (disposeLeads); a template version can go only once no contract uses it.
+  await step("contract template", disposeContractTemplate);
   await step("templates", disposeTemplates);
   await step("identities", disposeIdentities);
   if (failures.length > 0) throw new Error(`Cleanup failed:\n${failures.join("\n")}`);
@@ -615,6 +627,223 @@ describe("proposals are owner and office, or the recipient through the functions
       expect(await appLink(person, pdfFileId), `${person.role} link`).toBeNull();
       expect(await downloads(person, pdfFileId), `${person.role} download`).toBe(false);
     }
+  });
+});
+
+// Phase 4 contracts (0042–0047; spec 2026-12-17 §9, §12): the contract and signing tables are owner and office only at
+// every layer; a homeowner reaches a contract only through the functions, and only one they are named to sign; an owner
+// countersigns; and both sides end up with the same executed PDF.
+describe("contracts are owner and office, or their signers through the functions (0044)", () => {
+  const RUN4 = crypto.randomUUID().slice(0, 8);
+  const TABLES = [
+    "contracts",
+    "contract_revisions",
+    "contract_payment_items",
+    "contract_template_versions",
+    "signing_requests",
+    "signatures",
+    "document_deliveries",
+  ] as const;
+  let dana: TestIdentity;
+  let sam: TestIdentity;
+  let sent: SentContract;
+  /** A second contract, still out for signing: what is refused here would change something. */
+  let open: SentContract;
+  let openSigner: TestIdentity;
+  let draftSource: { version: string; picks: Record<string, string> };
+  const pdfs = { sent: "", executed: "", executedSha: "" };
+
+  beforeAll(async () => {
+    [dana, sam, openSigner] = [await createAuthOnlyUser(), await createAuthOnlyUser(), await createAuthOnlyUser()];
+    const templateId = await createKitchenTemplateFixture(`Proof contract kitchen ${RUN4}`);
+    await createContractTemplateFixture(owner, RUN4);
+    const job1 = await wonJobFixture(office, templateId, `Permission Proof Contract ${RUN4}`);
+    sent = await sendContractFixture(office, job1, [
+      { name: "Dana Miller", email: dana.email },
+      { name: "Sam Miller", email: sam.email },
+    ]);
+    const job2 = await wonJobFixture(office, templateId, `Permission Proof Open Contract ${RUN4}`);
+    draftSource = job2.source;
+    open = await sendContractFixture(office, job2, [{ name: "Open Signer", email: openSigner.email }]);
+    // Billing stays shut at every step until the last signature's PDF is stored (blueprint acceptance).
+    const billing = async () => (await (await signInAs(owner)).rpc("contract_billing_open", { p_job: sent.jobId })).data;
+    expect(await billing(), "sent").toBe(false);
+    await homeownerSignsFixture(dana, "Dana Miller", sent.requests[0]?.key ?? "");
+    expect(await billing(), "one homeowner signed").toBe(false);
+    await homeownerSignsFixture(sam, "Sam Miller", sent.requests[1]?.key ?? "");
+    expect(await billing(), "every homeowner signed").toBe(false);
+    await countersignFixture(owner, sent);
+    expect(await billing(), "executed").toBe(true);
+    const revision = await adminClient().from("contract_revisions").select("sent_pdf_file_id, executed_pdf_file_id, executed_sha256").eq("id", sent.revisionId).single();
+    if (revision.error !== null) throw new Error(revision.error.message);
+    pdfs.sent = revision.data.sent_pdf_file_id ?? "";
+    pdfs.executed = revision.data.executed_pdf_file_id ?? "";
+    pdfs.executedSha = revision.data.executed_sha256 ?? "";
+  }, 120_000);
+
+  it("control: owner and office read every contract table", async () => {
+    for (const person of [owner, office]) {
+      const client = await signInAs(person);
+      for (const table of TABLES) expect(((await client.from(table).select("*").limit(1)).data ?? []).length, `${person.role} ${table}`).toBe(1);
+    }
+  });
+
+  it("crew lead, crew, sub and homeowners read none of them, the signers included", async () => {
+    for (const person of [crewLead, crew, sub1, homeowner, dana, openSigner]) {
+      const client = await signInAs(person);
+      for (const table of TABLES) expect((await client.from(table).select("*")).data ?? [], `${person.role} ${table}`).toHaveLength(0);
+    }
+  });
+
+  it("nobody signed in writes them directly, owner and office included, and the secret key can't rewrite a sent contract", async () => {
+    for (const person of [owner, office, openSigner]) {
+      const client = await signInAs(person);
+      const tries = {
+        "update contracts": await client.from("contracts").update({ status: "executed" }).eq("id", open.contractId).select("id"),
+        "update contract_revisions": await client.from("contract_revisions").update({ total_cents: 1 }).eq("id", open.revisionId).select("id"),
+        "delete contract_payment_items": await client.from("contract_payment_items").delete().eq("revision_id", open.revisionId).select("revision_id"),
+        "update signing_requests": await client.from("signing_requests").update({ status: "signed" }).eq("id", open.requests[0]?.id ?? "").select("id"),
+        "delete signatures": await client.from("signatures").delete().eq("request_id", sent.requests[0]?.id ?? "").select("request_id"),
+        "update document_deliveries": await client.from("document_deliveries").update({ status: "sent" }).eq("document_id", sent.revisionId).select("id"),
+        "delete contract_template_versions": await client.from("contract_template_versions").delete().gt("number", 0).select("number"),
+      };
+      for (const [name, result] of Object.entries(tries)) {
+        expect(result.error?.code, `${person.role} ${name}`).toBe("42501");
+        expect(result.data ?? [], `${person.role} ${name}`).toHaveLength(0);
+      }
+    }
+    const admin = adminClient();
+    expect((await admin.from("contract_revisions").update({ total_cents: 1 }).eq("id", sent.revisionId).select("id")).error).not.toBeNull();
+    expect((await admin.from("signatures").update({ typed_name: "Someone else" }).eq("request_id", sent.requests[0]?.id ?? "").select("request_id")).error).not.toBeNull();
+    const kept = await admin.from("contracts").select("status").eq("id", open.contractId).single();
+    expect(kept.data?.status).toBe("sent");
+    expect((await admin.from("signatures").select("typed_name").eq("request_id", sent.requests[0]?.id ?? "").single()).data?.typed_name).toBe("Dana Miller");
+    expect((await admin.from("contract_payment_items").select("sort").eq("revision_id", open.revisionId)).data).toHaveLength(3);
+  });
+
+  it("everyone but owner and office is refused by the office's contract functions (42501)", async () => {
+    const delivery = await adminClient().from("document_deliveries").select("id").eq("document_id", sent.revisionId).limit(1).single();
+    if (delivery.error !== null) throw new Error(delivery.error.message);
+    const requestId = open.requests[0]?.id ?? "";
+    for (const person of [crewLead, crew, sub1, homeowner, openSigner]) {
+      const client = await signInAs(person);
+      const calls = {
+        save_contract_draft: () => client.rpc("save_contract_draft", { p_job: open.jobId, p_draft: { source: draftSource } }),
+        prepare_contract: () => client.rpc("prepare_contract", { p_contract: open.contractId }),
+        finish_contract_send: () => client.rpc("finish_contract_send", { p_revision: open.revisionId, p_pdf_file: pdfs.sent, p_sha256: open.sha256 }),
+        discard_contract_revision: () => client.rpc("discard_contract_revision", { p_revision: open.revisionId }),
+        send_contract_emails: () => client.rpc("send_contract_emails", { p_contract: open.contractId }),
+        resend_signing_email: () => client.rpc("resend_signing_email", { p_request: requestId }),
+        resend_contract_copy: () => client.rpc("resend_contract_copy", { p_delivery: delivery.data.id }),
+        withdraw_contract: () => client.rpc("withdraw_contract", { p_contract: open.contractId, p_reason: "Refused" }),
+        cancel_contract: () => client.rpc("cancel_contract", { p_contract: sent.contractId, p_agreed_by: "Refused", p_reason: "Refused" }),
+        contract_card: () => client.rpc("contract_card", { p_job: open.jobId }),
+        contract_billing_open: () => client.rpc("contract_billing_open", { p_job: sent.jobId }),
+        current_contract_template: () => client.rpc("current_contract_template"),
+        save_contract_template: () => client.rpc("save_contract_template", { p_sections: [{ key: null, title: "Refused", text: "Refused", initial: false }] }),
+        set_job_customer: () => client.rpc("set_job_customer", { p_job: open.jobId, p_customer_name: "Refused", p_phone: "7175550100" }),
+        send_job_invite: () => client.rpc("send_job_invite", { p_job: open.jobId, p_token: "0".repeat(64) }),
+      };
+      for (const [name, call] of Object.entries(calls)) expect((await call()).error?.code, `${person.role} ${name}`).toBe("42501");
+    }
+  });
+
+  it("only an owner cancels, countersigns or saves the template, and nobody signed in finishes a contract", async () => {
+    const officeClient = await signInAs(office);
+    expect((await officeClient.rpc("cancel_contract", { p_contract: sent.contractId, p_agreed_by: "Office", p_reason: "Refused" })).error?.code).toBe("42501");
+    expect((await officeClient.rpc("sign_document", { p_request: open.ownerRequestId, p_sha256: open.sha256, p_typed_name: "Office", p_method: "typed" })).error?.code).toBe("42501");
+    expect((await officeClient.rpc("contract_for_signer", { p_request: open.ownerRequestId })).error?.code).toBe("42501");
+    expect((await officeClient.rpc("save_contract_template", { p_sections: [{ key: null, title: "Refused", text: "Refused", initial: false }] })).error?.code).toBe("42501");
+    for (const person of [owner, office, dana]) {
+      const client = await signInAs(person);
+      expect((await client.rpc("finish_contract_execution", { p_revision: sent.revisionId, p_pdf_file: pdfs.executed, p_sha256: pdfs.executedSha })).error?.code, person.role).toBe("42501");
+      expect((await client.rpc("contracts_awaiting_execution")).error?.code, person.role).toBe("42501");
+    }
+  });
+
+  it("an owner can't countersign before every homeowner has signed", async () => {
+    const { data, error } = await (await signInAs(owner)).rpc("sign_document", { p_request: open.ownerRequestId, p_sha256: open.sha256, p_typed_name: "Too soon", p_method: "typed" });
+    expect(error).toBeNull();
+    expect(data).toMatchObject({ ok: false, reason: "not_your_turn" });
+  });
+
+  it("control: a signer reads their contract through the functions and lists it", async () => {
+    const client = await signInAs(dana);
+    const view = await client.rpc("contract_for_signer", { p_request: sent.requests[0]?.id ?? "" });
+    expect(view.error).toBeNull();
+    expect(JSON.stringify(view.data)).not.toMatch(/unit_cost|cost_cents|markup|margin|overhead/);
+    expect(((await client.rpc("my_contracts")).data ?? []).map((c) => c.contract_id)).toEqual([sent.contractId]);
+  });
+
+  it("anyone who isn't the signer, another homeowner on the same contract included, can't open, read or sign for them", async () => {
+    const request = open.requests[0];
+    for (const person of [homeowner, dana, owner, office, crew, sub1]) {
+      const client = await signInAs(person);
+      const calls = {
+        redeem_signing_link: () => client.rpc("redeem_signing_link", { p_key: request?.key ?? "" }),
+        contract_for_signer: () => client.rpc("contract_for_signer", { p_request: request?.id ?? "" }),
+        record_signing_open: () => client.rpc("record_signing_open", { p_request: request?.id ?? "" }),
+        sign_document: () => client.rpc("sign_document", { p_request: request?.id ?? "", p_sha256: open.sha256, p_typed_name: "Not them", p_method: "typed" }),
+      };
+      for (const [name, call] of Object.entries(calls)) expect((await call()).error?.code, `${person.role} ${name}`).toBe("42501");
+    }
+    // Two homeowners on one contract each have their own request.
+    const samRequest = sent.requests[1];
+    const danaClient = await signInAs(dana);
+    expect((await danaClient.rpc("contract_for_signer", { p_request: samRequest?.id ?? "" })).error?.code).toBe("42501");
+    expect((await danaClient.rpc("redeem_signing_link", { p_key: samRequest?.key ?? "" })).error?.code).toBe("42501");
+    const untouched = await adminClient().from("signing_requests").select("status, user_id, opened_at").eq("id", request?.id ?? "").single();
+    expect(untouched.data).toEqual({ status: "pending", user_id: null, opened_at: null });
+  });
+
+  it("both PDFs reach the signers, owner and office, and nobody else", async () => {
+    for (const fileId of [pdfs.sent, pdfs.executed]) {
+      for (const person of [dana, sam, owner, office]) expect(await appLink(person, fileId), person.role).not.toBeNull();
+      for (const person of [homeowner, openSigner, crewLead, crew, sub1]) {
+        expect(await appLink(person, fileId), `${person.role} link`).toBeNull();
+        expect(await downloads(person, fileId), `${person.role} download`).toBe(false);
+      }
+    }
+  });
+
+  it("every homeowner is sent the one executed PDF, and a resend keeps its fingerprint (blueprint acceptance)", async () => {
+    const admin = adminClient();
+    const read = async () => {
+      const { data, error } = await admin.from("document_deliveries").select("id, file_id, file_sha256, recipient_email").eq("document_id", sent.revisionId).order("recipient_email");
+      if (error !== null) throw new Error(error.message);
+      return data;
+    };
+    const before = await read();
+    expect(before.map((d) => d.recipient_email)).toEqual([dana.email, sam.email].sort());
+    for (const d of before) expect([d.file_id, d.file_sha256]).toEqual([pdfs.executed, pdfs.executedSha]);
+    const settings = await admin.from("company_lead_settings").select("homeowner_messages_enabled").single();
+    if (settings.error !== null) throw new Error(settings.error.message);
+    const messages = async (on: boolean) => {
+      const { data, error } = await admin.from("company_lead_settings").update({ homeowner_messages_enabled: on }).eq("id", true).select("id");
+      if (error !== null || data.length !== 1) throw new Error("homeowner messages setting not changed");
+    };
+    try {
+      await messages(true);
+      // Nothing already on its way, so the resend is a new one whatever the switch was when the contract was sent.
+      await admin.from("outbound_operations").delete().in("recipient", [dana.email, sam.email]);
+      const resent = await (await signInAs(office)).rpc("resend_contract_copy", { p_delivery: before[0]?.id ?? "" });
+      expect(resent.error).toBeNull();
+    } finally {
+      await messages(settings.data.homeowner_messages_enabled);
+    }
+    expect(await read()).toEqual(before);
+  });
+
+  it("a replaced revision can't be signed (blueprint acceptance)", async () => {
+    const first = open;
+    const client = await signInAs(openSigner);
+    const redeemed = await client.rpc("redeem_signing_link", { p_key: first.requests[0]?.key ?? "" });
+    expect(redeemed.error).toBeNull();
+    await sendContractFixture(office, { jobId: first.jobId, source: draftSource }, [{ name: "Open Signer", email: openSigner.email }]);
+    const { data, error } = await client.rpc("sign_document", { p_request: first.requests[0]?.id ?? "", p_sha256: first.sha256, p_typed_name: "Open Signer", p_method: "typed" });
+    expect(error).toBeNull();
+    expect(data).toMatchObject({ ok: false, reason: "voided" });
+    expect((await adminClient().from("signatures").select("request_id").eq("request_id", first.requests[0]?.id ?? "")).data).toHaveLength(0);
   });
 });
 

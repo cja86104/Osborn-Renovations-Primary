@@ -665,6 +665,8 @@ export default function LeadPage({ loaderData }: Route.ComponentProps) {
               )}
               {canDeleteCustomer && <DeleteCustomerDialog busy={busy} name={lead.customer.name} message={message("delete-customer")} />}
             </div>
+            {/* The pop-up that archived them is gone once they are archived, so the page confirms it. */}
+            {lead.customer.archived && message("archive-customer")}
             {message("restore-customer")}
           </section>
 

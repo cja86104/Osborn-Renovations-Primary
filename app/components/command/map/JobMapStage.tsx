@@ -9,7 +9,12 @@ import { MapFilterChips } from "./MapFilterChips";
 const JobMap = lazy(() => import("./JobMap.client"));
 const FlatJobMap = lazy(() => import("./FlatJobMap.client"));
 
-type JobMapStageProps = { mapView: MapView | null; jobs: readonly MapJob[] };
+type JobMapStageProps = {
+  mapView: MapView | null;
+  jobs: readonly MapJob[];
+  /** A job panel covers the map. */
+  covered: boolean;
+};
 
 type Mode = "checking" | "no-webgl" | "map";
 
@@ -51,7 +56,7 @@ class MapErrorBoundary extends Component<{ children: ReactNode }, { failed: bool
  * The Command Center's central stage: the job map with honest states (spec §5.3). The map itself is a
  * lazy, client-only chunk, so MapLibre never runs on the server or in the main bundle.
  */
-export function JobMapStage({ mapView, jobs }: JobMapStageProps) {
+export function JobMapStage({ mapView, jobs, covered }: JobMapStageProps) {
   const [mode, setMode] = useState<Mode>("checking");
   const [reducedMotion, setReducedMotion] = useState(false);
   const [beaconReady, setBeaconReady] = useState(false);
@@ -135,6 +140,7 @@ export function JobMapStage({ mapView, jobs }: JobMapStageProps) {
                 onSelectJob={openJob}
                 reducedMotion={reducedMotion}
                 touch={touch}
+                covered={covered}
                 onBeaconReady={() => {
                   setBeaconReady(true);
                 }}

@@ -15,6 +15,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { fieldClass, Input } from "~/components/ui/input";
 import { requireArea } from "~/lib/auth/area-guard.server";
 import { roleLabel } from "~/lib/auth/roles";
+import type { RequiredSession } from "~/lib/auth/session.server";
 import { formatDate } from "~/lib/clock";
 import { getCompanyPublic, getMapView } from "~/lib/company.server";
 import {
@@ -47,7 +48,6 @@ import {
   removeMember,
   updateJob,
 } from "~/lib/jobs.server";
-import type { AppSupabaseClient } from "~/lib/supabase/server.server";
 import { cn } from "~/lib/utils";
 import { JobCustomerCard } from "~/components/jobs/JobCustomerCard";
 import type { Route } from "./+types/office.jobs.$jobId";
@@ -74,27 +74,26 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const session = await requireArea(request, "office");
   const jobId = jobIdParam.safeParse(params.jobId);
   if (!jobId.success) notFound();
-  const [job, candidates, companyView, company, estimate] = await Promise.all([
+  // Everything at once, so the panel waits for its longest chain of reads, not for all of them in turn (26 Dec 2026).
+  const [job, candidates, companyView, company, { estimate, accepted, savedByName }, contract] = await Promise.all([
     getJobDetail(session, jobId.data),
     memberCandidates(session, jobId.data),
     getMapView(session.supabase),
     getCompanyPublic(session.supabase),
-    estimateSummaryForJob(session, jobId.data),
+    estimateForPanel(session, jobId.data),
+    // Contracts are for jobs won from a lead (Phase 4 spec §7): null for any other.
+    contractCardForJob(session, jobId.data),
   ]);
   if (job === null) notFound();
   // Written on the server in the company's time zone, so the browser shows the same text.
   const timeZone = company?.timezone ?? "UTC";
   const createdLabel = formatDate(new Date(job.createdAt), timeZone);
   const latest = estimate?.latest ?? null;
-  // The proposal the job was won with (Phase 3B): the card shows it instead of the latest version.
-  const accepted = estimate === null ? null : await acceptedProposalForLead(session, estimate.leadId);
-  // Contracts are for jobs won from a lead (Phase 4 spec §7).
-  const contract = job.lead === null ? null : await contractCardForJob(session, job.id);
   const signLinks = Object.fromEntries(
     (contract?.contract?.signers ?? []).flatMap((s) => (s.linkKey === null ? [] : [[s.requestId, `${getServerEnv().PUBLIC_ORIGIN}/sign/${s.linkKey}`]])),
   );
   const contractNotice = contractNoticeSchema.safeParse(new URL(request.url).searchParams.get("contract"));
-  const estimateSaved = latest === null ? null : await savedText(session, latest.savedAt, latest.savedBy, timeZone);
+  const estimateSaved = latest === null ? null : savedText(latest.savedAt, savedByName, timeZone);
   // New projects sends `?pin=<reason>` when the new job was saved without a pin (spec 2026-12-10 §4).
   const pin = pinNoticeSchema.safeParse(new URL(request.url).searchParams.get("pin"));
   const pinNotice = pin.success ? PIN_NOTICES[pin.data] : null;
@@ -119,12 +118,30 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 /** "Dec 16, 2026 · John Osborn" for the estimate card; the date alone when the saver's login is gone. */
-async function savedText(session: { supabase: AppSupabaseClient }, savedAt: string, savedBy: string | null, timeZone: string): Promise<string> {
+function savedText(savedAt: string, savedByName: string | null, timeZone: string): string {
   const date = formatDate(new Date(savedAt), timeZone);
-  if (savedBy === null) return date;
-  const { data: person, error } = await session.supabase.from("profiles").select("display_name").eq("id", savedBy).maybeSingle();
+  return savedByName === null ? date : `${date} · ${savedByName}`;
+}
+
+/**
+ * The Estimate card's reads: the job's estimate, then together who saved its latest version and the proposal the job
+ * was won with (Phase 3B), which the card shows instead of the latest version.
+ */
+async function estimateForPanel(session: RequiredSession, jobId: string) {
+  const estimate = await estimateSummaryForJob(session, jobId);
+  if (estimate === null) return { estimate, accepted: null, savedByName: null };
+  const [accepted, savedByName] = await Promise.all([
+    acceptedProposalForLead(session, estimate.leadId),
+    displayNameOf(session, estimate.latest?.savedBy ?? null),
+  ]);
+  return { estimate, accepted, savedByName };
+}
+
+async function displayNameOf(session: RequiredSession, userId: string | null): Promise<string | null> {
+  if (userId === null) return null;
+  const { data: person, error } = await session.supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle();
   if (error !== null) throw error;
-  return person === null ? date : `${date} · ${person.display_name}`;
+  return person?.display_name ?? null;
 }
 
 const nameSchema = z.string().trim().min(1, { error: "Give the job a name." }).max(160, { error: "Use 160 characters or fewer." });
@@ -249,6 +266,12 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
   const busy = navigation.state !== "idle";
   const titleId = useId();
   const [editing, setEditing] = useState(false);
+  // Edit opens the form only once React runs in the browser (until then a tap would be lost), and never between a save
+  // and the reload after it: the form would open on the old job, and saving it wiped the pin just saved (26 Dec 2026).
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(true);
+  }, []);
   const address = formatJobAddress(job.site);
   const hasPin = job.site.site_lat !== null && job.site.site_lng !== null;
 
@@ -296,6 +319,7 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
                 type="button"
                 variant="secondary"
                 size="sm"
+                disabled={!ready || busy}
                 onClick={() => {
                   setEditing(true);
                 }}
@@ -360,6 +384,7 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
                     </span>
                     <button
                       type="button"
+                      disabled={!ready || busy}
                       onClick={() => {
                         setEditing(true);
                       }}
@@ -483,6 +508,7 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
             timeZone={timeZone}
             busy={busy}
             message={result === undefined && contractNotice !== null ? <FormMessage tone="info">{contractNotice}</FormMessage> : message("contract")}
+            refusal={result?.form === "contract" && result.error !== undefined ? message("contract") : null}
           />
         )}
         {estimate !== null && <JobEstimateCard summary={estimate} savedText={estimateSaved} accepted={accepted} timeZone={timeZone} />}

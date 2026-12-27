@@ -319,6 +319,8 @@ test("cancel records who, why and the settlement", async ({ page }) => {
   await page.getByRole("button", { name: "Countersign the contract" }).click();
   await expect(card(page)).toContainText("Executed", { timeout: 30_000 });
   await card(page).getByRole("button", { name: "Cancel contract" }).click();
+  // The page's own news ("You countersigned the contract.") stays on the page.
+  await expect(page.getByRole("dialog").getByRole("status")).toHaveCount(0);
   await page.getByLabel("Agreed by").fill("Dana Miller, by phone");
   await page.getByLabel("Reason").fill("Selling the house");
   await page.getByLabel("Settlement (optional)").fill("Deposit kept for cabinets already ordered");
@@ -340,4 +342,7 @@ test("a hand-made job has no Contract card", async ({ page }) => {
   await expect(card(page)).toHaveCount(0);
   const response = await page.goto(`/office/jobs/${jobId}/contract`);
   expect(response?.status()).toBe(404);
+  // A job that doesn't exist is still "not found": its contract is asked for alongside the job.
+  const missing = await page.goto(`/office/jobs/${crypto.randomUUID()}`);
+  expect(missing?.status()).toBe(404);
 });

@@ -204,12 +204,16 @@ export function newOptionName(index: number): string {
   return OPTION_NAMES[index] ?? `Option ${String(index + 1)}`;
 }
 
-/** What the lead and job panels show of an estimate (owner and office only, as every 3A read). */
-export type EstimateSummary = {
+/** What the job panel shows of an estimate (owner and office only, as every 3A read). */
+export type JobEstimateSummary = {
   estimateId: string;
   leadId: string;
   /** The newest saved version, or null when none is saved yet. */
   latest: VersionSummary | null;
+};
+
+/** What the lead panel shows: the same, and whether the draft says something the latest version doesn't. */
+export type EstimateSummary = JobEstimateSummary & {
   /** The draft was saved after the latest version (or there is no version yet). */
   draftChanged: boolean;
 };

@@ -41,6 +41,7 @@ let pinnedJob: string;
 let oldPinJob: string;
 let dragJob: string;
 let unknownJob: string;
+let staleJob: string;
 let redragJob: string;
 let lateJob: string;
 let lookupCompany: string;
@@ -98,6 +99,7 @@ test.beforeAll(async () => {
   redragJob = await createJob(`Panel Redrag ${RUN}`, WINCHESTER_COLUMNS);
   lateJob = await createJob(`Panel Late ${RUN}`, WINCHESTER_COLUMNS);
   unknownJob = await createJob(`Panel Unknown ${RUN}`);
+  staleJob = await createJob(`Panel Stale ${RUN}`, WINCHESTER_COLUMNS);
   lookupCompany = await createSubCompany(`Lookup Plumbing ${RUN}`, "Plumbing");
   lookupSub = await createIdentity({ role: "sub", subCompanyId: lookupCompany, displayName: `Lookup Sub ${RUN}` });
   lookupHomeowner = await createIdentity({ role: "homeowner", displayName: `Lookup Homeowner ${RUN}` });
@@ -123,6 +125,18 @@ test.afterAll(async () => {
 
 const panel = (page: Page) => page.locator("section[aria-labelledby]").filter({ has: page.getByRole("heading", { level: 1 }) }).last();
 
+/**
+ * Pans the small map with the keyboard. A found address rebuilds the map at its new start, and a key pressed as that
+ * happens goes nowhere (seen once on the iPhone run, 26 Dec 2026), so an unanswered press is made again.
+ */
+async function nudgePin(page: Page): Promise<void> {
+  await expect(async () => {
+    await page.getByRole("region", { name: "Job pin picker" }).locator(".leaflet-container").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator('input[name="pin_source"]')).toHaveValue("hand", { timeout: 1_500 });
+  }).toPass({ timeout: 15_000 });
+}
+
 test("the panel shows the job's details and people", async ({ page }) => {
   await signInThroughUi(page, owner);
   await page.goto(`/office/jobs/${staffedJob}`);
@@ -130,6 +144,15 @@ test("the panel shows the job's details and people", async ({ page }) => {
   await expect(panel(page)).toContainText("In progress");
   await expect(panel(page)).toContainText("Carlisle, PA");
   await expect(panel(page)).toContainText(`Panel Crew ${RUN}`);
+});
+
+test("Edit waits until the page runs in the browser, so an early tap is never lost", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  // The page as the server sends it, before any of its code has run.
+  const html = await (await page.request.get(`/office/jobs/${editJob}`)).text();
+  expect(html).toMatch(/<button[^>]* disabled=""[^>]*>Edit<\/button>/);
+  await page.goto(`/office/jobs/${editJob}`);
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeEnabled();
 });
 
 test("editing the address and pin saves and reads back", async ({ page }) => {
@@ -182,6 +205,19 @@ test("an old pin far from its address moves to the address when the form opens a
   expectNear(pin, WINCHESTER_POINT);
 });
 
+test("the address answer shows without reloading the page's data", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${lateJob}`);
+  const reloads: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "GET" && new URL(request.url()).pathname === `/office/jobs/${lateJob}.data`) reloads.push(request.url());
+  });
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Put this job on the map").check();
+  await expect(panel(page).getByText(PIN_AT)).toBeVisible({ timeout: 15_000 });
+  expect(reloads).toEqual([]);
+});
+
 test("an address answer that arrives after the person moved the map doesn't take their pin away (review 4)", async ({ page }) => {
   // Hold the small map's lookup until the person has moved the map.
   let release: () => void = () => undefined;
@@ -198,9 +234,7 @@ test("an address answer that arrives after the person moved the map doesn't take
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Put this job on the map").check();
   await expect(panel(page).getByText("Finding the address on the map…")).toBeVisible();
-  await page.getByRole("region", { name: "Job pin picker" }).locator(".leaflet-container").focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.locator('input[name="pin_source"]')).toHaveValue("hand");
+  await nudgePin(page);
   const placed = await page.locator('input[name="lat"]').inputValue();
   const answered = page.waitForResponse("**/api/geocode*");
   release();
@@ -216,9 +250,7 @@ test("changing the address after dragging gives up the hand pin, even when Save 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Put this job on the map").check();
   await expect(panel(page).getByText(PIN_AT)).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("region", { name: "Job pin picker" }).locator(".leaflet-container").focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.locator('input[name="pin_source"]')).toHaveValue("hand");
+  await nudgePin(page);
   await page.getByLabel("Street address").fill("50 W High St");
   await page.getByLabel("City or town").fill("Carlisle");
   await page.getByLabel("State").fill("PA");
@@ -238,9 +270,7 @@ test("a pin moved by hand is saved as the person's, and a rename keeps it", asyn
   await page.getByLabel("Put this job on the map").check();
   await expect(panel(page).getByText(PIN_AT)).toBeVisible({ timeout: 15_000 });
   // Pan the small map with the keyboard (works the same on the phone and desktop runs).
-  await page.getByRole("region", { name: "Job pin picker" }).locator(".leaflet-container").focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.locator('input[name="pin_source"]')).toHaveValue("hand");
+  await nudgePin(page);
   const placed = { lat: Number(await page.locator('input[name="lat"]').inputValue()), lng: Number(await page.locator('input[name="lng"]').inputValue()) };
   await page.getByRole("button", { name: "Save job" }).click();
   await expect(panel(page)).toContainText("Job saved.");
@@ -251,6 +281,29 @@ test("a pin moved by hand is saved as the person's, and a rename keeps it", asyn
   await page.getByRole("button", { name: "Save job" }).click();
   await expect(panel(page)).toContainText("Job saved.");
   expect(await savedPin(dragJob)).toEqual({ site_lat: placed.lat, site_lng: placed.lng, site_pin_source: "hand" });
+});
+
+test("Edit pressed right after a save keeps the pin that was just saved", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  await page.goto(`/office/jobs/${staleJob}`);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Put this job on the map").check();
+  await expect(panel(page).getByText(PIN_AT)).toBeVisible({ timeout: 15_000 });
+  // The save answers at once; the page's reload after it is slow (seen on Osborn Testing, 26 Dec 2026).
+  await page.route(`**/office/jobs/${staleJob}.data*`, async (route) => {
+    if (route.request().method() === "GET") await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Save job" }).click();
+  await expect(panel(page)).toContainText("Job saved.");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByLabel("Put this job on the map")).toBeChecked();
+  await page.getByLabel("Job name").fill(`Panel Stale Renamed ${RUN}`);
+  await page.getByRole("button", { name: "Save job" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Panel Stale Renamed ${RUN}` })).toBeVisible({ timeout: 15_000 });
+  const pin = await savedPin(staleJob);
+  expect(pin.site_pin_source).toBe("address");
+  expectNear(pin, WINCHESTER_POINT);
 });
 
 test("an address the lookup can't find saves the job without a pin and says so", async ({ page }) => {

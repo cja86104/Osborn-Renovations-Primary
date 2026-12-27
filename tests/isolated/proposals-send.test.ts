@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 // 0038 part 1 on a throwaway Postgres: sending a saved version as a proposal, replacing, withdrawing, reviving, the
 // held email and the settings (plan docs/superpowers/plans/2026-12-15-phase-3b-proposals.md Task 2;
 // spec docs/superpowers/specs/2026-12-15-phase-3b-proposals-design.md §6–§7).
@@ -245,8 +246,23 @@ describe("sending a proposal", () => {
     await admin().query("update public.proposals set created_at = now() - interval '2 hours' where id = $1", [proposal]);
     await admin().query("alter table public.proposals enable trigger proposals_frozen");
     await admin().query("update public.files set created_at = now() - interval '2 hours' where id = $1", [orphan.id]);
+    // An estimate PDF someone filed on a job, or shared with a person, isn't what a Send left behind (0048).
+    const filed = randomUUID();
+    const shared = randomUUID();
+    const job = await fx.job("Filed estimate");
+    const homeowner = await fx.person("homeowner");
+    for (const [id, onJob] of [[filed, job], [shared, null]] as const) {
+      await admin().query(
+        `insert into public.files (id, bucket, path, job_id, audience, status, mime_type, byte_size, sha256, document_kind, created_at)
+         values ($1, 'private-files', $2, $3, 'named_users', 'ready', 'application/pdf', 10, $4, 'estimate', now() - interval '2 hours')`,
+        [id, `${id}/original`, onJob, "a".repeat(64)],
+      );
+    }
+    await admin().query("insert into public.file_grants (file_id, user_id) values ($1, $2)", [shared, homeowner]);
     const swept = await p.one(admin().query<{ paths: string[] }>("select public.sweep_preparing_proposals() as paths"));
     expect(swept.paths).toContain(orphan.path);
+    expect(swept.paths).not.toContain(`${filed}/original`);
+    expect(swept.paths).not.toContain(`${shared}/original`);
     const left = await p.one(admin().query<{ n: string }>("select count(*) as n from public.proposals where id = $1", [proposal]));
     expect(Number(left.n)).toBe(0);
     // 0039: the record stays until the stored object is gone (objects first, then records), then is forgotten.

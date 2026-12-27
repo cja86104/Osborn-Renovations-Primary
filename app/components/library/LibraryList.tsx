@@ -74,6 +74,8 @@ export function LibraryList({
                     variant="secondary"
                     size="sm"
                     aria-label={`Edit ${row.name}`}
+                    // Not between a save and the reload after it: the form would open on the old values.
+                    disabled={busy}
                     onClick={() => {
                       onEdit(row.id);
                     }}

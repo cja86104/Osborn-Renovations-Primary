@@ -319,7 +319,7 @@ Produce a company-branded agreement from the accepted estimate revision. The ins
 
 | Operation | Conditions and result |
 | --- | --- |
-| Prepare and send | Pin the accepted option, scope, exclusions, materials, quantities, price basis (fixed or time and materials), allowances, special orders, payment schedule, approximate dates, parties, known subs, insurance details where selected, and the approved template and attachments. Validate required fields, signer identities and schedule totals. Freeze the exact sent PDF and its digest. |
+| Prepare and send | Pin the accepted option, scope, exclusions, materials, quantities, price basis (fixed; later changes come by signed change order), allowances, special orders, payment schedule, approximate dates, parties, known subs, insurance details where selected, and the approved template and attachments. Validate required fields, signer identities and schedule totals. Freeze the exact sent PDF and its digest. |
 | Sign | Each authorized signer reviews the frozen revision and attachments, explicitly accepts, and signs in order. Record the signer, timestamp, document digest, IP and user agent. A revised offer invalidates outstanding signature requests and must be signed anew. |
 | Execute and deliver | After the last required signature, persist the executed PDF, its digest and linked signature evidence. Deliver a copy through the portal and email. Track delivery, failure and resend against the same executed file. |
 | Release billing | Only an executed, active agreement can open an eligible deposit or milestone for collection. Recheck server-side at link creation. Preserve completed agreements and use signed change orders for subsequent scope or price changes. |
@@ -665,7 +665,7 @@ This is a fresh repo with its own new schema. Before any SQL is written, the sch
 | Foundation | profiles, company_settings, sub_companies (with contact details, 0034), sub_company_notes, job_members, audit_log, notifications, notification_prefs, files |
 | CRM | customers, properties, leads, lead_activities, site_visits, lead_sources |
 | Estimating | cost_items, cost_codes, assemblies, assembly_items, estimate_templates, estimates, estimate_versions, estimate_sections, estimate_options, estimate_lines |
-| Contracts | contracts, contract_templates, contract_versions, signatures, document_deliveries |
+| Contracts | contracts, contract_revisions, contract_payment_items, contract_template_versions, signing_requests, signatures, document_deliveries |
 | Money | payment_schedules, payment_milestones, invoices, invoice_lines, payments, refunds, stripe_events, qbo_connections, qbo_sync_map, qbo_sync_log |
 | Jobs | jobs (with work_details, 0033), job_crew_notes, job_phases, job_tasks, phase_dependencies, crews, crew_members, schedule_entries |
 | Field | time_entries, daily_logs, daily_log_entries, photos, punch_items, voice_notes, offline_sync_queue |
@@ -862,6 +862,8 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 17 Dec 2026 | Phase 4 mockups locked (`docs/design/2026-12-17-phase-4-mockups/`): New job with a customer and the job panel's Customer card, Prepare contract (phone and desktop), Settings · Terms Contract template, the Contract card states and Cancel, the homeowner's review-and-sign page (phone and desktop), signing states and Your contracts, the contract PDF's first page and signing record | Chris | Phase 4 · Contracts and e-sign |
 | 26 Dec 2026 | Homeowners initial the warranty, the contract's last section, as well as every template section marked "Initial here" (migration 0045) | Chris | Phase 4 · Contracts and e-sign |
 | 26 Dec 2026 | A symbol never stops a proposal or contract from sending: the PDFs carry symbol fonts, and a character no font has prints as "?" | Chris | Phases 3 and 4 · PDFs |
+| 26 Dec 2026 | A job whose contract was only ever a draft can be deleted, its draft with it (the audit history keeps that it existed, not the homeowners' details); once a contract was sent the job stays, withdrawn ones included (migrations 0046, 0047) | Ruled in the build, reported to Chris 26 Dec | Phase 4 · Contracts and e-sign |
+| 26 Dec 2026 | The Contract card leaves out "Deposit can be requested" until Phase 5 can request one; "Send emails" shows only while homeowner emails are on | Ruled in the build, reported to Chris 26 Dec | Phase 4 · Contracts and e-sign; Phase 5 · Payments |
 
 ## Optional client work after the core
 

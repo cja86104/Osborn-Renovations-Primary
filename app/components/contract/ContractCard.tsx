@@ -35,6 +35,7 @@ export function ContractCard({
   timeZone,
   busy,
   message,
+  refusal,
 }: {
   card: Card;
   jobId: string;
@@ -43,7 +44,10 @@ export function ContractCard({
   signLinks: Record<string, string>;
   timeZone: string;
   busy: boolean;
+  /** What the last action or the page before said, shown on the card. */
   message: ReactNode;
+  /** The last action's refusal, shown in the pop-up it was made from. */
+  refusal: ReactNode;
 }) {
   const { contract } = card;
   const preparePath = `/office/jobs/${jobId}/contract`;
@@ -166,7 +170,7 @@ export function ContractCard({
         {held && <HeldEmails contractId={contract.id} messagesOn={card.messagesOn} busy={busy} what="the signed copies" />}
         <div className={cn("grid gap-1.5", isOwner && !cancelled ? "grid-cols-2" : "grid-cols-1")}>
           {pdf("Signed PDF", "signed")}
-          {isOwner && !cancelled && <CancelContractForm contractId={contract.id} busy={busy} message={message} />}
+          {isOwner && !cancelled && <CancelContractForm contractId={contract.id} busy={busy} message={refusal} />}
         </div>
         <p className={NOTE}>{cancelled ? "The signed contract is kept for the record." : "Changes to an executed contract go through change orders."}</p>
       </>,
@@ -191,7 +195,7 @@ export function ContractCard({
       <Link to={preparePath} className={LINK}>
         Revise
       </Link>
-      <WithdrawContractForm contractId={contract.id} busy={busy} message={message} />
+      <WithdrawContractForm contractId={contract.id} busy={busy} message={refusal} />
     </div>
   );
   if (ready) {

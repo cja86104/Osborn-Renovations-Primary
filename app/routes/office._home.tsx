@@ -102,7 +102,7 @@ export default function CommandCenterHome({ loaderData }: Route.ComponentProps) 
         />
         {/* Phone order: notifications, map, recent jobs, job status, then the lead panels. */}
         <div id="job-map" className="panel-cut order-2 min-w-0 scroll-mt-40 border border-line-strong bg-surface/60 lg:order-1">
-          <JobMapStage mapView={mapView} jobs={pinned} />
+          <JobMapStage mapView={mapView} jobs={pinned} covered={jobOpen} />
         </div>
 
         <NotificationsPanel items={latest} viewAllTo="/office/notifications" className="order-1 lg:order-2" />

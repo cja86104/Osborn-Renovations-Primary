@@ -382,6 +382,33 @@ describe("contracts", () => {
     expect(rev).toEqual({ source_kind: "in_person", in_person_by: owner, total_cents: String(TOTAL) });
   });
 
+  it("tells the owner it's ready to countersign, once, when two homeowners sign at the same moment", async () => {
+    const w = await wonWithProposal();
+    const emails = [`dana-${randomUUID().slice(0, 8)}@example.test`, `sam-${randomUUID().slice(0, 8)}@example.test`];
+    const sent = await send(w.office, w.job, draft({ signers: emails.map((email, i) => ({ name: `Signer ${String(i)}`, email })) }));
+    const signers = [];
+    for (const r of sent.requests.filter((x) => x.role === "homeowner")) {
+      const who = await login(r.email ?? "");
+      await who.client.query("select public.redeem_signing_link($1)", [r.link_key]);
+      signers.push({ client: who.client, request: r.id });
+    }
+    const initials = JSON.stringify({ "1f1e2d3c-4b5a-4968-8778-695a4b3c2d1e": "DM" });
+    const [first, second] = signers;
+    if (first === undefined || second === undefined) throw new Error("fixture");
+    const sign = (s: { client: Client; request: string }) => s.client.query("select public.sign_document($1, $2, 'Signer', 'typed', null, $3::jsonb)", [s.request, SHA, initials]);
+    // Both signatures are in flight together: neither has been saved when the other is checked.
+    await first.client.query("begin");
+    await second.client.query("begin");
+    await sign(first);
+    const other = sign(second);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await first.client.query("commit");
+    await other;
+    await second.client.query("commit");
+    const told = await admin().query("select 1 from public.notifications where kind = 'contract_ready_to_countersign' and entity_id = $1 and recipient_id = $2", [sent.contract, w.owner]);
+    expect(told.rows).toHaveLength(1);
+  });
+
   it("resend emails only the signer asked for, and only while they still sign", async () => {
     const w = await wonWithProposal();
     const [dana, sam] = [`dana-${randomUUID().slice(0, 8)}@example.test`, `sam-${randomUUID().slice(0, 8)}@example.test`];

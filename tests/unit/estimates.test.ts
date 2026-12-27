@@ -948,6 +948,11 @@ describe("estimate summaries for the lead and job panels (Task 10)", () => {
     const { ctx } = fakeCtx(tables());
     expect(await estimateSummaryForJob(ctx, JOB)).toMatchObject({ leadId: ID2, latest: { number: 1 } });
   });
+  it("the job panel's summary never reads the draft or the version's lines, which it doesn't show", async () => {
+    const { ctx, requests } = fakeCtx(tables());
+    await estimateSummaryForJob(ctx, JOB);
+    expect(requests.map((r) => r.table)).toEqual(["estimates", "estimate_versions"]);
+  });
 });
 
 describe("builder helpers (final review fixes)", () => {

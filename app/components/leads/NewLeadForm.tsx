@@ -4,7 +4,7 @@ import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
 import { fieldClass, Input } from "~/components/ui/input";
 import { formatPhone, LEAD_SOURCES, type LeadSource } from "~/lib/leads";
-import type { CustomerMatch, PropertyMatch } from "~/lib/leads.server";
+import type { CustomerMatch } from "~/lib/leads.server";
 import { cn } from "~/lib/utils";
 import type { loader as matchLoader } from "~/routes/api.leads.match";
 
@@ -46,7 +46,6 @@ export function NewLeadForm({
   const referrerMatch = useFetcher<typeof matchLoader>();
   const [customer, setCustomer] = useState<CustomerMatch | null>(null);
   const [propertyId, setPropertyId] = useState<string | null>(null);
-  const [suggested, setSuggested] = useState<(PropertyMatch & { customerName: string | null }) | null>(null);
   const [referrer, setReferrer] = useState<{ id: string; name: string } | null>(null);
   const [referrerText, setReferrerText] = useState("");
   const [source, setSource] = useState<LeadSource>("referral");
@@ -63,9 +62,9 @@ export function NewLeadForm({
     if (propertyId !== null) return;
     void addressMatch.load(matchUrl({ line1: read("address_line1"), city: read("city"), region: read("region"), postal: read("postal_code") }));
   };
-  useEffect(() => {
-    setSuggested(addressMatch.data?.property ?? null);
-  }, [addressMatch.data]);
+  // Read straight from the lookup's answer, never copied into state by an effect: on the dev server an effect that
+  // watches only the answer was sometimes skipped, and the house on file never showed (26 Dec 2026).
+  const suggested = addressMatch.data?.property ?? null;
   const loadReferrers = referrerMatch.load;
   useEffect(() => {
     if (referrer !== null || referrerText.trim().length < 2) return;

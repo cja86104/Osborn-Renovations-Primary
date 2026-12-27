@@ -859,6 +859,7 @@ function TemplateRow({
         variant="secondary"
         size="sm"
         aria-label={`Edit ${template.name}`}
+        disabled={busy}
         onClick={() => {
           setEditing(true);
         }}

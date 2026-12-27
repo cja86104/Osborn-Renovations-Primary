@@ -60,7 +60,7 @@ test("without a map location the stage says so", async ({ page }) => {
   await expect(jobMap(page).getByRole("radiogroup", { name: "Show jobs" })).toHaveCount(0);
 });
 
-test("with a map location the map draws and credits OpenStreetMap", async ({ page }) => {
+test("with a map location the map frames and credits OpenStreetMap", async ({ page }) => {
   await setTestMapView(CARLISLE);
   const consoleErrors: string[] = [];
   page.on("console", (msg) => {
@@ -105,7 +105,7 @@ test("the stage survives the map tiles being unreachable", async ({ page }) => {
   expect(pageErrors).toEqual([]);
 });
 
-test("the map draws without relief when the terrain tiles are unreachable", async ({ page }) => {
+test("the map frames without relief when the terrain tiles are unreachable", async ({ page }) => {
   await setTestMapView(CARLISLE);
   const pageErrors: string[] = [];
   page.on("pageerror", (err) => pageErrors.push(err.message));
@@ -249,4 +249,34 @@ test("a recent job row opens its panel", async ({ page }) => {
   await page.getByRole("link", { name: new RegExp(`Recent Row ${RUN}`) }).click();
   await expect(page).toHaveURL(new RegExp(`/office/jobs/${recent}$`));
   await expect(page.getByRole("heading", { level: 1, name: `Recent Row ${RUN}` })).toBeVisible();
+});
+
+test("the 3D map stops redrawing while a job covers it, and starts again when the job closes", async ({ page }) => {
+  await setTestMapView(CARLISLE);
+  // Counts the frames the page asks the browser for: MapLibre asks for one per redraw.
+  await page.addInitScript(() => {
+    const counter = window as unknown as { frames: number };
+    counter.frames = 0;
+    const request = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => {
+      counter.frames++;
+      return request(callback);
+    };
+  });
+  const frames = () => page.evaluate(() => (window as unknown as { frames: number }).frames);
+  /** Frames asked for in the next half second. */
+  const drawing = async () => {
+    const before = await frames();
+    await page.waitForTimeout(500);
+    return (await frames()) - before;
+  };
+  await signInThroughUi(page, owner);
+  await expect(jobMap(page)).toHaveAttribute("data-beacon", "ready", { timeout: 10_000 });
+  expect(await drawing()).toBeGreaterThan(0);
+  await page.getByRole("link", { name: new RegExp(PINNED.in_progress) }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: PINNED.in_progress })).toBeVisible();
+  // Tiles still arriving may draw a few more times; then it is still.
+  await expect.poll(drawing, { timeout: 15_000 }).toBe(0);
+  await page.getByRole("link", { name: "Close job" }).click();
+  await expect.poll(drawing, { timeout: 10_000 }).toBeGreaterThan(0);
 });

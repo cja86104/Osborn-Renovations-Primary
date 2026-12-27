@@ -4,7 +4,7 @@ import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
 import { fieldClass } from "~/components/ui/input";
 import type { TemplateSummary } from "~/lib/cost-library";
-import { type EstimateSummary, formatWholeCents } from "~/lib/estimates";
+import { type EstimateSummary, formatWholeCents, type JobEstimateSummary } from "~/lib/estimates";
 import { formatDate } from "~/lib/clock";
 import { formatCents } from "~/lib/money";
 import { cn } from "~/lib/utils";
@@ -23,7 +23,7 @@ function VersionFigures({
   summary,
   show,
 }: {
-  summary: EstimateSummary;
+  summary: JobEstimateSummary;
   show: "range" | "cost";
 }) {
   const v = summary.latest;
@@ -196,7 +196,7 @@ export function JobEstimateCard({
   accepted,
   timeZone,
 }: {
-  summary: EstimateSummary;
+  summary: JobEstimateSummary;
   savedText: string | null;
   accepted: JobAcceptedProposal | null;
   timeZone: string;
@@ -249,7 +249,7 @@ export function JobEstimateCard({
   );
 }
 
-function AcceptedEstimateCard({ summary, accepted, timeZone }: { summary: EstimateSummary; accepted: JobAcceptedProposal; timeZone: string }) {
+function AcceptedEstimateCard({ summary, accepted, timeZone }: { summary: JobEstimateSummary; accepted: JobAcceptedProposal; timeZone: string }) {
   return (
     <Panel
       title="Estimate"

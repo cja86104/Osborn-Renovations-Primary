@@ -85,6 +85,7 @@ export function JobSiteFields({ site, companyView, pinSource: storedSource }: { 
   const movedSinceLookup = useRef(false);
   const lookup = useFetcher<typeof geocodeAction>();
   const { submit } = lookup;
+  const handledAnswer = useRef<typeof lookup.data>(undefined);
 
   const currentAddress = useCallback((): JobAddressColumns | null => {
     const form = wrapper.current?.closest("form");
@@ -100,7 +101,9 @@ export function JobSiteFields({ site, companyView, pinSource: storedSource }: { 
     movedSinceLookup.current = false;
     const body = new FormData();
     for (const key of ADDRESS_KEYS) body.set(key, address[key] ?? "");
-    void submit(body, { method: "post", action: "/api/geocode" });
+    // The lookup changes nothing, so the page isn't reloaded after it: the answer would wait for that reload, and on
+    // 26 Dec 2026 one never came back and the map stayed on "Finding the address on the map…".
+    void submit(body, { method: "post", action: "/api/geocode", defaultShouldRevalidate: false });
   }, [submit, currentAddress]);
 
   // Ticking the box (or opening a form with it ticked and a pin of unknown source) looks the address up.
@@ -108,9 +111,13 @@ export function JobSiteFields({ site, companyView, pinSource: storedSource }: { 
     if (onMap) lookUp();
   }, [onMap, lookUp]);
 
+  // Checked after every render and acted on once per answer: an effect that watches only `lookup.data` was sometimes
+  // skipped on the dev server (26 Dec 2026, New lead's address lookup).
   useEffect(() => {
     const answer = lookup.data;
-    if (answer === undefined || !("status" in answer)) return;
+    if (answer === undefined || answer === handledAnswer.current) return;
+    handledAnswer.current = answer;
+    if (!("status" in answer)) return;
     if (answer.status === "found") {
       // The person moved the map while this answer was on its way: their pin stands.
       if (movedSinceLookup.current) return;
@@ -120,7 +127,7 @@ export function JobSiteFields({ site, companyView, pinSource: storedSource }: { 
     } else {
       setNote(LOOKUP_NOTES[answer.status]);
     }
-  }, [lookup.data]);
+  });
   // The picker is browser-only (MapPicker.client): render it once the page runs in the browser.
   const [inBrowser, setInBrowser] = useState(false);
   useEffect(() => {

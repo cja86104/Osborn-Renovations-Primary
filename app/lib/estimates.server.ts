@@ -19,6 +19,7 @@ import {
   type VersionSection,
   type VersionSummary,
   type EstimateSummary,
+  type JobEstimateSummary,
 } from "~/lib/estimates";
 import { normalizeId } from "~/lib/ids";
 import { charCount } from "~/lib/jobs";
@@ -862,16 +863,20 @@ export async function renameTemplate(ctx: ServerCtx, templateId: string, name: s
 
 // ───────────────────────── Lead and job panels (Task 10) ─────────────────────────
 
-async function summaryOfEstimate(ctx: ServerCtx, row: { id: string; lead_id: string }): Promise<EstimateSummary> {
+async function latestVersionOf(ctx: ServerCtx, estimateId: string): Promise<VersionSummary | null> {
   const latest = await ctx.supabase
     .from("estimate_versions")
     .select(VERSION_COLUMNS)
-    .eq("estimate_id", row.id)
+    .eq("estimate_id", estimateId)
     .order("number", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (latest.error !== null) throw latest.error;
-  const version = latest.data === null ? null : summaryOf(latest.data);
+  return latest.data === null ? null : summaryOf(latest.data);
+}
+
+async function summaryOfEstimate(ctx: ServerCtx, row: { id: string; lead_id: string }): Promise<EstimateSummary> {
+  const version = await latestVersionOf(ctx, row.id);
   // Compared by content, as Win and Save version compare (estimate_has_unsaved_changes), never by stamps.
   const [draft, detail] = await Promise.all([readDraft(ctx, row.id), version === null ? null : loadVersion(ctx, version.id)]);
   return {
@@ -891,11 +896,15 @@ export async function estimateSummaryForLead(ctx: ServerCtx, leadId: string): Pr
   return row.data === null ? null : summaryOfEstimate(ctx, row.data);
 }
 
-/** The estimate a job was won with, for the job panel, or null when the job has none. */
-export async function estimateSummaryForJob(ctx: ServerCtx, jobId: string): Promise<EstimateSummary | null> {
+/**
+ * The estimate a job was won with, for the job panel, or null when the job has none. The panel never says whether the
+ * draft changed, so the draft and the version's lines aren't read (26 Dec 2026: that was half the panel's wait).
+ */
+export async function estimateSummaryForJob(ctx: ServerCtx, jobId: string): Promise<JobEstimateSummary | null> {
   const id = idOf(jobId);
   if (id === null) return null;
   const row = await ctx.supabase.from("estimates").select("id, lead_id").eq("job_id", id).maybeSingle();
   if (row.error !== null) throw row.error;
-  return row.data === null ? null : summaryOfEstimate(ctx, row.data);
+  if (row.data === null) return null;
+  return { estimateId: row.data.id, leadId: row.data.lead_id, latest: await latestVersionOf(ctx, row.data.id) };
 }

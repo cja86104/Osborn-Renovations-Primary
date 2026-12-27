@@ -544,9 +544,13 @@ const cardSchema = z.object({
     .nullable(),
 });
 
-/** The job panel's Contract card, or null for a job made by hand (contracts are for jobs won from a lead). */
+/**
+ * The job panel's Contract card, or null for a job made by hand (contracts are for jobs won from a lead) or one that
+ * doesn't exist: the panel asks for it alongside the job, whose own read decides "not found".
+ */
 export async function contractCardForJob(ctx: ServerCtx, jobId: string): Promise<ContractCard | null> {
   const { data, error } = await ctx.supabase.rpc("contract_card", { p_job: mustId(jobId, "That job no longer exists. Reload the page.") });
+  if (error?.code === "P0002") return null;
   if (error !== null) fail(error);
   if (!z.object({ eligible: z.boolean() }).parse(data).eligible) return null;
   const c = cardSchema.parse(data);
@@ -925,16 +929,22 @@ export function executeWaitingContracts(admin: AppSupabaseClient): Promise<{ exe
   );
 }
 
-/** Removes contract PDFs over an hour old that no revision holds (a Send or an execution cut off part-way). */
+/**
+ * Removes contract PDFs over an hour old that a Send or an execution cut off part-way left behind: held by no revision,
+ * on no job or lead and shared with nobody. A contract someone filed on a job, or shared, is never one of these.
+ */
 export async function sweepUnsentContractPdfs(admin: AppSupabaseClient, now: Date): Promise<number> {
   const { data, error } = await admin
     .from("files")
-    .select("id, path, sent:contract_revisions!contract_revisions_sent_pdf_file_id_fkey(id), executed:contract_revisions!contract_revisions_executed_pdf_file_id_fkey(id)")
+    .select("id, path, sent:contract_revisions!contract_revisions_sent_pdf_file_id_fkey(id), executed:contract_revisions!contract_revisions_executed_pdf_file_id_fkey(id), grants:file_grants(id)")
     .eq("document_kind", "contract")
     .eq("mime_type", "application/pdf")
     .lt("created_at", new Date(now.getTime() - 3_600_000).toISOString())
+    .is("job_id", null)
+    .is("lead_id", null)
     .is("sent", null)
     .is("executed", null)
+    .is("grants", null)
     .limit(200);
   if (error !== null) throw new Error(`list unsent contract PDFs: ${error.message}`);
   for (const file of data) await removeContractPdf(admin, { fileId: file.id, path: file.path });
