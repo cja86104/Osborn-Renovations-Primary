@@ -48,6 +48,9 @@ Next migration: 0049.
 2. `npm run db:test`: the permission proof has a Phase 4 section, and `contract-pdf-sweep.test.ts` is new.
 3. `npx playwright test tests/e2e/contract-office.spec.ts tests/e2e/contract-homeowner.spec.ts`. The full run on 26 Dec
    passed; since then one app file changed (`app/lib/contracts.server.ts`, the cron's PDF clean-up, which no screen uses).
+   **Browser tests passed (Chris, 27 Dec 2026):** a new full run gave 464 passed and 3 failed on iPhone WebKit. Two were app
+   bugs, now fixed (a project picked on the portal before the page was running was lost; the job form's address lookup
+   waited for a reload of the whole page), and the reruns passed. Committed (a3f68ea).
 4. Commit and push, then the phone check on the Vercel preview (blueprint acceptance), with two email addresses that aren't
    staff logins as the homeowners:
    - Settings · Terms: save a contract template with at least one section marked "Initial here".
@@ -91,6 +94,8 @@ test. It found and fixed two things, both with a test that failed first (0048):
 
 ## Known issues
 
+- Once, in the 27 Dec full run, the Cost library page didn't answer within 5 s on iPhone WebKit. It passed on the rerun with no
+  change; the cause wasn't found.
 - Once, "the job is pinned at its address even when the small map never loads" stayed on New projects after Create job
   (the dev server cancelled the job panel's code request). It passes alone and passed in the 26 Dec full run.
 - With an empty dev-server cache (`node_modules\.vite` deleted, or after `npm ci`), the first page opened reloads once and can
