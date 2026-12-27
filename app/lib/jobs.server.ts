@@ -148,7 +148,7 @@ export type JobDetail = {
   /** A homeowner is on the job: its customer can no longer be changed (set_job_customer). */
   hasHomeowner: boolean;
   members: JobMemberRow[];
-  /** delete_job's rule, so Delete is offered only when it would work (0018): the database still decides. */
+  /** delete_job's rule, so Delete is offered only when it would work (0018, 0046): the database still decides. */
   canDelete: boolean;
 };
 
@@ -227,17 +227,19 @@ export async function getJobDetail(ctx: ServerCtx, jobId: string): Promise<JobDe
   if (job.data === null) return null;
   const propertyId = job.data.property_id;
 
-  const [memberships, files, invitations, sharedWith, notes] = await Promise.all([
+  const [memberships, files, invitations, sharedWith, notes, contracts] = await Promise.all([
     supabase.from("job_members").select("user_id, job_role, sub_company_id, removed_at").eq("job_id", jobId),
     supabase.from("files").select("id", { count: "exact", head: true }).eq("job_id", jobId),
     supabase.from("invitations").select("id", { count: "exact", head: true }).eq("job_id", jobId),
     propertyId === null ? Promise.resolve(0) : propertyShareCount(ctx, propertyId, jobId),
     supabase.from("job_crew_notes").select("body").eq("job_id", jobId).maybeSingle(),
+    supabase.from("contracts").select("id", { count: "exact", head: true }).eq("job_id", jobId).neq("status", "draft"),
   ]);
   if (memberships.error !== null) throw memberships.error;
   if (notes.error !== null) throw notes.error;
   if (files.error !== null) throw files.error;
   if (invitations.error !== null) throw invitations.error;
+  if (contracts.error !== null) throw contracts.error;
 
   const active = memberships.data.filter((m) => m.removed_at === null);
   const ids = active.map((m) => m.user_id);
@@ -291,7 +293,7 @@ export async function getJobDetail(ctx: ServerCtx, jobId: string): Promise<JobDe
     heldInviteEmail: j.invite_held_at === null ? null : j.invite_email,
     hasHomeowner: active.some((m) => m.job_role === "homeowner"),
     members,
-    canDelete: j.status === "pre_construction" && memberships.data.length === 0 && files.count === 0 && invitations.count === 0,
+    canDelete: j.status === "pre_construction" && memberships.data.length === 0 && files.count === 0 && invitations.count === 0 && contracts.count === 0,
   };
 }
 

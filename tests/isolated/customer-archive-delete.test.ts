@@ -204,3 +204,29 @@ describe("delete_customer", () => {
     expect(rows[0]).toEqual({ source: "other", source_note: "Referral (customer removed)", referred_by_customer_id: null });
   });
 });
+
+// Chris's test run, 26 Dec 2026: Delete timed out once the history had grown, because it read all of it.
+describe("deleting a customer with a long history", () => {
+  it("finds their history by the index instead of reading all of it", async () => {
+    const owner = await fx.person("owner");
+    const { customer } = await newLead(owner, { name: "Long History" });
+    await admin().query(
+      `insert into public.audit_log (actor_type, table_name, row_id, action, after)
+       select 'system', (array['customers', 'leads', 'files', 'proposals', 'proposal_recipients', 'estimates'])[1 + g % 6], gen_random_uuid()::text, 'insert', '{"a": 1}'
+       from generate_series(1, 60000) g`,
+    );
+    await admin().query("vacuum analyze public.audit_log");
+    const pages = async () => {
+      // This session's own counts reach the statistics view once it is idle; ask for them now.
+      const { rows } = await admin().query<{ n: string }>("select seq_tup_read::text as n from pg_stat_user_tables where relname = 'audit_log'");
+      return Number(rows[0]?.n);
+    };
+    const client = await fx.as(owner);
+    const before = await pages();
+    await client.query("select public.delete_customer($1, 'Long History')", [customer]);
+    await client.query("select pg_stat_force_next_flush()");
+    await client.query("select 1");
+    expect((await pages()) - before).toBe(0);
+  });
+});
+

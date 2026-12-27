@@ -1,5 +1,5 @@
 import { InitialsField } from "~/components/contract/InitialsField";
-import { datesText, dueText, numberedTerms, tradePartnerTexts, type ContractView } from "~/lib/contracts";
+import { datesText, dueText, nameList, numberedTerms, tradePartnerTexts, type ContractView } from "~/lib/contracts";
 import { UNIT_LABELS } from "~/lib/estimate-math";
 import { formatCents } from "~/lib/money";
 import type { ProposalOption } from "~/lib/proposals";
@@ -9,15 +9,11 @@ const LABEL = "hud m-0 text-[11px] font-semibold text-ink-muted";
 const CARD = "panel-cut flex flex-col gap-2.5 border border-line-strong bg-surface/90 p-3.5 lg:p-4";
 const QTY = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
 
-function names(list: string[]): string {
-  return list.length < 2 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list.at(-1) ?? ""}`;
-}
-
 /** "Osborn Renovations LLC, PA HIC PA080439, and Dana Miller and Sam Miller, homeowners." */
 export function partiesText(view: ContractView): string {
   const { company, homeowners } = view.parties;
   const contractor = [company.legalName, ...company.identifiers.map((i) => `${i.label} ${i.value}`)].join(", ");
-  return `${contractor}, and ${names(homeowners.map((h) => h.name))}, ${homeowners.length === 1 ? "homeowner" : "homeowners"}.`;
+  return `${contractor}, and ${nameList(homeowners.map((h) => h.name))}, ${homeowners.length === 1 ? "homeowner" : "homeowners"}.`;
 }
 
 /** What one part of the work includes, in the contract's price view. */
@@ -53,8 +49,8 @@ function Includes({ option }: { option: ProposalOption }) {
 
 /**
  * The contract as a page (locked mockups SignPhone, ContractDesktop): the parties, the work and its price, the
- * payments, then the terms. It says what the PDF says, from the same frozen document. While `initials` is given, each
- * marked section has a box for the signer's initials.
+ * payments, then the terms. It says what the PDF says, from the same frozen document. Each section `initials` has a key
+ * for gets a box for the signer's initials (homeowners initial marked sections; an owner only signs).
  */
 export function ContractDocument({
   view,
@@ -142,7 +138,7 @@ export function ContractDocument({
           Terms
         </h2>
         {numberedTerms(view).map((t) => {
-          const value = initials !== null && t.initial ? (initials[t.key] ?? "") : null;
+          const value = initials?.[t.key] ?? null;
           return (
             <article
               key={t.key}

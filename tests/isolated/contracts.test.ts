@@ -382,6 +382,79 @@ describe("contracts", () => {
     expect(rev).toEqual({ source_kind: "in_person", in_person_by: owner, total_cents: String(TOTAL) });
   });
 
+  it("resend emails only the signer asked for, and only while they still sign", async () => {
+    const w = await wonWithProposal();
+    const [dana, sam] = [`dana-${randomUUID().slice(0, 8)}@example.test`, `sam-${randomUUID().slice(0, 8)}@example.test`];
+    const sent = await send(w.office, w.job, draft({ signers: [{ name: "Dana Miller", email: dana }, { name: "Sam Miller", email: sam }] }));
+    const samRequest = sent.requests.find((r) => r.email === sam);
+    const ownerRequest = sent.requests.find((r) => r.role === "owner");
+    const office = await as(w.office);
+    const resend = (request: string | undefined) => office.query("select public.resend_signing_email($1)", [request]);
+    expect(await sqlState(resend(samRequest?.id)), "messages off").toBe("22023");
+    await admin().query("update public.company_lead_settings set homeowner_messages_enabled = true");
+    await resend(samRequest?.id);
+    const queued = await admin().query<{ recipient: string; operation_key: string; payload: Record<string, unknown> }>(
+      "select recipient, operation_key, payload from public.outbound_operations where recipient in ($1, $2)",
+      [dana, sam],
+    );
+    expect(queued.rows.map((r) => r.recipient)).toEqual([sam]);
+    expect(queued.rows[0]?.operation_key).toMatch(new RegExp(`^contract:${samRequest?.id ?? ""}:\\d+$`));
+    expect(queued.rows[0]?.payload).toMatchObject({ key: samRequest?.link_key, signerName: "Sam Miller", revision: 1 });
+    expect(await sqlState(resend(samRequest?.id)), "tapped twice").toBe("22023");
+    // Dana's email is still held: resending Sam's says nothing about hers.
+    const held = await p.one(admin().query<{ held: boolean }>("select email_held_at is not null as held from public.contracts where id = $1", [sent.contract]));
+    expect(held.held).toBe(true);
+    expect(await sqlState(resend(ownerRequest?.id)), "the owner has no link").toBe("22023");
+    await office.query("select public.withdraw_contract($1, 'Changed their minds')", [sent.contract]);
+    expect(await sqlState(resend(samRequest?.id)), "withdrawn").toBe("22023");
+  });
+
+  it("resend of a signed copy goes to one homeowner, never twice while one is on its way", async () => {
+    const w = await wonWithProposal();
+    const email = `dana-${randomUUID().slice(0, 8)}@example.test`;
+    await admin().query("update public.company_lead_settings set homeowner_messages_enabled = true");
+    const sent = await send(w.office, w.job, draft({ signers: [{ name: "Dana Miller", email }] }));
+    await signAll(sent, w.owner);
+    await admin().query("select public.finish_contract_execution($1, $2, $3)", [sent.revision, await contractPdf(), SHA]);
+    const delivery = await p.one(admin().query<{ id: string }>("select id from public.document_deliveries where document_id = $1", [sent.revision]));
+    const copies = async () =>
+      (await admin().query("select 1 from public.outbound_operations where template = 'contract_executed' and recipient = $1", [email])).rows.length;
+    expect(await copies()).toBe(1);
+    const office = await as(w.office);
+    const resend = () => office.query("select public.resend_contract_copy($1)", [delivery.id]);
+    expect(await sqlState(resend()), "already on its way").toBe("22023");
+    for (const status of ["failed", "sent"]) {
+      await admin().query("update public.outbound_operations set status = 'sent' where recipient = $1", [email]);
+      const before = await copies();
+      await admin().query("update public.document_deliveries set status = $2 where id = $1", [delivery.id, status]);
+      await resend();
+      expect(await copies(), status).toBe(before + 1);
+      expect((await p.one(admin().query<{ status: string }>("select status from public.document_deliveries where id = $1", [delivery.id]))).status).toBe("queued");
+    }
+  });
+
+  it("a job with only a contract draft can be deleted; one with a sent contract can't", async () => {
+    const owner = await fx.person("owner");
+    const { estimate, version } = await p.savedVersion(owner);
+    const lead = await p.one(admin().query<{ lead_id: string }>("select lead_id from public.estimates where id = $1", [estimate]));
+    const win = async () => (await p.one((await as(owner)).query<{ id: string }>("select public.win_lead(p_lead => $1, p_job_name => 'Deletable') as id", [lead.lead_id]))).id;
+    const remove = async (job: string) => (await as(owner)).query("select public.delete_job($1)", [job]);
+    const source = { version, picks: await betterPicks(version) };
+    const first = await win();
+    const draftId = await saveDraft(owner, first, draft({ source }));
+    await remove(first);
+    expect((await admin().query("select 1 from public.contracts where job_id = $1", [first])).rows).toHaveLength(0);
+    // The draft named the homeowners: its history keeps that it existed, not what it said.
+    const history = await admin().query<{ before: unknown; after: unknown }>("select before, after from public.audit_log where table_name = 'contracts' and row_id = $1", [draftId]);
+    expect(history.rows.length).toBeGreaterThan(0);
+    for (const r of history.rows) expect([r.before, r.after].filter((v) => v !== null)).toEqual([r.before, r.after].filter((v) => v !== null).map(() => ({ erased: true })));
+    const second = await win();
+    const sent = await send(owner, second, draft({ source }));
+    expect(await sqlState(remove(second))).toBe("22023");
+    await (await as(owner)).query("select public.withdraw_contract($1, 'Changed their minds')", [sent.contract]);
+    expect(await sqlState(remove(second)), "a withdrawn contract is still a record").toBe("22023");
+  });
+
   it("crew lead, crew, sub and a homeowner who isn't a signer call none", async () => {
     const w = await wonWithProposal();
     const sent = await send(w.office, w.job);
@@ -395,6 +468,8 @@ describe("contracts", () => {
         cancel_contract: () => client.query("select public.cancel_contract($1, 'x', 'x', null)", [sent.contract]),
         contract_card: () => client.query("select public.contract_card($1)", [w.job]),
         send_contract_emails: () => client.query("select public.send_contract_emails($1)", [sent.contract]),
+        resend_signing_email: () => client.query("select public.resend_signing_email($1)", [request]),
+        resend_contract_copy: () => client.query("select public.resend_contract_copy($1)", [request]),
         contract_for_signer: () => client.query("select public.contract_for_signer($1)", [request]),
       };
       for (const [name, call] of Object.entries(calls)) expect(await sqlState(call()), `${role} ${name}`).toBe("42501");

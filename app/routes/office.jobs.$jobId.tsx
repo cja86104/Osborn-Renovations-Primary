@@ -6,6 +6,7 @@ import { JobSiteFields } from "~/components/command/JobSiteForm";
 import { JobTextFields, JobTextValues } from "~/components/command/JobTextFields";
 import { Panel } from "~/components/command/Panel";
 import { StatusBadge } from "~/components/command/StatusBadge";
+import { ContractCard } from "~/components/contract/ContractCard";
 import { JobEstimateCard } from "~/components/estimate/EstimateCard";
 import { SettingField, SettingValue } from "~/components/settings/SettingsParts";
 import { FormMessage } from "~/components/shell/AuthFrame";
@@ -16,6 +17,16 @@ import { requireArea } from "~/lib/auth/area-guard.server";
 import { roleLabel } from "~/lib/auth/roles";
 import { formatDate } from "~/lib/clock";
 import { getCompanyPublic, getMapView } from "~/lib/company.server";
+import {
+  cancelContract,
+  contractCardForJob,
+  ContractError,
+  resendContractCopy,
+  resendSigningEmail,
+  sendContractEmails,
+  withdrawContract,
+} from "~/lib/contracts.server";
+import { getServerEnv } from "~/lib/env.server";
 import { estimateSummaryForJob } from "~/lib/estimates.server";
 import { acceptedProposalForLead } from "~/lib/proposals.server";
 import { formatJobAddress } from "~/lib/job-site";
@@ -47,6 +58,14 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 const jobIdParam = z.uuid();
 
+/** What the contract pages say when they come back here. */
+const CONTRACT_NOTICES = {
+  sent: "Contract sent.",
+  signed: "You countersigned the contract.",
+  moved: "This contract changed while you had it open, so nothing was signed.",
+} as const;
+const contractNoticeSchema = z.enum(["sent", "signed", "moved"]);
+
 function notFound(): never {
   throw data(null, { status: 404 });
 }
@@ -69,11 +88,34 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const latest = estimate?.latest ?? null;
   // The proposal the job was won with (Phase 3B): the card shows it instead of the latest version.
   const accepted = estimate === null ? null : await acceptedProposalForLead(session, estimate.leadId);
+  // Contracts are for jobs won from a lead (Phase 4 spec §7).
+  const contract = job.lead === null ? null : await contractCardForJob(session, job.id);
+  const signLinks = Object.fromEntries(
+    (contract?.contract?.signers ?? []).flatMap((s) => (s.linkKey === null ? [] : [[s.requestId, `${getServerEnv().PUBLIC_ORIGIN}/sign/${s.linkKey}`]])),
+  );
+  const contractNotice = contractNoticeSchema.safeParse(new URL(request.url).searchParams.get("contract"));
   const estimateSaved = latest === null ? null : await savedText(session, latest.savedAt, latest.savedBy, timeZone);
   // New projects sends `?pin=<reason>` when the new job was saved without a pin (spec 2026-12-10 §4).
   const pin = pinNoticeSchema.safeParse(new URL(request.url).searchParams.get("pin"));
   const pinNotice = pin.success ? PIN_NOTICES[pin.data] : null;
-  return data({ job, candidates, companyView, createdLabel, pinNotice, estimate, estimateSaved, accepted, timeZone }, { headers: session.headers });
+  return data(
+    {
+      job,
+      candidates,
+      companyView,
+      createdLabel,
+      pinNotice,
+      estimate,
+      estimateSaved,
+      accepted,
+      timeZone,
+      contract,
+      signLinks,
+      contractNotice: contractNotice.success ? CONTRACT_NOTICES[contractNotice.data] : null,
+      isOwner: session.user.role === "owner",
+    },
+    { headers: session.headers },
+  );
 }
 
 /** "Dec 16, 2026 · John Osborn" for the estimate card; the date alone when the saver's login is gone. */
@@ -95,14 +137,20 @@ const intentSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("delete") }),
   z.object({ intent: z.literal("set-customer") }),
   z.object({ intent: z.literal("send-invite") }),
+  z.object({ intent: z.literal("contract-send-emails"), contractId: z.uuid() }),
+  z.object({ intent: z.literal("contract-resend"), requestId: z.uuid() }),
+  z.object({ intent: z.literal("contract-resend-copy"), deliveryId: z.uuid() }),
+  z.object({ intent: z.literal("contract-withdraw"), contractId: z.uuid() }),
+  z.object({ intent: z.literal("contract-cancel"), contractId: z.uuid() }),
 ]);
 
-type Result = { form: "details" | "people" | "delete" | "customer"; ok?: string; error?: string };
+type Result = { form: "details" | "people" | "delete" | "customer" | "contract"; ok?: string; error?: string };
 
 const CUSTOMER_INTENTS = new Set(["set-customer", "send-invite"]);
 function formFor(intent: FormDataEntryValue | null): Result["form"] {
   if (intent === "update") return "details";
   if (intent === "delete") return "delete";
+  if (typeof intent === "string" && intent.startsWith("contract-")) return "contract";
   if (typeof intent === "string" && CUSTOMER_INTENTS.has(intent)) return "customer";
   return "people";
 }
@@ -159,8 +207,25 @@ export async function action({ request, params }: Route.ActionArgs) {
         const sent = await sendJobInvite(session, jobId.data);
         return reply({ form: formName, ok: sent ? `Invite sent to ${before?.heldInviteEmail ?? "the homeowner"}.` : "No invite is waiting." });
       }
+      case "contract-send-emails": {
+        const count = await sendContractEmails(session, input.contractId);
+        return reply({ form: formName, ok: count === 1 ? "Email on its way." : `${String(count)} emails on their way.` });
+      }
+      case "contract-resend":
+        await resendSigningEmail(session, input.requestId);
+        return reply({ form: formName, ok: "Email on its way." });
+      case "contract-resend-copy":
+        await resendContractCopy(session, input.deliveryId);
+        return reply({ form: formName, ok: "Signed copy on its way." });
+      case "contract-withdraw":
+        await withdrawContract(session, input.contractId, Object.fromEntries(form));
+        return reply({ form: formName, ok: "Contract withdrawn." });
+      case "contract-cancel":
+        await cancelContract(session, input.contractId, Object.fromEntries(form));
+        return reply({ form: formName, ok: "Contract cancelled." });
     }
   } catch (error) {
+    if (error instanceof ContractError) return reply({ form: formName, error: error.message }, 409);
     if (error instanceof JobActionError) return reply({ form: formName, error: error.message }, error.kind === "not_found" ? 404 : 409);
     throw error;
   }
@@ -178,6 +243,7 @@ export default function JobPanel({ loaderData }: Route.ComponentProps) {
 
 function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loaderData"] }) {
   const { job, candidates, companyView, createdLabel, pinNotice, estimate, estimateSaved, accepted, timeZone } = loaderData;
+  const { contract, signLinks, contractNotice, isOwner } = loaderData;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -408,6 +474,17 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
           message={message("customer")}
           busy={busy}
         />
+        {contract !== null && (
+          <ContractCard
+            card={contract}
+            jobId={job.id}
+            isOwner={isOwner}
+            signLinks={signLinks}
+            timeZone={timeZone}
+            busy={busy}
+            message={result === undefined && contractNotice !== null ? <FormMessage tone="info">{contractNotice}</FormMessage> : message("contract")}
+          />
+        )}
         {estimate !== null && <JobEstimateCard summary={estimate} savedText={estimateSaved} accepted={accepted} timeZone={timeZone} />}
       </div>
     </JobPanelFrame>

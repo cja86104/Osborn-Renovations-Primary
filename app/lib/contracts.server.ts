@@ -21,6 +21,7 @@ import {
   type SignerRole,
   type SignRefusal,
 } from "~/lib/contracts";
+import type { PriceChoice } from "~/lib/contract-form";
 import { cleanText } from "~/lib/cost-library";
 import type { Json } from "~/lib/database.types";
 import { uploadFile } from "~/lib/files/upload.server";
@@ -391,6 +392,58 @@ export async function sendContractEmails(ctx: ServerCtx, contractId: string): Pr
   const { data, error } = await ctx.supabase.rpc("send_contract_emails", { p_contract: mustId(contractId) });
   if (error !== null) fail(error);
   return data;
+}
+
+/** Emails one homeowner their signing link again (0046). */
+export async function resendSigningEmail(ctx: ServerCtx, requestId: string): Promise<void> {
+  const { error } = await ctx.supabase.rpc("resend_signing_email", { p_request: mustId(requestId) });
+  if (error !== null) fail(error);
+}
+
+/** Emails one homeowner their signed copy again (0046). */
+export async function resendContractCopy(ctx: ServerCtx, deliveryId: string): Promise<void> {
+  const { error } = await ctx.supabase.rpc("resend_contract_copy", { p_delivery: mustId(deliveryId) });
+  if (error !== null) fail(error);
+}
+
+/** A contract's PDF for owner and office, as sent or signed by everyone; null when there is none. */
+export async function contractPdfFileId(ctx: ServerCtx, revisionId: string, copy: "sent" | "signed"): Promise<string | null> {
+  const { data, error } = await ctx.supabase.from("contract_revisions").select("sent_pdf_file_id, executed_pdf_file_id").eq("id", mustId(revisionId)).maybeSingle();
+  if (error !== null) fail(error);
+  return (copy === "signed" ? data?.executed_pdf_file_id : data?.sent_pdf_file_id) ?? null;
+}
+
+/** The saved versions a job won with no proposal can be priced from, in the card's order, with their options. */
+export async function priceChoices(ctx: ServerCtx, card: ContractCard): Promise<PriceChoice[]> {
+  if (card.proposal !== null) return [];
+  return Promise.all(
+    card.versions.map(async (v): Promise<PriceChoice> => {
+      const { data, error } = await ctx.supabase
+        .from("estimate_version_sections")
+        .select("id, name, recommended_option_id")
+        .eq("version_id", v.id)
+        .order("sort");
+      if (error !== null) throw error;
+      // At most 100 sections of 3 options each, well inside one answer.
+      const options = await ctx.supabase
+        .from("estimate_version_options")
+        .select("id, section_id, name, price_cents")
+        .in("section_id", data.map((s) => s.id))
+        .order("sort");
+      if (options.error !== null) throw options.error;
+      return {
+        versionId: v.id,
+        number: v.number,
+        title: v.title,
+        sections: data.map((s) => ({
+          id: s.id,
+          name: s.name,
+          recommendedOptionId: s.recommended_option_id,
+          options: options.data.filter((o) => o.section_id === s.id).map((o) => ({ id: o.id, name: o.name, priceCents: o.price_cents })),
+        })),
+      };
+    }),
+  );
 }
 
 export async function withdrawContract(ctx: ServerCtx, contractId: string, input: unknown): Promise<void> {

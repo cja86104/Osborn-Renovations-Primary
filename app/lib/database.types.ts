@@ -1800,6 +1800,12 @@ isOneToOne: false
 "require_org_staff":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"resend_contract_copy":
+{ Args: { "p_delivery": string }; Returns: undefined
+                           },
+"resend_signing_email":
+{ Args: { "p_request": string }; Returns: undefined
+                           },
 "restore_customer":
 { Args: { "p_customer": string }; Returns: undefined
                            },

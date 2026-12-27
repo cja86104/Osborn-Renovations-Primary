@@ -7,7 +7,7 @@ import { cn } from "~/lib/utils";
 
 /** Who signs after this person, in words (locked mockup SignPhone). */
 function nextText(contract: SignerContract, companyName: string): string {
-  if (contract.request.role === "owner") return "You sign last: signing makes the contract final and sends everyone their copy.";
+  if (contract.request.role === "owner") return "You sign last: signing makes the contract final.";
   // Everyone else's unsigned request; their own is one of the pending homeowners, so it comes off by name once.
   const others = contract.signers.filter((s) => s.role === "homeowner" && s.status === "pending").map((s) => s.name);
   const own = others.indexOf(contract.request.name ?? "");
@@ -29,6 +29,7 @@ export function ContractReview({
   busy,
   error,
   pdfHref,
+  signerName = contract.request.name ?? "",
 }: {
   contract: SignerContract;
   companyName: string;
@@ -38,6 +39,8 @@ export function ContractReview({
   busy: boolean;
   error: string | null;
   pdfHref: string;
+  /** The owner's request names nobody until it is signed, so their page gives the signed-in owner. */
+  signerName?: string;
 }) {
   const { view, request } = contract;
   const [initials, setInitials] = useState<Record<string, string>>(() => Object.fromEntries(initialKeys(view).filter((k) => request.initialsRequired.includes(k)).map((k) => [k, ""])));
@@ -85,7 +88,7 @@ export function ContractReview({
         {canSign ? (
           <>
             <SignBox
-              signerName={request.name ?? "the owner"}
+              signerName={signerName}
               totalCents={view.totalCents}
               sha256={view.sha256}
               initials={initials}

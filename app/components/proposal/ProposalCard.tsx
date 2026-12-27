@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Form } from "react-router";
 import { Panel } from "~/components/command/Panel";
 import { Button } from "~/components/ui/button";
+import { CopyLink } from "~/components/ui/copy-link";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { formatDate } from "~/lib/clock";
@@ -125,7 +126,9 @@ export function ProposalCard({
           </>
         )}
 
-        {card.status !== "replaced" && card.status !== "withdrawn" && <CopyLink url={proposalUrl} />}
+        {card.status !== "replaced" && card.status !== "withdrawn" && (
+          <CopyLink url={proposalUrl} label="Proposal link" variant="accent" className="mt-1.5" buttonClassName="panel-cut min-h-12 font-semibold" />
+        )}
         <div className="grid grid-cols-2 gap-1.5">
           {card.pdfFileId !== null && (
             <a
@@ -181,47 +184,6 @@ export function ProposalCard({
         )}
       </div>
     </Panel>
-  );
-}
-
-/** Copy link: the proposal's address on the clipboard, for John to text himself; shown to select by hand where the clipboard is refused. */
-function CopyLink({ url }: { url: string }) {
-  const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
-  return (
-    <div className="mt-1.5 flex flex-col gap-1.5">
-      <Button
-        type="button"
-        variant="accent"
-        className="panel-cut min-h-12 w-full gap-2 font-semibold"
-        onClick={() => {
-          navigator.clipboard.writeText(url).then(
-            () => {
-              setState("copied");
-            },
-            () => {
-              setState("manual");
-            },
-          );
-        }}
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <rect x="8" y="8" width="12" height="12" />
-          <path d="M4 16V4h12" />
-        </svg>
-        {state === "copied" ? "Link copied" : "Copy link"}
-      </Button>
-      {state === "manual" && (
-        <Input
-          aria-label="Proposal link"
-          readOnly
-          value={url}
-          onFocus={(e) => {
-            e.currentTarget.select();
-          }}
-          className="text-[13px]"
-        />
-      )}
-    </div>
   );
 }
 

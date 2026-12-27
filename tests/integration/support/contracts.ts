@@ -135,6 +135,24 @@ export async function sendContractFixture(
   };
 }
 
+/** A homeowner opens their link and signs, initialing every marked section, as the signing page does. */
+export async function homeownerSignsFixture(homeowner: TestIdentity, name: string, key: string): Promise<void> {
+  const session = await signInAs(homeowner);
+  const redeemed = await session.rpc("redeem_signing_link", { p_key: key });
+  if (redeemed.error !== null) throw new Error(`open signing link fixture: ${redeemed.error.message}`);
+  const { data, error } = await adminClient().from("signing_requests").select("id, document_sha256, initials_required").eq("link_key", key).single();
+  if (error !== null) throw new Error(`signing request fixture: ${error.message}`);
+  const signed = await session.rpc("sign_document", {
+    p_request: data.id,
+    p_sha256: data.document_sha256,
+    p_typed_name: name,
+    p_method: "typed",
+    p_initials: Object.fromEntries(data.initials_required.map((k) => [k, "DM"])),
+  });
+  if (signed.error !== null) throw new Error(`homeowner sign fixture: ${signed.error.message}`);
+  if (!(signed.data as { ok: boolean }).ok) throw new Error("homeowner sign fixture: refused");
+}
+
 /** The owner countersigns and the executed PDF is recorded, as the server does after the last signature. */
 export async function countersignFixture(owner: TestIdentity, sent: SentContract): Promise<void> {
   const session = await signInAs(owner);

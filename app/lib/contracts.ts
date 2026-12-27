@@ -249,6 +249,11 @@ export function contractDay(day: string): string {
   return formatDate(new Date(`${day}T12:00:00Z`), "UTC");
 }
 
+/** "Dana Miller and Sam Miller", "A, B and C". */
+export function nameList(names: readonly string[]): string {
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+}
+
 /** When a payment is due, in words. */
 export function dueText(row: PaymentRow): string {
   if (row.dueKind === "on_date" && row.dueOn !== null) return contractDay(row.dueOn);

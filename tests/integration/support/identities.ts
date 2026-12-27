@@ -142,6 +142,8 @@ export async function createAuthOnlyUser(email?: string): Promise<TestIdentity> 
   const { data, error } = await adminClient().auth.admin.createUser({ email: address, password, email_confirm: true });
   if (error !== null) fail("createAuthOnlyUser", error);
   createdUsers.push(data.user.id);
+  // They may join a job in the test (Win with an accepted proposal), which queues them an email.
+  createdEmails.push(address);
   return { id: data.user.id, email: address, password, role: "homeowner" };
 }
 

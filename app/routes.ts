@@ -16,6 +16,9 @@ export default [
       index("routes/office._index.tsx"),
       route("jobs/:jobId", "routes/office.jobs.$jobId.tsx"),
     ]),
+    // Pages of their own rather than panels over the map: the contract form and the owner's countersign (Phase 4).
+    route("jobs/:jobId/contract", "routes/office.jobs.$jobId.contract.tsx"),
+    route("jobs/:jobId/countersign", "routes/office.jobs.$jobId.countersign.tsx"),
     route("leads", "routes/office.leads.tsx"),
     route("leads/new", "routes/office.leads.new.tsx"),
     route("leads/:leadId", "routes/office.leads.$leadId.tsx"),
@@ -49,6 +52,7 @@ export default [
   route("portal/contracts/:contractId/pdf", "routes/portal.contracts.$contractId.pdf.ts"),
   // View PDF on the office's Proposal card: outside the office layout for the same reason.
   route("office/proposals/:proposalId/pdf", "routes/office.proposals.$proposalId.pdf.ts"),
+  route("office/contracts/:revisionId/pdf", "routes/office.contracts.$revisionId.pdf.ts"),
   route("sub", "routes/sub.tsx", [index("routes/sub._index.tsx"), ...areaPages("sub")]),
   route("field", "routes/field.tsx", [index("routes/field._index.tsx"), ...areaPages("field")]),
   route("auth/sign-in", "routes/auth.sign-in.tsx"),

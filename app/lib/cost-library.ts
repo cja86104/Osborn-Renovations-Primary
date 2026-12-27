@@ -37,8 +37,8 @@ export function readDecimal(text: string, decimals: number, max: number): { valu
 }
 
 /** "1,234.50" or "$1,234.50" → 123450; null when it isn't dollars and cents within the limit. */
-export function parseDollarsToCents(text: string): number | null {
-  const r = readDecimal(text, 2, LIMITS.unitCostCentsMax);
+export function parseDollarsToCents(text: string, max: number = LIMITS.unitCostCentsMax): number | null {
+  const r = readDecimal(text, 2, max);
   return "value" in r ? r.value : null;
 }
 

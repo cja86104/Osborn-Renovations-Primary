@@ -306,6 +306,10 @@ test("owner edits sections and marks Initial here", async ({ page }) => {
     await signInThroughUi(page, owner);
     await page.goto("/office/settings/terms");
     const template = page.getByRole("region", { name: "Contract template", exact: true });
+    // Start from one section, however many the installation's own template has.
+    await expect(template.getByLabel("Section 1 title")).toBeEnabled();
+    const extra = template.getByRole("button", { name: "Remove section 2" });
+    while ((await extra.count()) > 0) await extra.click();
     await template.getByLabel("Section 1 title").fill(`Scope of work ${run}`);
     await template.getByLabel("Section 1 text").fill("What we build, as listed above.");
     await template.getByRole("button", { name: "Add section" }).click();
