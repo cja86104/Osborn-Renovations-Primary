@@ -102,6 +102,8 @@ if (contracts.length > 0) {
   }
   must("delete deliveries", await admin.from("document_deliveries").delete().eq("document_kind", "contract").in("document_id", revisionIds));
   must("delete signing requests", await admin.from("signing_requests").delete().eq("document_kind", "contract").in("document_id", revisionIds));
+  const refunded = must("read refunds", await admin.from("payments").select("refunds(id)").in("invoice_id", invoices.map((i) => i.id))) ?? [];
+  for (const { id } of refunded.flatMap((x) => x.refunds)) must("delete queued refund email", await admin.from("outbound_operations").delete().like("operation_key", `refund:${id}:%`));
   const paid = must("delete payments", await admin.from("payments").delete().in("invoice_id", invoices.map((i) => i.id)).select("id")) ?? [];
   for (const { id } of paid) {
     for (const template of ["payment_received", "payment_failed"]) must("delete queued payment email", await admin.from("outbound_operations").delete().like("operation_key", `${template}:${id}:%`));

@@ -29,6 +29,10 @@ export type PaymentRow = {
   payerEmail: string | null;
 };
 
+/** Money going back, as Stripe tells it. `refund` is this app's own refund, null for one made in Stripe. */
+export type StripeRefund = { id: string | null; amountCents: number; status: "pending" | "succeeded" | "failed"; refund: string | null };
+export type StripeDispute = { id: string; amountCents: number; outcome: "taken" | "won" };
+
 /** Stripe and the ledger, apart so every step can be tested without either. */
 export type StripePorts = {
   payment(paymentId: string): Promise<PaymentRow | null>;
@@ -38,6 +42,14 @@ export type StripePorts = {
   expire(sessionId: string): Promise<Stripe.Checkout.Session>;
   attach(paymentId: string, session: Stripe.Checkout.Session): Promise<void>;
   record(paymentId: string, state: StripeState): Promise<boolean>;
+  /** Everything Stripe has given back, and everything taken back from it, for one payment. */
+  refunds(intentId: string): Promise<Stripe.Refund[]>;
+  disputes(intentId: string): Promise<Stripe.Dispute[]>;
+  createRefund(params: Stripe.RefundCreateParams, idempotencyKey: string): Promise<Stripe.Refund>;
+  /** The payment's refunds that Stripe never confirmed having. */
+  unsentRefunds(paymentId: string): Promise<{ id: string; amountCents: number }[]>;
+  recordRefund(paymentId: string, refund: StripeRefund): Promise<void>;
+  recordDispute(paymentId: string, dispute: StripeDispute): Promise<void>;
 };
 
 /** How long Stripe's page stays open. */
@@ -85,7 +97,85 @@ function standing(row: PaymentRow, session: Stripe.Checkout.Session): StripeStat
   return state;
 }
 
-/** Asks Stripe where a payment stands and records it. A payment this installation doesn't have is ignored. */
+const dollars = (what: string, currency: string) => {
+  if (currency !== "usd") throw new StripeAmountError(`${what} isn't in dollars.`);
+};
+
+/** A Stripe refund as the ledger keeps it. Throws on a status this app doesn't know. */
+export function refundState(r: Stripe.Refund): StripeRefund {
+  dollars(`Refund ${r.id}`, r.currency);
+  const own = z.uuid().safeParse(r.metadata?.refund_id);
+  const base = { id: r.id, amountCents: r.amount, refund: own.success ? own.data : null };
+  switch (r.status) {
+    case "pending":
+    case "requires_action":
+      return { ...base, status: "pending" };
+    case "succeeded":
+      return { ...base, status: "succeeded" };
+    case "failed":
+    case "canceled":
+      return { ...base, status: "failed" };
+    default:
+      throw new Error(`Refund ${r.id} is in a state this app doesn't know: ${String(r.status)}`);
+  }
+}
+
+/**
+ * A Stripe dispute as the ledger keeps it: the money was taken, or came back. Null while no money has moved: an
+ * inquiry (`warning_`), or one Stripe's prevention stopped before it took anything.
+ */
+export function disputeState(d: Stripe.Dispute): StripeDispute | null {
+  dollars(`Dispute ${d.id}`, d.currency);
+  const taken = { id: d.id, amountCents: d.amount, outcome: "taken" } as const;
+  switch (d.status) {
+    case "warning_needs_response":
+    case "warning_under_review":
+    case "warning_closed":
+      return null;
+    case "prevented":
+      return d.balance_transactions.reduce((sum, t) => sum + t.amount, 0) < 0 ? taken : null;
+    case "needs_response":
+    case "under_review":
+    case "lost":
+    case "appeal_needs_response":
+    case "appeal_under_review":
+      return taken;
+    case "won":
+      // Postgres puts back only what it had seen taken: an inquiry can be won too, and took nothing.
+      return { ...taken, outcome: "won" };
+    default:
+      throw new Error(`Dispute ${d.id} is in a state this app doesn't know: ${String(d.status)}`);
+  }
+}
+
+/** Sends one of this app's refunds to Stripe and records the answer; the same refund always asks with the same key. */
+export async function sendRefund(ports: StripePorts, paymentId: string, intentId: string, refund: { id: string; amountCents: number }): Promise<"sent" | "refused"> {
+  let made: Stripe.Refund;
+  try {
+    made = await ports.createRefund({ payment_intent: intentId, amount: refund.amountCents, metadata: { payment_id: paymentId, refund_id: refund.id } }, refund.id);
+  } catch (error) {
+    // Refused outright: there is no refund. Without an answer there may be one, and syncPayment finds or repeats it.
+    if (!refusedByStripe(error)) throw error;
+    await ports.recordRefund(paymentId, { id: null, amountCents: refund.amountCents, status: "failed", refund: refund.id });
+    return "refused";
+  }
+  const state = refundState(made);
+  await ports.recordRefund(paymentId, state);
+  return state.status === "failed" ? "refused" : "sent";
+}
+
+/** Refunds and disputes of a received payment: records what Stripe has, then sends any refund it never got. */
+async function syncMoneyBack(ports: StripePorts, paymentId: string, intentId: string): Promise<void> {
+  const [made, disputed] = await Promise.all([ports.refunds(intentId), ports.disputes(intentId)]);
+  for (const r of made) await ports.recordRefund(paymentId, refundState(r));
+  for (const refund of await ports.unsentRefunds(paymentId)) await sendRefund(ports, paymentId, intentId, refund);
+  for (const d of disputed) {
+    const state = disputeState(d);
+    if (state !== null) await ports.recordDispute(paymentId, state);
+  }
+}
+
+/** Asks Stripe where a payment stands, its refunds and disputes included, and records it. A payment this installation doesn't have is ignored. */
 export async function syncPayment(ports: StripePorts, paymentId: string, now: Date): Promise<void> {
   const row = await ports.payment(paymentId);
   if (row === null || (row.method !== "bank" && row.method !== "card")) return;
@@ -94,7 +184,9 @@ export async function syncPayment(ports: StripePorts, paymentId: string, now: Da
     if (row.status === "started" && now.getTime() - Date.parse(row.createdAt) > PAGE_OPEN_MS) await ports.record(row.id, EXPIRED);
     return;
   }
-  await ports.record(row.id, standing(row, await ports.retrieve(row.sessionId)));
+  const state = standing(row, await ports.retrieve(row.sessionId));
+  await ports.record(row.id, state);
+  if (state.status === "succeeded" && state.intentId !== null) await syncMoneyBack(ports, row.id, state.intentId);
 }
 
 /** Closes a payment's open page. When it was paid first, that is recorded instead and answered. */
@@ -154,7 +246,8 @@ export function checkoutParams(row: PaymentRow, origin: string): Stripe.Checkout
   };
 }
 
-const refusedByStripe = (error: unknown) => error instanceof Error && "type" in error && error.type === "StripeInvalidRequestError";
+/** Stripe said no for good. A 409 means the same request is still being worked on, so it may yet go through. */
+const refusedByStripe = (error: unknown) => error instanceof Error && "type" in error && error.type === "StripeInvalidRequestError" && !("statusCode" in error && error.statusCode === 409);
 
 /** Opens Stripe's page for what `start` answers: the ledger's amount, one page per invoice. */
 export async function startOnlinePaymentWith(ports: StripePorts, start: () => Promise<StartAnswer>, origin: string, now: Date): Promise<{ url: string } | { refused: string }> {
@@ -259,7 +352,38 @@ export function stripePorts(admin: AppSupabaseClient, client: Stripe): StripePor
       if (error !== null) throw new Error(`record a payment: ${error.message}`);
       return data;
     },
+    refunds: async (intentId) => (await client.refunds.list({ payment_intent: intentId, limit: 100 })).data.reverse(),
+    disputes: async (intentId) => (await client.disputes.list({ payment_intent: intentId, limit: 100 })).data.reverse(),
+    createRefund: (params, idempotencyKey) => client.refunds.create(params, { idempotencyKey }),
+    async unsentRefunds(payment) {
+      const { data, error } = await admin.from("refunds").select("id, amount_cents").eq("payment_id", payment).eq("status", "pending").is("stripe_refund_id", null).order("created_at");
+      if (error !== null) throw new Error(`read refunds to send: ${error.message}`);
+      return data.map((r) => ({ id: r.id, amountCents: r.amount_cents }));
+    },
+    async recordRefund(payment, r) {
+      const { error } = await admin.rpc("record_refund_state", {
+        p_payment: payment,
+        p_amount_cents: r.amountCents,
+        p_status: r.status,
+        ...(r.id === null ? {} : { p_stripe_refund: r.id }),
+        ...(r.refund === null ? {} : { p_refund: r.refund }),
+      });
+      if (error !== null) throw new Error(`record a refund: ${error.message}`);
+    },
+    async recordDispute(payment, d) {
+      const { error } = await admin.rpc("record_dispute", { p_payment: payment, p_dispute: d.id, p_amount_cents: d.amountCents, p_outcome: d.outcome });
+      if (error !== null) throw new Error(`record a dispute: ${error.message}`);
+    },
   };
+}
+
+/** The payment behind a Stripe payment id: the ledger knows it, or Stripe's own note on it does. Null for neither. */
+export async function paymentOfIntent(admin: AppSupabaseClient, client: Stripe, intentId: string): Promise<string | null> {
+  const { data, error } = await admin.from("payments").select("id").eq("stripe_payment_intent_id", intentId).maybeSingle();
+  if (error !== null) throw new Error(`find a payment: ${error.message}`);
+  if (data !== null) return data.id;
+  const id = z.uuid().safeParse((await client.paymentIntents.retrieve(intentId)).metadata.payment_id);
+  return id.success ? id.data : null;
 }
 
 const paymentStatus = z.enum(["started", "processing", "succeeded", "failed", "expired"]);

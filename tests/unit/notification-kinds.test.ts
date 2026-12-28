@@ -32,6 +32,8 @@ describe("notification kinds", () => {
       payment_received: ["owner", "office"],
       payment_failed: ["owner", "office"],
       payment_overpaid: ["owner"],
+      payment_returned: ["owner", "office"],
+      refund_failed: ["owner"],
       payment_taken_back: ["owner"],
     });
   });

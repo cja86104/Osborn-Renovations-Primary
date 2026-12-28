@@ -18,12 +18,12 @@ export function LeadPhotos({ leadId, photos }: { leadId: string; photos: { id: s
     setError(null);
     const picked = Array.from(files);
     try {
-      const { photoUploadSummary, uploadLeadPhoto } = await import("~/lib/files/direct-upload.client");
+      const { photoUploadSummary, uploadPhoto } = await import("~/lib/files/direct-upload.client");
       // Each photo on its own: one that fails never stops the rest, and every failure is named (deep review).
       const failed: { name: string; message: string }[] = [];
       for (const file of picked) {
         try {
-          await uploadLeadPhoto(leadId, file);
+          await uploadPhoto({ leadId }, file);
         } catch (failure) {
           failed.push({ name: file.name, message: failure instanceof Error ? failure.message : "The photo couldn't be added. Please try again." });
         }

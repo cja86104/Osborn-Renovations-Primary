@@ -1,4 +1,4 @@
-import type { InvoiceFace, FaceTone } from "~/lib/homeowner-payments";
+import type { FaceTone } from "~/lib/payments";
 import { cn } from "~/lib/utils";
 
 const TONES: Record<FaceTone, string> = {
@@ -9,7 +9,7 @@ const TONES: Record<FaceTone, string> = {
   quiet: "border border-line-strong text-ink-muted",
 };
 
-/** Where an invoice stands, in a word or two, on the portal home and the invoice page. */
-export function FaceTag({ tag }: { tag: InvoiceFace["tag"] }) {
+/** Where an invoice stands, in a word or two, on the portal's screens and the job panel's Payments card. */
+export function FaceTag({ tag }: { tag: { label: string; tone: FaceTone } }) {
   return <span className={cn("hud shrink-0 px-1.5 py-0.5 text-[10px] whitespace-nowrap", TONES[tag.tone])}>{tag.label}</span>;
 }

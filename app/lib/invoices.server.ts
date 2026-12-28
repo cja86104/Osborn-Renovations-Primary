@@ -5,19 +5,17 @@
  */
 import { z } from "zod";
 import type { ServerCtx } from "~/lib/auth/session.server";
-import { todayIn } from "~/lib/clock";
-import { DUE_KINDS } from "~/lib/contracts";
 import { parseDollarsToCents } from "~/lib/cost-library";
 import { getServerEnv } from "~/lib/env.server";
 import { cleanUpAfter, pdfName, removeUnusedPdf, storePdfAsServer, type StoredPdf } from "~/lib/files/stored-pdf.server";
 import { shapeHomeownerInvoice, shapeMyPayments, type HomeownerInvoice, type MyPayments } from "~/lib/homeowner-payments";
 import { normalizeId } from "~/lib/ids";
 import { renderInvoicePdf, type InvoicePayWays } from "~/lib/invoice-pdf.server";
-import { paymentRows, shapeInvoiceView, type InvoiceView, type PaymentsCard } from "~/lib/payments";
+import { shapeInvoiceView, shapePaymentsCard, type InvoiceView, type PaymentsCard } from "~/lib/payments";
 import type { PdfBrand } from "~/lib/proposal-pdf.server";
 import { loadPdfBrand } from "~/lib/proposals.server";
-import { stripeStatus } from "~/lib/stripe/client.server";
-import { closeOpenPages } from "~/lib/stripe/payments.server";
+import { stripeSettings, stripeStatus } from "~/lib/stripe/client.server";
+import { closeOpenPages, sendRefund, stripePorts } from "~/lib/stripe/payments.server";
 import { createSupabaseAdminClient, createSupabaseAnonClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
 
 // ───────────────────────── Errors ─────────────────────────
@@ -233,62 +231,115 @@ export async function voidInvoice(ctx: ServerCtx, invoiceId: string, reason: str
   if (error !== null) fail(error);
 }
 
+const RECORD = {
+  amount: "Enter the amount received, such as $1,250.00.",
+  day: "Enter the day it was received.",
+  refund: "Enter the amount to refund, such as $500.00.",
+};
+const dollarsText = (message: string) =>
+  z.string({ error: message }).transform((text, ctx) => {
+    const cents = parseDollarsToCents(text, 99_999_999_999);
+    if (cents !== null && cents > 0) return cents;
+    ctx.addIssue({ code: "custom", message });
+    return z.NEVER;
+  });
+/** Blank is none; Postgres trims, counts and says when one is needed. */
+const optionalText = z.string().optional().transform((v) => (v === undefined || v.trim() === "" ? null : v));
+
+/** Record a payment: a check, cash or other money that came in outside Stripe. */
+export const recordPaymentSchema = z.object({
+  invoiceId: z.uuid(),
+  method: z.enum(["check", "cash", "other"], { error: "Choose check, cash or other." }),
+  amount: dollarsText(RECORD.amount),
+  receivedOn: z.iso.date({ error: RECORD.day }),
+  reference: optionalText,
+  fileId: z.preprocess((v) => (v === "" ? undefined : v), z.uuid().optional()),
+});
+
+/** Closes a homeowner's open payment page first; Postgres refuses while a payment is on its way or once it is paid. */
+export async function recordPayment(ctx: ServerCtx, input: z.output<typeof recordPaymentSchema>): Promise<void> {
+  await closeOpenPages(ctx, { invoice: input.invoiceId });
+  const { error } = await ctx.supabase.rpc("record_offline_payment", {
+    p_invoice: input.invoiceId,
+    p_method: input.method,
+    p_amount_cents: input.amount,
+    p_received_on: input.receivedOn,
+    ...(input.reference === null ? {} : { p_reference: input.reference }),
+    ...(input.fileId === undefined ? {} : { p_file: input.fileId }),
+  });
+  if (error !== null) fail(error);
+}
+
+/** For a check or cash recorded by mistake: the entry stays, marked Taken back, and the owners are told. */
+export async function takeBackPayment(ctx: ServerCtx, paymentId: string, reason: string): Promise<void> {
+  const { error } = await ctx.supabase.rpc("take_back_payment", { p_payment: mustId(paymentId), p_reason: reason });
+  if (error !== null) fail(error);
+}
+
+export const refundSchema = z.object({ paymentId: z.uuid(), amount: dollarsText(RECORD.refund), reason: z.string(), reference: optionalText });
+const startedRefund = z.object({ refund: z.uuid(), online: z.boolean(), amount_cents: z.int(), intent: z.string().nullable() });
+
+/** recorded: given back by hand. sent: Stripe has it. refused: Stripe won't make it. waiting: no answer; the cron asks again. */
+export type RefundOutcome = "recorded" | "sent" | "refused" | "waiting";
+
+export async function refundWith(ports: {
+  online(): Promise<boolean>;
+  connected(): boolean;
+  start(): Promise<{ refund: string; online: boolean; amount_cents: number; intent: string | null }>;
+  send(refund: { id: string; amountCents: number }, intentId: string): Promise<"sent" | "refused">;
+  report(error: unknown): void;
+}): Promise<RefundOutcome> {
+  // Asked before anything is written: a refund that can't be sent would only wait.
+  if ((await ports.online()) && !ports.connected()) throw new InvoiceError("Online payments aren't connected, so Stripe can't refund this now.");
+  const started = await ports.start();
+  if (!started.online || started.intent === null) return "recorded";
+  try {
+    return await ports.send({ id: started.refund, amountCents: started.amount_cents }, started.intent);
+  } catch (error) {
+    ports.report(error);
+    return "waiting";
+  }
+}
+
+/** An owner refunds all or part of a payment (Postgres refuses anyone else): through Stripe when it was paid there. */
+export function refundPayment(ctx: ServerCtx, input: z.output<typeof refundSchema>): Promise<RefundOutcome> {
+  return refundWith({
+    async online() {
+      const { data, error } = await ctx.supabase.from("payments").select("method").eq("id", input.paymentId).maybeSingle();
+      if (error !== null) fail(error);
+      if (data === null) throw new InvoiceError("That payment no longer exists. Reload the page.");
+      return data.method === "bank" || data.method === "card";
+    },
+    connected: () => stripeStatus().state === "on",
+    async start() {
+      const { data, error } = await ctx.supabase.rpc("start_refund", {
+        p_payment: input.paymentId,
+        p_amount_cents: input.amount,
+        p_reason: input.reason,
+        ...(input.reference === null ? {} : { p_reference: input.reference }),
+      });
+      if (error !== null) fail(error);
+      return startedRefund.parse(data);
+    },
+    send(refund, intentId) {
+      const settings = stripeSettings();
+      if (settings === null) throw new Error("Stripe isn't connected");
+      return sendRefund(stripePorts(createSupabaseAdminClient(), settings.client), input.paymentId, intentId, refund);
+    },
+    report(error) {
+      console.error(`A refund of payment ${input.paymentId} got no answer from Stripe: ${error instanceof Error ? error.name : "unknown"}. It is tried again.`);
+    },
+  });
+}
+
 /** The job panel's Payments card: null until the job's contract is executed (cancelled ones keep theirs). */
 export async function paymentsCardForJob(ctx: ServerCtx, jobId: string): Promise<PaymentsCard | null> {
   const id = normalizeId(jobId);
   if (id === null) return null;
-  const db = ctx.supabase;
-  const [contract, settings, leads, company] = await Promise.all([
-    db
-      .from("contracts")
-      .select(
-        "id, status, revision:contract_revisions!contracts_current_revision_fk(id, total_cents, signers, items:contract_payment_items(sort, name, amount_cents, due_kind, due_on, stage)), invoices(id, number, revision_id, sort, status, due_on, sent_at, send_when_ready, email_held_at, voided_at, void_reason)",
-      )
-      .eq("job_id", id)
-      .in("status", ["executed", "cancelled"])
-      .maybeSingle(),
-    db.from("company_payment_settings").select("send_automatically").single(),
-    db.from("company_lead_settings").select("homeowner_messages_enabled").single(),
-    db.from("company_settings").select("timezone").single(),
-  ]);
-  if (contract.error !== null) fail(contract.error);
-  if (settings.error !== null) fail(settings.error);
-  if (leads.error !== null) fail(leads.error);
-  if (company.error !== null) fail(company.error);
-  const revision = contract.data?.revision ?? null;
-  if (contract.data === null || revision === null) return null;
-  const dayOf = (at: string | null) => (at === null ? null : todayIn(new Date(at), company.data.timezone));
-  const today = todayIn(new Date(), company.data.timezone);
-  const items = revision.items.map((i) => ({ sort: i.sort, name: i.name, amountCents: i.amount_cents, dueKind: dueKind.parse(i.due_kind), dueOn: i.due_on, stage: i.stage }));
-  const invoices = contract.data.invoices
-    .filter((i) => i.revision_id === revision.id)
-    .map((i) => ({
-      id: i.id,
-      number: i.number,
-      sort: i.sort,
-      status: invoiceStatus.parse(i.status),
-      dueOn: i.due_on,
-      sentDay: dayOf(i.sent_at),
-      automatic: i.send_when_ready,
-      emailHeld: i.email_held_at !== null,
-      voidedDay: dayOf(i.voided_at),
-      voidReason: i.void_reason,
-    }));
-  return {
-    contractId: contract.data.id,
-    cancelled: contract.data.status === "cancelled",
-    totalCents: revision.total_cents,
-    homeowners: signerNames.parse(revision.signers).map((s) => s.name),
-    sendAutomatically: settings.data.send_automatically,
-    messagesOn: leads.data.homeowner_messages_enabled,
-    today,
-    rows: paymentRows(items, invoices, today),
-  };
+  const { data, error } = await ctx.supabase.rpc("payments_card", { p_job: id });
+  if (error !== null) fail(error);
+  return data === null ? null : shapePaymentsCard(data);
 }
-
-const dueKind = z.enum(DUE_KINDS);
-const invoiceStatus = z.enum(["review", "open", "void"]);
-const signerNames = z.array(z.object({ name: z.string() }));
 
 // ───────────────────────── Settings · Payments ─────────────────────────
 

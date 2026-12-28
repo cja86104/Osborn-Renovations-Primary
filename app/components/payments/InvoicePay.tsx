@@ -4,8 +4,9 @@ import { FaceTag } from "~/components/payments/FaceTag";
 import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
 import { contractDay } from "~/lib/contracts";
-import { canPayOnline, lastPayment, methodName, type HomeownerInvoice, type InvoiceFace } from "~/lib/homeowner-payments";
+import { canPayOnline, lastPayment, type HomeownerInvoice, type InvoiceFace } from "~/lib/homeowner-payments";
 import { formatCents } from "~/lib/money";
+import { methodName } from "~/lib/payments";
 import { cn } from "~/lib/utils";
 
 const POLL_MS = 3_000;

@@ -8,7 +8,7 @@ import { createLead, newLeadSchema, winLead } from "~/lib/leads.server";
 import { adminClient } from "./support/clients";
 import { ensureCompanySettings } from "./support/company";
 import { ctxFor } from "./support/ctx";
-import { createIdentity, disposeIdentities, signInAs, trackJob, type TestIdentity } from "./support/identities";
+import { createIdentity, createJob, disposeIdentities, signInAs, trackJob, type TestIdentity } from "./support/identities";
 
 const RUN = crypto.randomUUID().slice(0, 8);
 let office: TestIdentity;
@@ -73,7 +73,7 @@ afterAll(async () => {
 });
 
 const declared = (bytes: Buffer) => ({
-  leadId,
+  to: { leadId },
   mimeType: "image/jpeg" as const,
   byteSize: bytes.length,
   sha256: createHash("sha256").update(bytes).digest("hex"),
@@ -179,5 +179,21 @@ describe("lead photos straight to storage", () => {
     const { data } = await adminClient().from("files").select("path").eq("lead_id", leadId).eq("status", "ready").limit(1).single();
     const download = await (await signInAs(crew)).storage.from("private-files").download(data?.path ?? "");
     expect(download.error).not.toBeNull();
+  });
+
+  it("the photo of a check goes onto its job and no lead, for owner and office only", async () => {
+    const jobId = await createJob(`Check photo ${RUN}`);
+    const ctx = await ctxFor(office);
+    const input = { ...declared(photo), to: { jobId } };
+    const { fileId, signedUrl } = await startLeadPhotoUpload(ctx, input);
+    await put(signedUrl, photo);
+    await finishLeadPhotoUpload(ctx, adminClient(), fileId);
+    const { data } = await adminClient().from("files").select("id, path, status, audience, job_id, lead_id").eq("job_id", jobId);
+    expect(data?.find((f) => f.id === fileId)).toMatchObject({ status: "ready", audience: "office", job_id: jobId, lead_id: null });
+    await expect(startLeadPhotoUpload(await ctxFor(crew), input)).rejects.toThrow();
+    await expect(startLeadPhotoUpload(ctx, { ...input, to: { jobId: crypto.randomUUID() } })).rejects.toThrow();
+    await adminClient().storage.from("private-files").remove((data ?? []).map((f) => f.path));
+    await adminClient().from("files").delete().eq("job_id", jobId).not("derivative_of", "is", null);
+    await adminClient().from("files").delete().eq("job_id", jobId);
   });
 });

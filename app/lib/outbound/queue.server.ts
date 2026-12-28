@@ -9,6 +9,7 @@ import {
   renderInvoiceEmail,
   renderPaymentFailedEmail,
   renderPaymentReceivedEmail,
+  renderRefundEmail,
   renderNotificationEmail,
   renderProposalEmail,
   renderProposalNudgeEmail,
@@ -116,6 +117,7 @@ const paymentPayload = z.object({
   jobName: z.string().min(1),
   companyName: z.string().min(1),
 });
+const refundPayload = paymentPayload.omit({ balanceCents: true });
 const receiptPayload = paymentPayload.extend({ receivedOn: z.iso.date() });
 
 /** The full link for a notification path on this installation (unsafe or missing paths go home). */
@@ -188,6 +190,10 @@ export function renderQueuedEmail(template: string, payload: unknown, publicOrig
     const { invoice, ...p } = paymentPayload.parse(payload);
     return renderPaymentFailedEmail({ ...p, invoiceId: invoice }, publicOrigin);
   }
+  if (template === "refund") {
+    const { invoice, ...p } = refundPayload.parse(payload);
+    return renderRefundEmail({ ...p, invoiceId: invoice }, publicOrigin);
+  }
   if (template !== "invitation") throw new Error(`Unknown template: ${template}`);
   const parsed = invitationPayload.parse(payload);
   return renderInvitationEmail({
@@ -221,8 +227,8 @@ function describeError(err: unknown): string {
 /** `missing`: the row was gone when its result was written back (deep review: every update is read back). */
 export type DeliverySummary = { sent: number; failed: number; deferred: number; withdrawn: number; missing: number };
 
-/** Homeowner messages (0027, 0038, 0044, 0049, 0050): checked again just before sending, since their reason can go away. */
-export const HOMEOWNER_TEMPLATES: readonly string[] = ["visit_confirmation", "visit_reminder", "proposal_nudge", "proposal", "contract_signing", "contract_executed", "invoice", "payment_received", "payment_failed"];
+/** Homeowner messages (0027, 0038, 0044, 0049–0051): checked again just before sending, since their reason can go away. */
+export const HOMEOWNER_TEMPLATES: readonly string[] = ["visit_confirmation", "visit_reminder", "proposal_nudge", "proposal", "contract_signing", "contract_executed", "invoice", "payment_received", "payment_failed", "refund"];
 
 /**
  * Leases due operations (optionally only those whose key starts with keyPrefix), sends them with links on

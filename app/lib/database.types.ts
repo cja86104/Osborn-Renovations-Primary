@@ -1930,6 +1930,9 @@ isOneToOne: false
 "payment_arrived":
 { Args: { "p_payment": string }; Returns: undefined
                            },
+"payment_refundable_cents":
+{ Args: { "p_payment": string }; Returns: number
+                           },
 "payments_card":
 { Args: { "p_job": string }; Returns: Json
                            },
@@ -1996,6 +1999,9 @@ isOneToOne: false
 "queue_proposal_email":
 { Args: { "p_proposal": string }; Returns: undefined
                            },
+"queue_refund_emails":
+{ Args: { "p_refund": string }; Returns: undefined
+                           },
 "queue_visit_confirmation":
 { Args: { "p_visit": string }; Returns: undefined
                            },
@@ -2008,6 +2014,9 @@ isOneToOne: false
 "raise_overdue_invoices":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"record_dispute":
+{ Args: { "p_amount_cents": number,"p_dispute": string,"p_outcome": string,"p_payment": string }; Returns: boolean
+                           },
 "record_offline_payment":
 { Args: { "p_amount_cents": number,"p_file"?: string,"p_invoice": string,"p_method": string,"p_received_on": string,"p_reference"?: string }; Returns: string
                            },
@@ -2016,6 +2025,9 @@ isOneToOne: false
                            },
 "record_proposal_open":
 { Args: { "p_proposal": string }; Returns: undefined
+                           },
+"record_refund_state":
+{ Args: { "p_amount_cents": number,"p_payment": string,"p_refund"?: string,"p_status": string,"p_stripe_refund"?: string }; Returns: boolean
                            },
 "record_signing_open":
 { Args: { "p_request": string }; Returns: boolean
@@ -2177,6 +2189,9 @@ isOneToOne: false
                            },
 "start_payment":
 { Args: { "p_invoice": string,"p_method": string }; Returns: Json
+                           },
+"start_refund":
+{ Args: { "p_amount_cents": number,"p_payment": string,"p_reason": string,"p_reference"?: string }; Returns: Json
                            },
 "sweep_expired_invitation_pay":
 { Args: Record<PropertyKey, never>; Returns: number

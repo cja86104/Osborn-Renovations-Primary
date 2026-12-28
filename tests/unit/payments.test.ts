@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { billingLine, cardTag, paymentLine, paymentRows, shapeInvoiceView, trackOf, whyDue, type InvoiceRow, type ScheduledPayment } from "~/lib/payments";
+import { billingLine, cardTag, isOpen, paymentEntry, paymentLine, shapeInvoiceView, shapePaymentsCard, trackOf, whyDue } from "~/lib/payments";
 import { rawInvoice } from "./support/invoice-fixture";
+import { rawCard, rawRow, rawStaffInvoice, rawStaffPayment } from "./support/payments-card-fixture";
 
 describe("what an invoice shows", () => {
   it("converts what Postgres prepared", () => {
@@ -47,77 +48,122 @@ describe("what an invoice shows", () => {
 
 describe("the Payments card", () => {
   const TODAY = "2027-03-05";
-  const item = (over: Partial<ScheduledPayment> = {}): ScheduledPayment => ({ sort: 0, name: "Deposit", amountCents: 100000, dueKind: "on_signing", dueOn: null, stage: null, ...over });
-  const invoice = (over: Partial<InvoiceRow> = {}): InvoiceRow => ({
-    id: "i1", number: 1004, sort: 0, status: "open", dueOn: TODAY, sentDay: TODAY, automatic: false, emailHeld: false, voidedDay: null, voidReason: null, ...over,
-  });
-  const rows = (items: ScheduledPayment[], invoices: InvoiceRow[]) => paymentRows(items, invoices, TODAY);
-  const only = (i: ScheduledPayment, invoices: InvoiceRow[]) => {
-    const row = rows([i], invoices)[0];
+  const card = (rows: unknown[], over: Record<string, unknown> = {}) => shapePaymentsCard(rawCard({ rows, ...over }));
+  const only = (invoice: unknown, over: Record<string, unknown> = {}) => {
+    const row = card([rawRow({ invoice, ...over })]).rows[0];
     if (row === undefined) throw new Error("no row");
     return row;
   };
+  const inv = rawStaffInvoice;
+  const pay = rawStaffPayment;
+  const paid = { state: "paid", balance_cents: 0 };
+  const back = (kind: string) => [pay({ refundable_cents: 0, reversals: [{ kind, amount_cents: 100000, on: "2027-03-04", reason: null, by: null }] })];
 
-  it("works out each payment's state, overdue only once its day has passed", () => {
-    expect(only(item(), []).state).toBe("unbilled");
-    expect(only(item(), [invoice({ status: "review", dueOn: null, sentDay: null })]).state).toBe("review");
-    expect(only(item(), [invoice()]).state).toBe("sent");
-    expect(only(item(), [invoice({ dueOn: "2027-03-04" })]).state).toBe("overdue");
-    expect(only(item(), [invoice({ status: "void", voidedDay: TODAY, voidReason: "Too early" })]).state).toBe("void");
+  it("takes every amount from Postgres and refuses anything that isn't its answer", () => {
+    const c = card([rawRow({ invoice: inv({ payments: [pay()] }) })]);
+    expect(c).toMatchObject({ totalCents: 2048000, paidCents: 682667, stillToPayCents: 1365333, processingCents: 0, homeowners: ["Dana Miller", "Sam Miller"] });
+    expect(c.rows[0]?.invoice?.payments[0]).toMatchObject({ method: "bank", feeCents: 500, refundableCents: 100000, paidBy: "Dana Miller" });
+    for (const bad of [null, rawCard({ rows: "x" }), rawCard({ rows: [rawRow({ invoice: inv({ state: "someday" }) })] }), rawCard({ homeowners: [1] })]) expect(() => shapePaymentsCard(bad)).toThrow();
   });
 
-  it("shows the live invoice over a voided one, whatever order they come in, and the newest of several voided", () => {
-    const old = invoice({ id: "old", number: 1003, status: "void", voidedDay: TODAY, voidReason: "x" });
-    for (const list of [[old, invoice()], [invoice(), old]]) expect(only(item(), list).invoice?.id).toBe("i1");
-    expect(only(item(), [invoice({ ...old, id: "newer", number: 1005 }), old]).invoice?.id).toBe("newer");
+  it("calls an amount due again only while the bank or a dispute has it, not when the office took a check back", () => {
+    expect(only(inv({ state: "overdue", payments: back("returned") })).state).toBe("returned");
+    expect(only(inv({ state: "sent", payments: back("disputed") })).state).toBe("returned");
+    expect(only(inv({ state: "sent", payments: back("taken_back") })).state).toBe("sent");
+    // Paid again since: the return is history.
+    expect(only(inv({ state: "part_paid", payments: [...back("returned"), pay({ id: "p2", method: "check" })] })).state).toBe("part_paid");
+    expect(only(inv({ ...paid, payments: back("returned") })).state).toBe("paid");
   });
 
-  it("keeps the contract's order and matches invoices by their place", () => {
-    const list = rows([item({ sort: 1, name: "Completion" }), item()], [invoice({ sort: 1 })]);
-    expect(list.map((r) => [r.name, r.state])).toEqual([["Deposit", "unbilled"], ["Completion", "sent"]]);
+  it("is still paid when only part of it was refunded", () => {
+    const part = only(inv({ state: "refunded", balance_cents: 0, refunded_cents: 50000, payments: [pay()] }));
+    expect(part.state).toBe("paid");
+    expect(paymentLine(part, TODAY, false)).toBe("Paid Mar 2 · bank transfer · invoice 1004 · $500.00 refunded");
+    expect(only(inv({ state: "refunded", balance_cents: 0, refunded_cents: 100000 })).state).toBe("refunded");
   });
 
-  it("says what each payment is waiting for", () => {
-    const line = (i: ScheduledPayment, invoices: InvoiceRow[] = [], cancelled = false) => paymentLine(only(i, invoices), TODAY, cancelled);
-    expect(line(item())).toBe("Due on signing · bills itself in a few minutes");
-    expect(line(item({ dueKind: "at_stage", stage: "Cabinets set and level" }))).toBe("At this stage: Cabinets set and level");
-    expect(line(item({ dueKind: "on_date", dueOn: "2027-03-26" }))).toBe("Bills itself on Mar 26, 2027");
-    expect(line(item({ dueKind: "on_date", dueOn: TODAY }))).toBe("Due Mar 5, 2027 · bills itself in a few minutes");
-    expect(line(item({ dueKind: "on_date", dueOn: "2027-03-26" }), [], true)).toBe("Not billed before the contract was cancelled");
-    expect(line(item(), [invoice({ status: "review", dueOn: null, sentDay: null })])).toBe("Invoice 1004 · homeowners can’t see it yet");
-    expect(line(item(), [invoice({ status: "review", dueOn: null, sentDay: null, automatic: true })])).toBe("Invoice 1004 · sends itself in a few minutes");
-    expect(line(item(), [invoice()])).toBe("Invoice 1004 · sent today");
-    expect(line(item(), [invoice({ dueOn: "2027-03-01", sentDay: "2027-03-01" })])).toBe("Invoice 1004 · sent and due Mar 1");
-    expect(line(item(), [invoice({ status: "void", voidedDay: "2027-03-02", voidReason: "Too early" })])).toBe("Invoice 1004 voided Mar 2: Too early");
+  it("says what each payment is waiting for, and how it ended", () => {
+    const line = (invoice: unknown, over: Record<string, unknown> = {}, cancelled = false) => paymentLine(only(invoice, over), TODAY, cancelled);
+    expect(line(null)).toBe("Due on signing · bills itself in a few minutes");
+    expect(line(null, { due_kind: "at_stage", stage: "Cabinets set and level" })).toBe("At this stage: Cabinets set and level");
+    expect(line(null, { due_kind: "on_date", due_on: "2027-03-26" })).toBe("Bills itself on Mar 26, 2027");
+    expect(line(null, { due_kind: "on_date", due_on: TODAY })).toBe("Due Mar 5, 2027 · bills itself in a few minutes");
+    expect(line(null, { due_kind: "on_date", due_on: "2027-03-26" }, true)).toBe("Not billed before the contract was cancelled");
+    expect(line(inv({ state: "review", sent_on: null, due_on: null }))).toBe("Invoice 1004 · homeowners can’t see it yet");
+    expect(line(inv({ state: "review", sent_on: null, due_on: null, send_when_ready: true }))).toBe("Invoice 1004 · sends itself in a few minutes");
+    expect(line(inv())).toBe("Invoice 1004 · sent today");
+    expect(line(inv({ sent_on: "2027-03-01" }))).toBe("Invoice 1004 · sent Mar 1");
+    expect(line(inv({ state: "overdue", due_on: "2027-03-01" }))).toBe("Invoice 1004 · sent and due Mar 1");
+    expect(line(inv({ payments: [pay({ status: "failed", received_on: null })] }))).toBe("Invoice 1004 · sent today · a bank transfer didn’t go through");
+    expect(line(inv({ state: "part_paid", balance_cents: 40000 }))).toBe("Invoice 1004 · $400.00 still to pay");
+    const moving = (over = {}) => inv({ state: "processing", payments: [pay({ status: "processing", received_on: null, ...over })] });
+    expect(line(moving())).toBe("Invoice 1004 · bank transfer started Mar 1");
+    expect(line(moving({ bank_check_needed: true }))).toBe("Invoice 1004 · Dana Miller still has to confirm a bank account");
+    expect(line(inv({ ...paid, payments: [pay()] }))).toBe("Paid Mar 2 · bank transfer · invoice 1004");
+    expect(line(inv({ state: "overpaid", balance_cents: 0, overpaid_cents: 100000 }))).toBe("Invoice 1004 · $1,000.00 more than it asked for");
+    expect(line(inv({ state: "overdue", payments: back("returned") }))).toBe("Returned by the bank Mar 4 · it had arrived Mar 2");
+    expect(line(inv({ state: "void", voided_on: TODAY, void_reason: "Too early" }))).toBe("Invoice 1004 voided Mar 5: Too early");
   });
 
-  it("tags the card with what needs someone first", () => {
-    const review = invoice({ status: "review", dueOn: null, sentDay: null });
-    const late = invoice({ sort: 1, dueOn: "2027-03-01" });
-    const two = [item(), item({ sort: 1 })];
-    expect(cardTag(rows(two, [review, late]), TODAY, false).label).toBe("Overdue");
-    expect(cardTag(rows(two, [review, invoice({ sort: 1 })]), TODAY, false).label).toBe("To review");
-    expect(cardTag(rows(two, [invoice()]), TODAY, false).label).toBe("Due today");
-    expect(cardTag(rows(two, []), TODAY, false).label).toBe("Not billed");
-    expect(cardTag(rows(two, []), TODAY, true).label).toBe("Cancelled");
+  it("puts what needs someone first on the card's own tag", () => {
+    const tag = (invoices: unknown[], cancelled = false) => cardTag(card(invoices.map((invoice) => rawRow({ invoice }))).rows, TODAY, cancelled).label;
+    const over = inv({ state: "overpaid", balance_cents: 0, overpaid_cents: 1 });
+    const review = inv({ state: "review", sent_on: null, due_on: null });
+    expect(tag([over, inv({ state: "overdue" })])).toBe("Overpaid");
+    expect(tag([over], true)).toBe("Overpaid");
+    expect(tag([inv({ state: "overdue" }), inv({ state: "sent", payments: back("returned") })])).toBe("Needs you");
+    expect(tag([review, inv({ state: "overdue" })])).toBe("Overdue");
+    expect(tag([inv(), review])).toBe("To review");
+    expect(tag([inv()])).toBe("Due today");
+    expect(tag([inv(paid), inv({ state: "processing" })])).toBe("Processing");
+    expect(tag([inv(paid), inv(paid)])).toBe("Paid");
+    expect(tag([inv(paid), null])).toBe("Not billed");
+    expect(tag([inv(paid)], true)).toBe("Cancelled");
   });
 
   it("draws the bar by amount, and says it in words", () => {
-    const list = rows([item(), item({ sort: 1, amountCents: 300000 }), item({ sort: 2, amountCents: 50000 })], [invoice({ dueOn: "2027-03-01" }), invoice({ sort: 1 })]);
-    expect(trackOf(list)).toEqual({
-      segments: [{ state: "problem", cents: 100000 }, { state: "due", cents: 300000 }, { state: "next", cents: 50000 }],
-      label: "3 payments: 1 overdue, 1 sent, 1 not billed",
+    const rows = card([rawRow({ invoice: inv(paid) }), rawRow({ amount_cents: 300000, invoice: inv({ state: "processing" }) }), rawRow({ amount_cents: 50000 })]).rows;
+    expect(trackOf(rows)).toEqual({
+      segments: [{ state: "paid", cents: 100000 }, { state: "processing", cents: 300000 }, { state: "next", cents: 50000 }],
+      label: "3 payments: 1 paid, 1 processing, 1 not billed",
     });
-    expect(trackOf(rows([item()], [])).label).toBe("1 payment: 1 not billed");
   });
 
   it("gives the Contract card its billing line from the first payment", () => {
-    const line = (invoices: InvoiceRow[]) => billingLine(rows([item(), item({ sort: 1, name: "Later" })], invoices), TODAY);
-    expect(line([])).toBe("Deposit can be billed");
-    expect(line([invoice({ status: "review", dueOn: null, sentDay: null })])).toBe("Deposit to review");
-    expect(line([invoice()])).toBe("Deposit sent today");
-    expect(line([invoice({ dueOn: "2027-03-01", sentDay: "2027-03-01" })])).toBe("Deposit overdue since Mar 1");
-    expect(line([invoice({ status: "void", voidedDay: TODAY, voidReason: "x" })])).toBe("Deposit voided");
+    const line = (invoice: unknown) => billingLine(card([rawRow({ invoice }), rawRow({ name: "Later" })]).rows, TODAY);
+    expect(line(null)).toBe("Deposit can be billed");
+    expect(line(inv({ state: "review", sent_on: null }))).toBe("Deposit to review");
+    expect(line(inv())).toBe("Deposit sent today");
+    expect(line(inv({ state: "overdue", due_on: "2027-03-01" }))).toBe("Deposit overdue since Mar 1");
+    expect(line(inv({ ...paid, payments: [pay()] }))).toBe("Deposit paid Mar 2");
+    expect(line(inv({ state: "processing" }))).toBe("Deposit on its way");
+    expect(line(inv({ state: "overdue", payments: back("returned") }))).toBe("Deposit due again");
+    expect(line(inv({ state: "void", voided_on: TODAY, void_reason: "x" }))).toBe("Deposit voided");
     expect(billingLine([], TODAY)).toBeNull();
+  });
+
+  it("money can be recorded only on an invoice that was sent and isn't void", () => {
+    expect(isOpen(only(inv()).invoice)).toBe(true);
+    for (const invoice of [null, inv({ state: "review", sent_on: null }), inv({ state: "void", voided_on: TODAY }), inv({ state: "overpaid", voided_on: TODAY })]) expect(isOpen(only(invoice).invoice)).toBe(false);
+  });
+
+  it("details say who, how, the fee, and everything that went back", () => {
+    const entry = (over: Record<string, unknown>) => {
+      const p = only(inv({ payments: [pay(over)] })).invoice?.payments[0];
+      if (p === undefined) throw new Error("no payment");
+      return paymentEntry(p);
+    };
+    expect(entry({})).toEqual({ title: "Bank transfer, received Mar 2", lines: ["Paid by Dana Miller", "Stripe fee $5.00"] });
+    expect(
+      entry({
+        method: "check", reference: "2214", paid_by: null, recorded_by: "Olive Office", fee_cents: null,
+        reversals: [{ kind: "taken_back", amount_cents: 100000, on: "2027-03-04", reason: "Harmon bath job", by: "Olive Office" }],
+        refunds: [{ id: "r1", amount_cents: 5000, status: "pending", on: "2027-03-05", reason: "Range hood", reference: null, by: "Owen Owner" }],
+      }),
+    ).toEqual({
+      title: "Check 2214, received Mar 2",
+      lines: ["Recorded by Olive Office", "Taken back Mar 4 by Olive Office: $1,000.00. Harmon bath job", "Refund on its way, asked for Mar 5 by Owen Owner: $50.00. Range hood"],
+    });
+    expect(entry({ status: "failed", received_on: null }).title).toBe("Bank transfer, didn’t go through");
   });
 });

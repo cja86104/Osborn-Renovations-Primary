@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import type { PaymentRow, StripePorts } from "~/lib/stripe/payments.server";
+import type { PaymentRow, StripeDispute, StripePorts, StripeRefund } from "~/lib/stripe/payments.server";
 
 export const PAYMENT = "2f1e2d3c-4b5a-4968-8778-695a4b3c2d1e";
 export const ATTACHED: PaymentRow = {
@@ -31,6 +31,12 @@ export function session(status: "open" | "complete" | "expired", paid: boolean, 
   } as unknown as Stripe.Checkout.Session;
 }
 
+/** A refund and a dispute as Stripe answers them, with only what this app reads. */
+export const stripeRefund = (id: string, status: string, o: { amount?: number; own?: string; currency?: string } = {}): Stripe.Refund =>
+  ({ id, status, amount: o.amount ?? 5000, currency: o.currency ?? "usd", metadata: o.own === undefined ? {} : { refund_id: o.own } }) as unknown as Stripe.Refund;
+export const stripeDispute = (id: string, status: string, o: { amount?: number; moved?: number[]; currency?: string } = {}): Stripe.Dispute =>
+  ({ id, status, amount: o.amount ?? ATTACHED.amountCents, currency: o.currency ?? "usd", balance_transactions: (o.moved ?? []).map((amount) => ({ amount })) }) as unknown as Stripe.Dispute;
+
 export type Recorded = { payment: string; status: string; bankCheckNeeded: boolean; intentId: string | null; chargeId: string | null; feeCents: number | null };
 
 /** Stripe and the ledger in memory: the ledger moves forward only, as record_payment_state does. */
@@ -41,6 +47,13 @@ export function stripeWorld(o: { row?: PaymentRow | null; now?: Stripe.Checkout.
     calls: [] as string[],
     recorded: [] as Recorded[],
     created: [] as { params: Stripe.Checkout.SessionCreateParams; key: string }[],
+    /** At Stripe: what it has given back and what was disputed. */
+    refunds: [] as Stripe.Refund[],
+    disputes: [] as Stripe.Dispute[],
+    /** In the ledger: refunds not known to be at Stripe, and what was recorded. */
+    unsent: [] as { id: string; amountCents: number }[],
+    sentRefunds: [] as { params: Stripe.RefundCreateParams; key: string }[],
+    moneyBack: [] as (StripeRefund | StripeDispute)[],
   };
   const ports: StripePorts = {
     payment: (id) => Promise.resolve(world.row !== null && id === world.row.id ? { ...world.row } : null),
@@ -60,6 +73,17 @@ export function stripeWorld(o: { row?: PaymentRow | null; now?: Stripe.Checkout.
       if (moves) { row.status = state.status; world.recorded.push({ payment, ...state }); }
       return Promise.resolve(moves);
     },
+    refunds: () => Promise.resolve([...world.refunds]),
+    disputes: () => Promise.resolve([...world.disputes]),
+    createRefund: (params, key) => {
+      world.sentRefunds.push({ params, key });
+      const made = world.refunds.find((r) => r.metadata?.refund_id === key) ?? stripeRefund(`re_${key}`, "pending", { amount: params.amount ?? 0, own: key });
+      if (!world.refunds.includes(made)) world.refunds.push(made);
+      return Promise.resolve(made);
+    },
+    unsentRefunds: () => Promise.resolve([...world.unsent]),
+    recordRefund: (_payment, r) => { world.moneyBack.push(r); if (r.refund !== null) world.unsent = world.unsent.filter((u) => u.id !== r.refund); return Promise.resolve(); },
+    recordDispute: (_payment, d) => { world.moneyBack.push(d); return Promise.resolve(); },
   };
   return { world, ports };
 }

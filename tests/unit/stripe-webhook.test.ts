@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleStripeMessage, type WebhookPorts } from "~/lib/stripe/webhook.server";
-import { PAYMENT, session, stripeWorld } from "./support/stripe-fixture";
+import { PAYMENT, session, stripeDispute, stripeRefund, stripeWorld } from "./support/stripe-fixture";
 
 const SECRET = "whsec_test_only";
 const stripe = new Stripe("sk_test_only");
@@ -23,6 +23,7 @@ function hook(world = stripeWorld({ now: session("complete", true, { status: "su
     settings: { client: stripe, webhookSecret: SECRET, mode: "test" },
     begin: (id) => Promise.resolve(!finished.has(id)),
     finish: (id, error) => { errors.push(error); if (error === null) finished.add(id); return Promise.resolve(); },
+    paymentOfIntent: (id) => Promise.resolve(id === "pi_1" ? PAYMENT : null),
     payments: world.ports,
   };
   return { ...world, ports, errors };
@@ -77,6 +78,25 @@ describe("Stripe's messages", () => {
       expect(await handleStripeMessage(h.ports, raw, await sign(raw)), JSON.stringify(o)).toBe(200);
     }
     expect(h.world.recorded).toEqual([]);
+  });
+
+  it.each(["charge.refunded", "refund.updated", "refund.failed", "charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed"])("%s finds the payment by Stripe's payment id and records what Stripe has now", async (type) => {
+    const h = hook();
+    h.world.refunds = [stripeRefund("re_1", "succeeded")];
+    h.world.disputes = [stripeDispute("du_1", "lost")];
+    const message = (intent: unknown, id: string) => JSON.stringify({ id, object: "event", type, livemode: false, data: { object: { id: "x", object: "x", amount: 1, payment_intent: intent } } });
+    for (const [i, intent] of ["pi_1", { id: "pi_1" }].entries()) {
+      h.world.moneyBack = [];
+      const raw = message(intent, `evt_m${String(i)}`);
+      expect(await handleStripeMessage(h.ports, raw, await sign(raw))).toBe(200);
+      expect(h.world.moneyBack).toMatchObject([{ id: "re_1", status: "succeeded" }, { id: "du_1", outcome: "taken" }]);
+    }
+    h.world.moneyBack = [];
+    for (const [i, intent] of ["pi_someone_else", null].entries()) {
+      const raw = message(intent, `evt_n${String(i)}`);
+      expect(await handleStripeMessage(h.ports, raw, await sign(raw))).toBe(200);
+    }
+    expect(h.world.moneyBack).toEqual([]);
   });
 
   it("notes that Stripe's own test message arrived, though it is about no payment", async () => {

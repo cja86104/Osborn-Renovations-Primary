@@ -7,7 +7,7 @@ import type Stripe from "stripe";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PdfBrand } from "~/lib/proposal-pdf.server";
 import { sendInvoiceFrom } from "~/lib/invoices.server";
-import { closeCheckout, startOnlinePaymentWith, stripePorts, syncPayment, type StartAnswer, type StripePorts } from "~/lib/stripe/payments.server";
+import { closeCheckout, paymentOfIntent, sendRefund, startOnlinePaymentWith, stripePorts, syncPayment, type StartAnswer, type StripePorts } from "~/lib/stripe/payments.server";
 import { adminClient } from "./support/clients";
 import { ensureCompanySettings } from "./support/company";
 import { countersignFixture, createContractTemplateFixture, disposeContractTemplate, homeownerSignsFixture, sendContractFixture, wonJobFixture } from "./support/contracts";
@@ -32,7 +32,22 @@ const answer = (id: string): Stripe.Checkout.Session => {
     payment_intent: page.paid ? { id: `pi_${id}`, status: "succeeded", next_action: null, latest_charge: { id: `ch_${id}`, balance_transaction: { fee: 500 } } } : null,
   } as unknown as Stripe.Checkout.Session;
 };
+const refunds: { id: string; status: string; currency: string; amount: number; payment_intent: string; metadata: Record<string, string> }[] = [];
+const disputes: { id: string; status: string; currency: string; amount: number; balance_transactions: [] }[] = [];
 const client = {
+  refunds: {
+    list: (o: { payment_intent: string }) => Promise.resolve({ data: refunds.filter((r) => r.payment_intent === o.payment_intent) }),
+    create: (params: Stripe.RefundCreateParams, o: { idempotencyKey: string }) => {
+      const id = `re_${o.idempotencyKey}`;
+      let made = refunds.find((r) => r.id === id);
+      if (made === undefined) {
+        made = { id, status: "pending", currency: "usd", amount: params.amount ?? 0, payment_intent: params.payment_intent ?? "", metadata: params.metadata as Record<string, string> };
+        refunds.push(made);
+      }
+      return Promise.resolve(made);
+    },
+  },
+  disputes: { list: () => Promise.resolve({ data: disputes }) },
   checkout: {
     sessions: {
       create: (params: Stripe.Checkout.SessionCreateParams, o: { idempotencyKey: string }) => {
@@ -118,6 +133,27 @@ describe("paying online", () => {
     expect((await payments()).map((p) => [p.status, p.fee_cents])).toEqual([["expired", null], ["succeeded", 500]]);
     const totals = await adminClient().rpc("invoice_totals", { p_invoice: invoice });
     expect(totals.data?.[0]).toMatchObject({ balance_cents: 0, overpaid_cents: 0 });
+  }, 60_000);
+
+  it("refunds part of it once, then a return by the bank makes the invoice due again", async () => {
+    const paid = (await payments()).find((x) => x.status === "succeeded");
+    const intent = paid?.stripe_payment_intent_id ?? "";
+    expect(await paymentOfIntent(adminClient(), client, intent)).toBe(paid?.id);
+    const started = await (await signInAs(owner)).rpc("start_refund", { p_payment: paid?.id ?? "", p_amount_cents: 50000, p_reason: "Range hood" });
+    if (started.error !== null) throw new Error(started.error.message);
+    const { refund } = started.data as { refund: string };
+    expect(await ports.unsentRefunds(paid?.id ?? "")).toEqual([{ id: refund, amountCents: 50000 }]);
+    expect(await sendRefund(ports, paid?.id ?? "", intent, { id: refund, amountCents: 50000 })).toBe("sent");
+    for (const r of refunds) r.status = "succeeded";
+    await syncPayment(ports, paid?.id ?? "", new Date());
+    await syncPayment(ports, paid?.id ?? "", new Date());
+    const kept = await adminClient().from("refunds").select("status, stripe_refund_id").eq("payment_id", paid?.id ?? "");
+    expect(kept.data).toEqual([{ status: "succeeded", stripe_refund_id: `re_${refund}` }]);
+    disputes.push({ id: `du_${RUN}`, status: "lost", currency: "usd", amount: 446667, balance_transactions: [] });
+    await syncPayment(ports, paid?.id ?? "", new Date());
+    await syncPayment(ports, paid?.id ?? "", new Date());
+    const totals = await adminClient().rpc("invoice_totals", { p_invoice: invoice });
+    expect(totals.data?.[0]).toMatchObject({ balance_cents: 446667, reversed_cents: 446667, refunded_cents: 50000 });
   }, 60_000);
 
   it("a payment that isn't here is nobody's", async () => {

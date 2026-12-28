@@ -405,3 +405,27 @@ export function renderPaymentFailedEmail(data: PaymentEmailData, publicOrigin: s
     note: "Check the account you used, or pay another way.",
   });
 }
+
+export type RefundEmailData = Omit<PaymentEmailData, "balanceCents">;
+
+const REFUNDED_HOW = {
+  bank: " to the bank account it came from. Your bank can take a few more days to show it.",
+  card: " to the card it came from. Your bank can take 5 to 10 business days to show it.",
+  check: ".",
+  cash: ".",
+  other: ".",
+} as const;
+
+/** A refund that has gone out (Phase 5A Task 7). */
+export function renderRefundEmail(data: RefundEmailData, publicOrigin: string): RenderedEmail {
+  const amount = formatCents(data.amountCents);
+  return buttonMessage({
+    subject: `${data.companyName}: refund of ${amount}`,
+    companyName: data.companyName,
+    recipientName: data.signerName,
+    paragraph: `We refunded ${amount} of your payment for invoice ${String(data.number)}, ${data.name}, on ${data.jobName}${REFUNDED_HOW[data.method]}`,
+    button: "View your invoice",
+    url: `${new URL(publicOrigin).origin}/portal/invoices/${data.invoiceId}`,
+    note: "It doesn't make this amount due again. Call the office if you didn't expect it.",
+  });
+}

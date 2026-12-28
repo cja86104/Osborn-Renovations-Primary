@@ -174,6 +174,17 @@ describe("receipts and failed payments (Phase 5A spec §6)", () => {
     expect(email.text).toContain("The bank transfer of $6,826.67 for invoice 1004, Cabinets installed, on Kitchen remodel didn't go through, so nothing was taken.");
   });
 
+  it("a refund says how much, where it went and that nothing is due again, never why", () => {
+    const refund = { invoice, number: base.number, name: base.name, method: base.method, signerName: base.signerName, jobName: base.jobName, companyName: base.companyName };
+    const email = renderQueuedEmail("refund", { ...refund, refund: base.payment, amountCents: 50000, reason: "Secret reason" }, origin);
+    expect(email.subject).toBe("Osborn Renovations: refund of $500.00");
+    expect(email.text).toContain("We refunded $500.00 of your payment for invoice 1004, Cabinets installed, on Kitchen remodel to the bank account it came from.");
+    expect(email.text).toContain("doesn't make this amount due again");
+    expect(email.text).not.toContain("Secret reason");
+    expect(renderQueuedEmail("refund", { ...refund, method: "check", amountCents: 50000 }, origin).text).toContain("on Kitchen remodel.");
+    expect(HOMEOWNER_TEMPLATES).toContain("refund");
+  });
+
   it("neither ever shows a fee or a Stripe id, even one that got into the queue", () => {
     for (const template of ["payment_received", "payment_failed"]) {
       let shown = "";

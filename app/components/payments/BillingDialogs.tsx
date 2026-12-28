@@ -63,7 +63,7 @@ export function VoidInvoiceForm({ invoice, homeowners, busy, refusal }: { invoic
       <DialogContent>
         <DialogTitle>Void invoice {number}?</DialogTitle>
         <DialogDescription>
-          {invoice.status === "open" ? `${nameList(homeowners)} will see it as void.` : "It hasn’t been sent, so homeowners never see it."} You can bill this payment again by hand.
+          {invoice.sentOn !== null ? `${nameList(homeowners)} will see it as void.` : "It hasn’t been sent, so homeowners never see it."} You can bill this payment again by hand.
         </DialogDescription>
         <Form method="post" preventScrollReset className="flex flex-col gap-3">
           <input type="hidden" name="intent" value="invoice-void" />

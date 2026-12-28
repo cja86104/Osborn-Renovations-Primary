@@ -1,4 +1,4 @@
-/** Browser side of a lead photo upload (Phase 2 spec §8): shrink, hash, sign, upload straight to storage, finish. */
+/** Browser side of a lead or check photo upload (Phase 2 spec §8): shrink, hash, sign, upload straight to storage, finish. */
 
 const MAX_EDGE = 2400;
 
@@ -47,14 +47,14 @@ export function photoUploadSummary(total: number, failed: readonly { name: strin
   return total === 1 ? each : `${String(failed.length)} of ${String(total)} photos weren't added. ${each}`;
 }
 
-/** Uploads one photo to a lead; resolves with the file id, or throws an Error whose message can be shown. */
-export async function uploadLeadPhoto(leadId: string, file: File): Promise<string> {
+/** Uploads one photo to a lead or a job; resolves with the file id, or throws an Error whose message can be shown. */
+export async function uploadPhoto(to: { leadId: string } | { jobId: string }, file: File): Promise<string> {
   const blob = await resizeForUpload(file);
   const mimeType = blob.type === "" ? file.type : blob.type;
   const sign = await fetch("/api/files/sign-upload", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ leadId, mimeType, byteSize: blob.size, sha256: await sha256Hex(blob), originalName: file.name.slice(0, 255) }),
+    body: JSON.stringify({ to, mimeType, byteSize: blob.size, sha256: await sha256Hex(blob), originalName: file.name.slice(0, 255) }),
   });
   if (!sign.ok) throw new Error(await errorText(sign));
   const started = signReply(await sign.json().catch(() => null));

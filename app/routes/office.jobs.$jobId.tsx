@@ -30,8 +30,23 @@ import {
 } from "~/lib/contracts.server";
 import { getServerEnv } from "~/lib/env.server";
 import { estimateSummaryForJob } from "~/lib/estimates.server";
-import { billPayment, emailInvoice, invoiceAddress, InvoiceError, paymentsCardForJob, sendInvoice, voidInvoice, type BillOutcome } from "~/lib/invoices.server";
-import { billingLine } from "~/lib/payments";
+import {
+  billPayment,
+  emailInvoice,
+  invoiceAddress,
+  InvoiceError,
+  paymentsCardForJob,
+  recordPayment,
+  recordPaymentSchema,
+  refundPayment,
+  refundSchema,
+  sendInvoice,
+  takeBackPayment,
+  voidInvoice,
+  type BillOutcome,
+  type RefundOutcome,
+} from "~/lib/invoices.server";
+import { billingLine, isOpen } from "~/lib/payments";
 import { acceptedProposalForLead } from "~/lib/proposals.server";
 import { formatJobAddress } from "~/lib/job-site";
 import { geocodeAddress } from "~/lib/geocode.server";
@@ -97,7 +112,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     (contract?.contract?.signers ?? []).flatMap((s) => (s.linkKey === null ? [] : [[s.requestId, `${getServerEnv().PUBLIC_ORIGIN}/sign/${s.linkKey}`]])),
   );
   const invoiceLinks = Object.fromEntries(
-    (payments?.rows ?? []).flatMap((r) => (r.invoice?.status === "open" ? [[r.invoice.id, invoiceAddress(r.invoice.id)]] : [])),
+    (payments?.rows ?? []).flatMap((r) => (isOpen(r.invoice) ? [[r.invoice.id, invoiceAddress(r.invoice.id)]] : [])),
   );
   const contractNotice = contractNoticeSchema.safeParse(new URL(request.url).searchParams.get("contract"));
   const estimateSaved = latest === null ? null : savedText(latest.savedAt, savedByName, timeZone);
@@ -172,13 +187,16 @@ const intentSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("invoice-send"), invoiceId: z.uuid() }),
   z.object({ intent: z.literal("invoice-email"), invoiceId: z.uuid() }),
   z.object({ intent: z.literal("invoice-void"), invoiceId: z.uuid(), reason: z.string() }),
+  z.object({ intent: z.literal("invoice-record"), invoiceId: z.uuid() }),
+  z.object({ intent: z.literal("payment-take-back"), paymentId: z.uuid(), reason: z.string() }),
+  z.object({ intent: z.literal("payment-refund"), paymentId: z.uuid() }),
 ]);
 
 type Result = {
   form: "details" | "people" | "delete" | "customer" | "contract" | "payments";
   ok?: string;
   error?: string;
-  /** The payment (its place) or invoice (its id) a refusal is about, so it shows in that pop-up only. */
+  /** What a refusal is about, so it shows in that pop-up only: a payment's place in the schedule, an invoice's id or a payment's. */
   about?: string;
 };
 
@@ -192,12 +210,19 @@ function billedText({ number, outcome }: BillOutcome): string {
   }[outcome];
 }
 
+const REFUNDED: Record<Exclude<RefundOutcome, "refused">, string> = {
+  recorded: "Refund recorded.",
+  sent: "Refund on its way.",
+  waiting: "The refund is saved, but Stripe didn't answer. It is tried again within a few minutes.",
+};
+const REFUND_REFUSED = "Stripe refused this refund, so nothing was given back. Open the payment in Stripe to see why.";
+
 const CUSTOMER_INTENTS = new Set(["set-customer", "send-invite"]);
 function formFor(intent: FormDataEntryValue | null): Result["form"] {
   if (intent === "update") return "details";
   if (intent === "delete") return "delete";
   if (typeof intent === "string" && intent.startsWith("contract-")) return "contract";
-  if (typeof intent === "string" && intent.startsWith("invoice-")) return "payments";
+  if (typeof intent === "string" && (intent.startsWith("invoice-") || intent.startsWith("payment-"))) return "payments";
   if (typeof intent === "string" && CUSTOMER_INTENTS.has(intent)) return "customer";
   return "people";
 }
@@ -282,10 +307,25 @@ export async function action({ request, params }: Route.ActionArgs) {
       case "invoice-void":
         await voidInvoice(session, input.invoiceId, input.reason);
         return reply({ form: formName, ok: "Invoice voided." });
+      case "invoice-record": {
+        const record = recordPaymentSchema.safeParse(Object.fromEntries(form));
+        if (!record.success) return reply({ form: formName, about: input.invoiceId, error: record.error.issues[0]?.message ?? "Check the payment." }, 400);
+        await recordPayment(session, record.data);
+        return reply({ form: formName, ok: "Payment recorded." });
+      }
+      case "payment-take-back":
+        await takeBackPayment(session, input.paymentId, input.reason);
+        return reply({ form: formName, ok: "Payment taken back." });
+      case "payment-refund": {
+        const refund = refundSchema.safeParse(Object.fromEntries(form));
+        if (!refund.success) return reply({ form: formName, about: input.paymentId, error: refund.error.issues[0]?.message ?? "Check the refund." }, 400);
+        const outcome = await refundPayment(session, refund.data);
+        return outcome === "refused" ? reply({ form: formName, error: REFUND_REFUSED }, 409) : reply({ form: formName, ok: REFUNDED[outcome] });
+      }
     }
   } catch (error) {
     if (error instanceof InvoiceError) {
-      const about = input.intent === "invoice-bill" ? String(input.sort) : "invoiceId" in input ? input.invoiceId : undefined;
+      const about = input.intent === "invoice-bill" ? String(input.sort) : "invoiceId" in input ? input.invoiceId : "paymentId" in input ? input.paymentId : undefined;
       return reply({ form: formName, error: error.message, ...(about === undefined ? {} : { about }) }, 409);
     }
     if (error instanceof ContractError) return reply({ form: formName, error: error.message }, 409);
@@ -561,6 +601,8 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
         {payments !== null && (
           <PaymentsCard
             card={payments}
+            jobId={job.id}
+            isOwner={isOwner}
             links={invoiceLinks}
             busy={busy}
             message={message("payments")}

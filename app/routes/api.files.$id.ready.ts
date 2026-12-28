@@ -15,11 +15,11 @@ const STATUS: Record<UploadError["code"], number> = {
   in_progress: 409,
 };
 
-/** Finishes a lead photo upload: checks the stored bytes, makes the derivatives, marks it ready (spec §8). */
+/** Finishes a lead or check photo upload: checks the stored bytes, makes the derivatives, marks it ready (spec §8). */
 export async function action({ request, params }: Route.ActionArgs) {
   const session = await requireUser(request);
   if (session.user.role !== "owner" && session.user.role !== "office") {
-    return data({ error: "Only owner or office can add lead photos." }, { status: 403, headers: session.headers });
+    return data({ error: "Only owner or office can add photos." }, { status: 403, headers: session.headers });
   }
   const id = z.uuid().safeParse(params.id);
   if (!id.success) return data({ error: "Not found" }, { status: 404, headers: session.headers });

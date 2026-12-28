@@ -11,9 +11,10 @@ import { UploadError } from "./upload.server";
  * function's 4.5 MB request limit. The server (1) records a pending file with the declared size and hash and signs
  * an upload for its path, (2) the browser uploads the bytes there, (3) the server checks the stored bytes against
  * what was declared, makes the EXIF-free derivatives and marks it ready. Photos are owner and office only ('office').
+ * The photo of a check goes the same way, straight onto its job (Phase 5A Task 7).
  */
 export const signUploadSchema = z.object({
-  leadId: z.uuid(),
+  to: z.union([z.strictObject({ leadId: z.uuid() }), z.strictObject({ jobId: z.uuid() })]),
   mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
   byteSize: z.number().int().min(1).max(MAX_UPLOAD_BYTES),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
@@ -24,17 +25,20 @@ export type SignUploadInput = z.infer<typeof signUploadSchema>;
 const BUCKET = "private-files";
 
 export async function startLeadPhotoUpload(ctx: ServerCtx, input: SignUploadInput): Promise<{ fileId: string; signedUrl: string }> {
-  if (ctx.user.role !== "owner" && ctx.user.role !== "office") throw new UploadError("not_allowed", "Only owner or office can add lead photos.");
+  if (ctx.user.role !== "owner" && ctx.user.role !== "office") throw new UploadError("not_allowed", "Only owner or office can add photos.");
   const fileId = randomUUID();
   const path = `${fileId}/original`;
+  const leadId = "leadId" in input.to ? input.to.leadId : null;
   // A photo added after Win belongs to the job too (final review #5).
-  const job = await ctx.supabase.from("jobs").select("id").eq("lead_id", input.leadId).maybeSingle();
+  const jobs = ctx.supabase.from("jobs").select("id");
+  const job = await ("leadId" in input.to ? jobs.eq("lead_id", input.to.leadId) : jobs.eq("id", input.to.jobId)).maybeSingle();
   if (job.error !== null) throw job.error;
+  if (leadId === null && job.data === null) throw new UploadError("not_allowed", "You can't add photos to this job.");
   const row = await ctx.supabase.from("files").insert({
     id: fileId,
     bucket: BUCKET,
     path,
-    lead_id: input.leadId,
+    lead_id: leadId,
     job_id: job.data?.id ?? null,
     variant: "original",
     audience: "office",
@@ -45,7 +49,7 @@ export async function startLeadPhotoUpload(ctx: ServerCtx, input: SignUploadInpu
     original_name: input.originalName ?? null,
     uploaded_by: ctx.user.id,
   });
-  if (row.error !== null) throw new UploadError("not_allowed", "You can't add photos to this lead.", row.error);
+  if (row.error !== null) throw new UploadError("not_allowed", "You can't add photos here.", row.error);
   const signed = await ctx.supabase.storage.from(BUCKET).createSignedUploadUrl(path);
   if (signed.error !== null) throw new UploadError("storage_failed", "The photo couldn't be stored. Please try again.", signed.error);
   return { fileId, signedUrl: signed.data.signedUrl };
@@ -97,12 +101,12 @@ export async function finishLeadPhotoUpload(
 ): Promise<{ fileId: string }> {
   const own = await ctx.supabase
     .from("files")
-    .select("id, path, status, uploaded_by, byte_size, sha256, mime_type, lead_id, job_id")
+    .select("id, path, status, uploaded_by, byte_size, sha256, mime_type, lead_id, job_id, audience, derivative_of")
     .eq("id", fileId)
     .maybeSingle();
   if (own.error !== null) throw own.error;
   const file = own.data;
-  if (file === null || file.uploaded_by !== ctx.user.id || file.lead_id === null) throw new UploadError("not_allowed", "That upload isn't yours.");
+  if (file === null || file.uploaded_by !== ctx.user.id || file.audience !== "office" || file.derivative_of !== null) throw new UploadError("not_allowed", "That upload isn't yours.");
   if (file.status === "ready") return { fileId };
   const stored = await admin.storage.from(BUCKET).download(file.path);
   if (stored.error !== null) throw new UploadError("storage_failed", "The photo didn't arrive. Please try again.", stored.error);
@@ -141,7 +145,7 @@ export async function finishLeadPhotoUpload(
       if (row.error !== null) {
         // files_one_derivative_per_variant (0028): another finish of this upload is making its copies.
         if (row.error.code === "23505") throw new FinishInProgress();
-        throw new UploadError("not_allowed", "You can't add photos to this lead.", row.error);
+        throw new UploadError("not_allowed", "You can't add photos here.", row.error);
       }
       made.push({ id, path });
     }
@@ -170,11 +174,11 @@ export async function finishLeadPhotoUpload(
   }
 }
 
-/** How long an unfinished lead photo upload waits before the cron removes it. */
+/** How long an unfinished photo upload waits before the cron removes it. */
 export const ABANDONED_UPLOAD_HOURS = 24;
 
 /**
- * Removes lead photo uploads left pending for more than a day (deep review): the phone closed between steps, or a
+ * Removes lead and check photo uploads left pending for more than a day (deep review): the phone closed between steps, or a
  * finish failed and couldn't clean up. Stored objects first, then the records (copies go with their original).
  * Returns how many records were removed; throws when either step fails, so the cron reports it.
  */
@@ -184,7 +188,7 @@ export async function sweepAbandonedLeadUploads(admin: AppSupabaseClient, now: D
     .from("files")
     .select("id, path")
     .eq("status", "pending")
-    .not("lead_id", "is", null)
+    .eq("audience", "office")
     .lt("created_at", cutoff)
     .limit(200);
   if (stale.error !== null) throw new Error(`read abandoned uploads: ${stale.error.message}`);

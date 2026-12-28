@@ -4,11 +4,11 @@ import { signUploadSchema, startLeadPhotoUpload } from "~/lib/files/direct-uploa
 import { UploadError } from "~/lib/files/upload.server";
 import type { Route } from "./+types/api.files.sign-upload";
 
-/** Starts a lead photo upload straight to storage (Phase 2 spec §8): JSON in, a signed upload address out. */
+/** Starts a lead or check photo upload straight to storage (Phase 2 spec §8): JSON in, a signed upload address out. */
 export async function action({ request }: Route.ActionArgs) {
   const session = await requireUser(request);
   if (session.user.role !== "owner" && session.user.role !== "office") {
-    return data({ error: "Only owner or office can add lead photos." }, { status: 403, headers: session.headers });
+    return data({ error: "Only owner or office can add photos." }, { status: 403, headers: session.headers });
   }
   const body: unknown = await request.json().catch(() => null);
   const input = signUploadSchema.safeParse(body);

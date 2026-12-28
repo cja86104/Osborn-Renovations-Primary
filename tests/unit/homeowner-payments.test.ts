@@ -85,6 +85,9 @@ describe("where an invoice stands, for the homeowner", () => {
     expect(face({ ...settled, state: "overpaid" })).toMatchObject({ kind: "paid", pay: false });
     expect(face({ ...settled, state: "overpaid" }).note).toContain("more than this invoice");
     expect(face({ ...settled, state: "refunded", refunded_cents: 682667 })).toMatchObject({ kind: "refunded", pay: false });
+    const part = face({ ...settled, state: "refunded", refunded_cents: 50000 });
+    expect(part).toMatchObject({ kind: "paid", tag: { label: "Paid" } });
+    expect(part.note).toContain("$500.00");
     expect(face({ state: "void", payable: false, balance_cents: 0, voided_on: "2027-03-05" })).toMatchObject({ kind: "void", pay: false, tag: { label: "Voided" } });
     // Money kept on a voided invoice counts as overpaid in the ledger; for the homeowner the invoice is still void.
     expect(face({ ...settled, state: "overpaid", voided_on: "2027-03-05" })).toMatchObject({ kind: "void", pay: false });
@@ -97,10 +100,11 @@ describe("payments so far", () => {
 
   it("lists what arrived, went back or was refunded, never a page someone only opened", () => {
     expect(history([rawPayment(), rawPayment({ status: "failed" })])).toEqual([]);
-    expect(history([paid({ reversals: [{ kind: "returned", amount_cents: 682667, on: "2027-03-12" }], refunds: [{ amount_cents: 5000, status: "succeeded", on: "2027-03-13" }] })])).toEqual([
+    expect(history([paid({ reversals: [{ kind: "returned", amount_cents: 682667, on: "2027-03-12" }], refunds: [{ amount_cents: 5000, status: "succeeded", on: "2027-03-13" }, { amount_cents: 100, status: "pending", on: "2027-03-14" }] })])).toEqual([
       { text: "Bank transfer received Mar 9", cents: 682667 },
       { text: "Returned by the bank Mar 12", cents: -682667 },
       { text: "Refunded Mar 13", cents: -5000 },
+      { text: "Refund on its way, asked for Mar 14", cents: -100 },
     ]);
   });
 });

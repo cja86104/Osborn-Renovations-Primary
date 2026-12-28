@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkoutParams, closeCheckout, startOnlinePaymentWith, StripeAmountError, stripeState, syncPayment, type StartAnswer } from "~/lib/stripe/payments.server";
-import { ATTACHED, PAYMENT, session, stripeWorld } from "./support/stripe-fixture";
+import { checkoutParams, closeCheckout, disputeState, refundState, sendRefund, startOnlinePaymentWith, StripeAmountError, stripeState, syncPayment, type StartAnswer } from "~/lib/stripe/payments.server";
+import { ATTACHED, PAYMENT, session, stripeDispute, stripeRefund, stripeWorld } from "./support/stripe-fixture";
 
 const NOW = new Date("2027-03-04T15:00:10.000Z");
 const ORIGIN = "https://app.example.test";
@@ -175,5 +175,68 @@ describe("asking Stripe where a payment stands", () => {
         await expect(closeCheckout(stripeWorld({ now: world.now, expireFails: true }).ports, PAYMENT)).rejects.toThrow(StripeAmountError);
       }
     }
+  });
+});
+
+describe("money going back", () => {
+  const OWN = "7f1e2d3c-4b5a-4968-8778-695a4b3c2d1e";
+  const paid = () => stripeWorld({ now: session("complete", true, { status: "succeeded", fee: 500 }) });
+
+  it("reads every state a refund can be in, and throws on one it doesn't know", () => {
+    const states = { pending: "pending", requires_action: "pending", succeeded: "succeeded", failed: "failed", canceled: "failed" };
+    for (const [theirs, ours] of Object.entries(states)) expect(refundState(stripeRefund("re_1", theirs, { own: OWN }))).toEqual({ id: "re_1", amountCents: 5000, status: ours, refund: OWN });
+    expect(refundState(stripeRefund("re_1", "succeeded", { own: "order 7" })).refund).toBeNull();
+    expect(() => refundState(stripeRefund("re_1", "new"))).toThrow();
+    expect(() => refundState(stripeRefund("re_1", "succeeded", { currency: "eur" }))).toThrow(StripeAmountError);
+  });
+
+  it("an inquiry moves no money; a dispute takes it, lost or not; a won one puts it back", () => {
+    for (const status of ["warning_needs_response", "warning_under_review", "warning_closed"]) expect(disputeState(stripeDispute("du_1", status))).toBeNull();
+    for (const status of ["needs_response", "under_review", "lost", "appeal_needs_response", "appeal_under_review"]) expect(disputeState(stripeDispute("du_1", status))?.outcome).toBe("taken");
+    expect(disputeState(stripeDispute("du_1", "won"))?.outcome).toBe("won");
+    expect(disputeState(stripeDispute("du_1", "prevented"))).toBeNull();
+    expect(disputeState(stripeDispute("du_1", "prevented", { moved: [-5000] }))?.outcome).toBe("taken");
+    expect(() => disputeState(stripeDispute("du_1", "new"))).toThrow();
+    expect(() => disputeState(stripeDispute("du_1", "lost", { currency: "eur" }))).toThrow(StripeAmountError);
+  });
+
+  it("a refund is sent with its own id as the key, and only ids in Stripe's notes", async () => {
+    const { world, ports } = paid();
+    expect(await sendRefund(ports, PAYMENT, "pi_1", { id: OWN, amountCents: 5000 })).toBe("sent");
+    expect(world.sentRefunds).toEqual([{ key: OWN, params: { payment_intent: "pi_1", amount: 5000, metadata: { payment_id: PAYMENT, refund_id: OWN } } }]);
+    expect(world.moneyBack).toEqual([{ id: `re_${OWN}`, amountCents: 5000, status: "pending", refund: OWN }]);
+  });
+
+  it("one Stripe refuses is recorded as failed; without an answer it stays on its way", async () => {
+    const { world, ports } = paid();
+    const refused = Object.assign(new Error("no"), { type: "StripeInvalidRequestError" });
+    expect(await sendRefund({ ...ports, createRefund: () => Promise.reject(refused) }, PAYMENT, "pi_1", { id: OWN, amountCents: 5000 })).toBe("refused");
+    expect(world.moneyBack).toEqual([{ id: null, amountCents: 5000, status: "failed", refund: OWN }]);
+    world.moneyBack = [];
+    await expect(sendRefund({ ...ports, createRefund: () => Promise.reject(new Error("timeout")) }, PAYMENT, "pi_1", { id: OWN, amountCents: 5000 })).rejects.toThrow("timeout");
+    const busy = Object.assign(new Error("in use"), { type: "StripeInvalidRequestError", statusCode: 409 });
+    await expect(sendRefund({ ...ports, createRefund: () => Promise.reject(busy) }, PAYMENT, "pi_1", { id: OWN, amountCents: 5000 })).rejects.toThrow("in use");
+    expect(world.moneyBack).toEqual([]);
+  });
+
+  it("asking about a payment sends a refund Stripe never got, and never one it already has", async () => {
+    const { world, ports } = paid();
+    world.unsent = [{ id: OWN, amountCents: 5000 }];
+    await syncPayment(ports, PAYMENT, NOW);
+    expect(world.sentRefunds.map((r) => r.key)).toEqual([OWN]);
+    // It got there, but the answer was lost: found in Stripe's list, not made again.
+    const lost = paid();
+    lost.world.unsent = [{ id: OWN, amountCents: 5000 }];
+    lost.world.refunds = [stripeRefund("re_1", "succeeded", { own: OWN })];
+    await syncPayment(lost.ports, PAYMENT, NOW);
+    expect(lost.world.sentRefunds).toEqual([]);
+    expect(lost.world.moneyBack).toEqual([{ id: "re_1", amountCents: 5000, status: "succeeded", refund: OWN }]);
+  });
+
+  it("looks for refunds and disputes only once the money has arrived", async () => {
+    const { world, ports } = stripeWorld({ now: session("complete", false, { status: "processing" }) });
+    world.disputes = [stripeDispute("du_1", "lost")];
+    await syncPayment(ports, PAYMENT, NOW);
+    expect(world.moneyBack).toEqual([]);
   });
 });

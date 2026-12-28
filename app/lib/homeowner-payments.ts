@@ -4,19 +4,18 @@
  * out every amount and who may see or pay; nothing here adds up money.
  */
 import { contractDay, DUE_KINDS, type DueKind } from "~/lib/contracts";
-import { shortDay, type TrackSegment } from "~/lib/payments";
+import { formatCents } from "~/lib/money";
+import { METHOD_WORDS, methodName, METHODS, REVERSALS, shortDay, type FaceTone, type PaymentMethod, type ReversalKind, type TrackSegment } from "~/lib/payments";
 import { ProposalShapeError, refuseCostKeys, shapeParts } from "~/lib/proposals";
 
 const { obj, arr, str, strOrNull, int, oneOf, bool } = shapeParts;
 
-const METHODS = ["bank", "card", "check", "cash", "other"] as const;
-const REVERSALS = ["returned", "disputed", "dispute_won", "taken_back"] as const;
 const STATES = ["void", "overpaid", "processing", "paid", "refunded", "overdue", "part_paid", "sent"] as const;
 
-type Reversal = { kind: (typeof REVERSALS)[number]; amountCents: number; on: string };
+type Reversal = { kind: ReversalKind; amountCents: number; on: string };
 export type HomeownerPayment = {
   id: string;
-  method: (typeof METHODS)[number];
+  method: PaymentMethod;
   amountCents: number;
   status: "started" | "processing" | "succeeded" | "failed";
   /** Bank details were typed by hand: Stripe emailed them a link to confirm the account. */
@@ -25,7 +24,7 @@ export type HomeownerPayment = {
   startedOn: string;
   receivedOn: string | null;
   reversals: Reversal[];
-  refunds: { amountCents: number; on: string }[];
+  refunds: { amountCents: number; pending: boolean; on: string }[];
 };
 
 /** An invoice's money, the same on its own page and in the schedule. */
@@ -39,6 +38,8 @@ export type HomeownerMoney = {
   voidedOn: string | null;
   paidCents: number;
   balanceCents: number;
+  /** Given back or on its way back. */
+  refundedCents: number;
   /** Something is owed and nothing is on its way, on a contract still in force. Postgres checks again at Pay. */
   payable: boolean;
   /** Oldest first. */
@@ -103,7 +104,7 @@ function shapePayment(raw: unknown, path: string): HomeownerPayment {
     }),
     refunds: arr(o.refunds, `${path}.refunds`).map((v) => {
       const r = obj(v, `${path}.refunds`);
-      return { amountCents: int(r, "amount_cents", path), on: str(r, "on", path) };
+      return { amountCents: int(r, "amount_cents", path), pending: oneOf(r, "status", ["pending", "succeeded"], path) === "pending", on: str(r, "on", path) };
     }),
   };
 }
@@ -120,6 +121,7 @@ function shapeMoney(raw: unknown, path: string, payable: (o: Record<string, unkn
     voidedOn: strOrNull(o, "voided_on", path),
     paidCents: int(o, "paid_cents", path),
     balanceCents: int(o, "balance_cents", path),
+    refundedCents: int(o, "refunded_cents", path),
     payable: payable(o),
     payments: arr(o.payments, `${path}.payments`).map((v, i) => shapePayment(v, `${path}.payments[${String(i)}]`)),
   };
@@ -184,15 +186,8 @@ export function shapeMyPayments(raw: unknown): MyPayments[] {
 
 // ───────────────────────── Where an invoice stands ─────────────────────────
 
-export type FaceTone = "act" | "alert" | "done" | "moving" | "quiet";
 export type FaceKind = "void" | "bank_check" | "processing" | "confirming" | "paid" | "refunded" | "closed" | "failed" | "returned" | "overdue" | "part_paid" | "due";
 export type InvoiceFace = { kind: FaceKind; tag: { label: string; tone: FaceTone }; note: string | null; pay: boolean };
-
-const METHOD_WORDS: Record<HomeownerPayment["method"], string> = { bank: "bank transfer", card: "card", check: "check", cash: "cash", other: "another way" };
-export const methodName = (method: HomeownerPayment["method"]) => {
-  const words = METHOD_WORDS[method];
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
-};
 
 /** The newest payment that matches. */
 export const lastPayment = (payments: readonly HomeownerPayment[], matches: (p: HomeownerPayment) => boolean) => payments.filter(matches).at(-1);
@@ -234,7 +229,11 @@ export function invoiceFace(invoice: HomeownerMoney, { back }: { back: boolean }
   }
   if (invoice.state === "paid") return settled("paid", "Paid", "done", null);
   if (invoice.state === "overpaid") return settled("paid", "Paid", "done", "We received more than this invoice asked for. The office will sort out the difference with you.");
-  if (invoice.state === "refunded") return settled("refunded", "Refunded", "quiet", null);
+  if (invoice.state === "refunded") {
+    // Part of it given back: still a paid invoice.
+    if (invoice.refundedCents < invoice.amountCents) return settled("paid", "Paid", "done", `${formatCents(invoice.refundedCents)} of it was refunded or is on its way back.`);
+    return settled("refunded", "Refunded", "quiet", null);
+  }
   if (back && invoice.payable && invoice.payments.some((p) => p.status === "started")) {
     return settled("confirming", "Confirming", "moving", "Confirming your payment with Stripe. This page updates by itself.");
   }
@@ -269,7 +268,7 @@ export function paymentHistory(payments: readonly HomeownerPayment[]): { text: s
     .flatMap((p) => [
       { text: `${p.method === "other" ? "Payment" : methodName(p.method)} received${p.receivedOn === null ? "" : ` ${shortDay(p.receivedOn)}`}`, cents: p.amountCents },
       ...p.reversals.map((r) => ({ text: `${REVERSAL_WORDS[r.kind]} ${shortDay(r.on)}`, cents: r.kind === "dispute_won" ? r.amountCents : -r.amountCents })),
-      ...p.refunds.map((r) => ({ text: `Refunded ${shortDay(r.on)}`, cents: -r.amountCents })),
+      ...p.refunds.map((r) => ({ text: `${r.pending ? "Refund on its way, asked for" : "Refunded"} ${shortDay(r.on)}`, cents: -r.amountCents })),
     ]);
 }
 

@@ -195,6 +195,8 @@ describe("notificationDefaultsSchema", () => {
       payment_received: { inApp: false, email: false },
       payment_failed: { inApp: false, email: false },
       payment_overpaid: { inApp: false, email: false },
+      payment_returned: { inApp: false, email: false },
+      refund_failed: { inApp: false, email: false },
       payment_taken_back: { inApp: false, email: false },
     });
   });

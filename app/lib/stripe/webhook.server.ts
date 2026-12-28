@@ -5,7 +5,7 @@
 import type Stripe from "stripe";
 import { z } from "zod";
 import type { StripeSettings } from "~/lib/stripe/client.server";
-import { stripePorts, syncPayment, type StripePorts } from "~/lib/stripe/payments.server";
+import { paymentOfIntent, stripePorts, syncPayment, type StripePorts } from "~/lib/stripe/payments.server";
 import type { AppSupabaseClient } from "~/lib/supabase/server.server";
 
 export type WebhookPorts = {
@@ -13,18 +13,30 @@ export type WebhookPorts = {
   /** True while the message still has work to do. */
   begin(id: string, type: string): Promise<boolean>;
   finish(id: string, error: string | null): Promise<void>;
+  /** The payment behind one of Stripe's payment ids, null when it isn't one of ours. */
+  paymentOfIntent(intentId: string): Promise<string | null>;
   payments: StripePorts;
 };
 
-/** The payment a message is about: null when it names none, undefined for a kind this app doesn't use. */
-function paymentOf(event: Stripe.Event): string | null | undefined {
+/** What a message is about: a payment, or the Stripe payment id to find it by. Null when it names neither; undefined for a kind this app doesn't use. */
+type About = { payment: string } | { intent: string } | null | undefined;
+function aboutOf(event: Stripe.Event): About {
   switch (event.type) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded":
     case "checkout.session.async_payment_failed":
     case "checkout.session.expired": {
       const id = z.uuid().safeParse(event.data.object.metadata?.payment_id);
-      return id.success ? id.data : null;
+      return id.success ? { payment: id.data } : null;
+    }
+    case "charge.refunded":
+    case "refund.updated":
+    case "refund.failed":
+    case "charge.dispute.created":
+    case "charge.dispute.updated":
+    case "charge.dispute.closed": {
+      const intent = event.data.object.payment_intent;
+      return intent === null ? null : { intent: typeof intent === "string" ? intent : intent.id };
     }
     default:
       return undefined;
@@ -42,10 +54,11 @@ export async function handleStripeMessage(ports: WebhookPorts, rawBody: string, 
     console.warn("A message to the Stripe address was refused: its signature isn't valid.");
     return 400;
   }
-  const payment = paymentOf(event);
-  if (payment === undefined || event.livemode !== (settings.mode === "live")) return 200;
+  const about = aboutOf(event);
+  if (about === undefined || event.livemode !== (settings.mode === "live")) return 200;
   try {
     if (!(await ports.begin(event.id, event.type))) return 200;
+    const payment = about === null ? null : "payment" in about ? about.payment : await ports.paymentOfIntent(about.intent);
     // One about no payment here (Stripe's own test message, another app on the account) is only noted as arrived.
     if (payment !== null) await syncPayment(ports.payments, payment, new Date());
     await ports.finish(event.id, null);
@@ -71,6 +84,7 @@ export function webhookPorts(admin: AppSupabaseClient, settings: StripeSettings)
       const { error } = await admin.rpc("finish_stripe_event", { p_id: id, ...(failure === null ? {} : { p_error: failure }) });
       if (error !== null) throw new Error(`finish a Stripe message: ${error.message}`);
     },
+    paymentOfIntent: (intentId) => paymentOfIntent(admin, settings.client, intentId),
     payments: stripePorts(admin, settings.client),
   };
 }
