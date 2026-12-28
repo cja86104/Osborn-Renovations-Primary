@@ -6,6 +6,7 @@ import {
   renderContractExecutedEmail,
   renderContractSigningEmail,
   renderInvitationEmail,
+  renderInvoiceEmail,
   renderNotificationEmail,
   renderProposalEmail,
   renderProposalNudgeEmail,
@@ -89,6 +90,18 @@ const contractSigningPayload = z.object({
  */
 const contractExecutedPayload = z.object({ delivery: z.uuid(), companyName: z.string().min(1), title: z.string().min(1) });
 
+/** The invoice email (0049): the invoice's id, never a link. */
+const invoicePayload = z.object({
+  invoice: z.uuid(),
+  number: z.int().positive(),
+  name: z.string().min(1),
+  amountCents: z.int().positive(),
+  dueOn: z.iso.date(),
+  signerName: z.string().min(1),
+  jobName: z.string().min(1),
+  companyName: z.string().min(1),
+});
+
 /** The full link for a notification path on this installation (unsafe or missing paths go home). */
 export function notificationLink(publicOrigin: string, linkPath: string | null): string {
   return `${new URL(publicOrigin).origin}${safeRedirectPath(linkPath, NOTIFICATION_HOME)}`;
@@ -147,6 +160,10 @@ export function renderQueuedEmail(template: string, payload: unknown, publicOrig
     });
   }
   if (template === "contract_signing") return renderContractSigningEmail(contractSigningPayload.parse(payload), publicOrigin);
+  if (template === "invoice") {
+    const { invoice, ...i } = invoicePayload.parse(payload);
+    return renderInvoiceEmail({ ...i, invoiceId: invoice }, publicOrigin);
+  }
   if (template !== "invitation") throw new Error(`Unknown template: ${template}`);
   const parsed = invitationPayload.parse(payload);
   return renderInvitationEmail({
@@ -180,8 +197,8 @@ function describeError(err: unknown): string {
 /** `missing`: the row was gone when its result was written back (deep review: every update is read back). */
 export type DeliverySummary = { sent: number; failed: number; deferred: number; withdrawn: number; missing: number };
 
-/** Homeowner messages (0027, 0038, 0044): checked again just before sending, since their reason can go away. */
-export const HOMEOWNER_TEMPLATES: readonly string[] = ["visit_confirmation", "visit_reminder", "proposal_nudge", "proposal", "contract_signing", "contract_executed"];
+/** Homeowner messages (0027, 0038, 0044, 0049): checked again just before sending, since their reason can go away. */
+export const HOMEOWNER_TEMPLATES: readonly string[] = ["visit_confirmation", "visit_reminder", "proposal_nudge", "proposal", "contract_signing", "contract_executed", "invoice"];
 
 /**
  * Leases due operations (optionally only those whose key starts with keyPrefix), sends them with links on

@@ -122,3 +122,27 @@ describe("the contract emails (Phase 4 Task 7)", () => {
     expect(HOMEOWNER_TEMPLATES).toEqual(expect.arrayContaining(["contract_signing", "contract_executed"]));
   });
 });
+
+describe("the invoice email (Phase 5A spec §6)", () => {
+  const id = "0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e";
+  const payload = { invoice: id, number: 1004, name: "Cabinets installed", amountCents: 682667, dueOn: "2027-03-04", signerName: "Dana Miller", jobName: "Kitchen remodel", companyName: "Osborn Renovations" };
+
+  it("says what is due and when, and links to the invoice on this installation", () => {
+    const email = renderQueuedEmail("invoice", payload, "https://app.example.com/anything");
+    expect(email.subject).toBe("Osborn Renovations: invoice 1004 for $6,826.67");
+    expect(email.text).toContain("Hi Dana Miller,");
+    expect(email.text).toContain("Invoice 1004 for Cabinets installed on Kitchen remodel is ready. $6,826.67 is due March 4, 2027.");
+    expect(email.text).toContain(`https://app.example.com/portal/invoices/${id}`);
+    expect(email.html).toContain(`href="https://app.example.com/portal/invoices/${id}"`);
+    expect(email.attachments).toBeUndefined();
+  });
+
+  it("escapes markup, and refuses a payload whose id isn't one", () => {
+    expect(renderQueuedEmail("invoice", { ...payload, jobName: "<b>Kitchen</b>" }, "https://app.example.com").html).not.toContain("<b>Kitchen</b>");
+    expect(() => renderQueuedEmail("invoice", { ...payload, invoice: "../office" }, "https://app.example.com")).toThrow();
+  });
+
+  it("is checked again just before it is sent", () => {
+    expect(HOMEOWNER_TEMPLATES).toContain("invoice");
+  });
+});

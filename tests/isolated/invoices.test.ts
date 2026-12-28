@@ -371,6 +371,18 @@ describe("who can do what", () => {
   });
 });
 
+it("a contract goes only after its invoices, the order the test clean-up removes them in", async () => {
+  const k = await c.executedContract();
+  await c.sendInvoice(k.office, await c.bill(k.office, k.contract, 1));
+  const ofContract = "document_kind = 'contract' and document_id in (select id from public.contract_revisions where contract_id = $1)";
+  await admin().query(`delete from public.document_deliveries where ${ofContract}`, [k.contract]);
+  await admin().query(`delete from public.signing_requests where ${ofContract}`, [k.contract]);
+  // The clean-up goes round again on this code: the cron billed the contract in between.
+  expect(await sqlState(admin().query("delete from public.contracts where id = $1", [k.contract]))).toBe("23503");
+  await admin().query("delete from public.invoices where contract_id = $1", [k.contract]);
+  expect((await admin().query("delete from public.contracts where id = $1", [k.contract])).rowCount).toBe(1);
+});
+
 it("the fixture's schedule adds up", () => {
   expect(SCHEDULE.reduce((sum, r) => sum + r.amount_cents, 0)).toBe(1340000);
 });

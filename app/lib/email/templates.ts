@@ -1,3 +1,5 @@
+import { formatCents } from "~/lib/money";
+
 export type InvitationEmailData = {
   companyName: string;
   inviterName: string;
@@ -331,4 +333,31 @@ export function renderContractExecutedEmail(data: ContractExecutedEmailData, pub
     }),
     attachments: [attachment],
   };
+}
+
+/** The invoice email (Phase 5A): what is due, and a link to it in the portal. */
+export type InvoiceEmailData = {
+  companyName: string;
+  signerName: string;
+  jobName: string;
+  number: number;
+  name: string;
+  amountCents: number;
+  /** The company date it is due, YYYY-MM-DD. */
+  dueOn: string;
+  invoiceId: string;
+};
+
+export function renderInvoiceEmail(data: InvoiceEmailData, publicOrigin: string): RenderedEmail {
+  const invoice = `invoice ${String(data.number)}`;
+  const amount = formatCents(data.amountCents);
+  return buttonMessage({
+    subject: `${data.companyName}: ${invoice} for ${amount}`,
+    companyName: data.companyName,
+    recipientName: data.signerName,
+    paragraph: `Invoice ${String(data.number)} for ${data.name} on ${data.jobName} is ready. ${amount} is due ${formatCompanyDate(data.dueOn)}.`,
+    button: "View your invoice",
+    url: `${new URL(publicOrigin).origin}/portal/invoices/${data.invoiceId}`,
+    note: "Open it to see what it is for and how to pay. It stays in your portal with your other payments.",
+  });
 }

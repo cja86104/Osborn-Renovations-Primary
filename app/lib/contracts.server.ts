@@ -4,7 +4,6 @@
  * and signature, and execution (the last signature's PDF, retried by the cron). Postgres decides who may do what
  * (0044); this module validates input, calls the functions and words their refusals.
  */
-import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { ServerCtx } from "~/lib/auth/session.server";
 import { renderContractPdf, type ContractPdfSigner } from "~/lib/contract-pdf.server";
@@ -24,8 +23,10 @@ import {
 import type { PriceChoice } from "~/lib/contract-form";
 import { cleanText } from "~/lib/cost-library";
 import type { Json } from "~/lib/database.types";
+import { cleanUpAfter, pdfName, removeUnusedPdf, sha256Of, storePdfAsServer, type StoredPdf } from "~/lib/files/stored-pdf.server";
 import { uploadFile } from "~/lib/files/upload.server";
 import { normalizeId } from "~/lib/ids";
+import { billAfterExecution } from "~/lib/invoices.server";
 import { charCount } from "~/lib/jobs";
 import { PRICE_VIEWS } from "~/lib/proposals";
 import { loadPdfBrand, requestIp } from "~/lib/proposals.server";
@@ -194,87 +195,24 @@ export const signSchema = z
 
 // ───────────────────────── The stored PDFs ─────────────────────────
 
-const BUCKET = "private-files";
+export type { RemovePdfPorts, StoredPdf } from "~/lib/files/stored-pdf.server";
+export { removePdfWith as removeContractPdfWith } from "~/lib/files/stored-pdf.server";
 
-export type StoredPdf = { fileId: string; path: string; sha256: string };
-
-const sha256Of = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-
-export type RemovePdfPorts = {
-  inUse(fileId: string): Promise<boolean>;
-  removeObject(path: string): Promise<void>;
-  forget(fileId: string): Promise<void>;
-};
-
-/** Removes a contract PDF nothing came of: the stored file, then its record. One a revision holds is never touched. */
-export async function removeContractPdfWith(ports: RemovePdfPorts, pdf: Pick<StoredPdf, "fileId" | "path">): Promise<void> {
-  if (await ports.inUse(pdf.fileId)) return;
-  await ports.removeObject(pdf.path);
-  await ports.forget(pdf.fileId);
+/** Whether a contract revision holds this file, as sent or executed. */
+async function heldByContract(admin: AppSupabaseClient, fileId: string): Promise<boolean> {
+  const { data, error } = await admin.from("contract_revisions").select("id").or(`sent_pdf_file_id.eq.${fileId},executed_pdf_file_id.eq.${fileId}`).limit(1);
+  if (error !== null) throw new Error(`check a contract PDF's use: ${error.message}`);
+  return data.length > 0;
 }
 
 function removeContractPdf(admin: AppSupabaseClient, pdf: Pick<StoredPdf, "fileId" | "path">): Promise<void> {
-  return removeContractPdfWith(
-    {
-      async inUse(fileId) {
-        const { data, error } = await admin.from("contract_revisions").select("id").or(`sent_pdf_file_id.eq.${fileId},executed_pdf_file_id.eq.${fileId}`).limit(1);
-        if (error !== null) throw new Error(`check a contract PDF's use: ${error.message}`);
-        return data.length > 0;
-      },
-      async removeObject(path) {
-        const { error } = await admin.storage.from(BUCKET).remove([path]);
-        if (error !== null) throw new Error(`remove a contract PDF: ${error.message}`);
-      },
-      async forget(fileId) {
-        const { error } = await admin.from("files").delete().eq("id", fileId);
-        if (error !== null) throw new Error(`remove a contract PDF's record: ${error.message}`);
-      },
-    },
-    pdf,
-  );
+  return removeUnusedPdf(admin, pdf, "contract", (fileId) => heldByContract(admin, fileId));
 }
 
 /** Stores an executed PDF with the secret key: the cron that may be finishing it has nobody signed in. */
-async function storeExecutedPdf(admin: AppSupabaseClient, bytes: Uint8Array, originalName: string): Promise<StoredPdf> {
-  const fileId = randomUUID();
-  const pdf: StoredPdf = { fileId, path: `${fileId}/original`, sha256: sha256Of(bytes) };
-  const row = await admin.from("files").insert({
-    id: fileId,
-    bucket: BUCKET,
-    path: pdf.path,
-    variant: "original",
-    audience: "named_users",
-    status: "pending",
-    mime_type: "application/pdf",
-    byte_size: bytes.length,
-    sha256: pdf.sha256,
-    original_name: originalName,
-    document_kind: "contract",
-  });
-  if (row.error !== null) throw new Error(`record the executed contract PDF: ${row.error.message}`);
-  try {
-    const stored = await admin.storage.from(BUCKET).upload(pdf.path, bytes, { contentType: "application/pdf", upsert: false });
-    if (stored.error !== null) throw new Error(`store the executed contract PDF: ${stored.error.message}`);
-    const ready = await admin.from("files").update({ status: "ready" }).eq("id", fileId).select("id");
-    if (ready.error !== null) throw new Error(`finish the executed contract PDF: ${ready.error.message}`);
-    if (ready.data.length !== 1) throw new Error("finish the executed contract PDF: its record was gone");
-    return pdf;
-  } catch (error) {
-    return cleanUpAfter(error, "The executed contract PDF wasn't stored, and what was stored couldn't be removed.", () => removeContractPdf(admin, pdf));
-  }
+function storeExecutedPdf(admin: AppSupabaseClient, bytes: Uint8Array, originalName: string): Promise<StoredPdf> {
+  return storePdfAsServer(admin, { bytes, originalName, kind: "contract", what: "executed contract" }, (fileId) => heldByContract(admin, fileId));
 }
-
-/** Runs the clean-up after a failure and rethrows it; when that fails too, both are raised together. */
-async function cleanUpAfter(failure: unknown, message: string, cleanUp: () => Promise<void>): Promise<never> {
-  try {
-    await cleanUp();
-  } catch (cleanup) {
-    throw new AggregateError([failure, cleanup], message, { cause: cleanup });
-  }
-  throw failure;
-}
-
-const pdfName = (kind: string, title: string) => `${kind} - ${Array.from(title).slice(0, 200).join("")}.pdf`;
 
 // ───────────────────────── The draft and Send ─────────────────────────
 
@@ -789,7 +727,8 @@ export async function signContract(ctx: ServerCtx, requestId: string, input: unk
       const admin = createSupabaseAdminClient();
       const signed = await admin.from("signing_requests").select("document_id").eq("id", signing).single();
       if (signed.error !== null) throw signed.error;
-      await executeContract(admin, signed.data.document_id);
+      // Billing starts with the executed contract; it reports its own failures, and the cron catches up.
+      if (await executeContract(admin, signed.data.document_id)) await billAfterExecution(admin, signed.data.document_id);
     } catch (failure) {
       console.error("The signed contract couldn't be finished now; the cron tries again.", failure);
     }

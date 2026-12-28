@@ -3,8 +3,8 @@
 // customers of leads those users own (leads, houses, estimates and their saved versions, visits, photos, notifications
 // and queued email about them). A lead's estimate versions can't be removed with the secret key (0035), so customers
 // go through delete_customer in a short-lived owner session made for the purpose and removed again. A job holds its
-// contract (0044), so the contracts of those jobs go first, with their signing requests, deliveries, PDFs, notifications
-// and queued email; then contract template versions the test users saved.
+// contract (0044), so the contracts of those jobs go first, with their invoices (0049), signing requests, deliveries,
+// PDFs, notifications and queued email; then contract template versions the test users saved.
 // Run it only while no test suite is running, or it removes that run's users mid-test.
 //   npm run test:clean-leftovers -- --dry-run   list what would be removed
 //   npm run test:clean-leftovers                remove it
@@ -77,12 +77,13 @@ const contracts = jobs.length === 0 ? [] : (must("read contracts", await admin.f
 const revisions =
   contracts.length === 0 ? [] : (must("read contract revisions", await admin.from("contract_revisions").select("id, sent_pdf_file_id, executed_pdf_file_id").in("contract_id", contracts)) ?? []);
 const revisionIds = revisions.map((r) => r.id);
-const contractPdfs = revisions.flatMap((r) => [r.sent_pdf_file_id, r.executed_pdf_file_id]).filter((id) => id !== null).filter((id) => !files.some((f) => f.id === id));
+const invoices = contracts.length === 0 ? [] : (must("read invoices", await admin.from("invoices").select("id, pdf_file_id").in("contract_id", contracts)) ?? []);
+const contractPdfs = [...revisions.flatMap((r) => [r.sent_pdf_file_id, r.executed_pdf_file_id]), ...invoices.map((i) => i.pdf_file_id)].filter((id) => id !== null).filter((id) => !files.some((f) => f.id === id));
 if (contractPdfs.length > 0) files.push(...(must("read contract PDFs", await admin.from("files").select("id, bucket, path").in("id", contractPdfs)) ?? []));
 const templates = must("read contract templates", await admin.from("contract_template_versions").select("number").in("saved_by", users)) ?? [];
 
 console.log(
-  `${String(users.length)} test user(s), ${String(files.length)} file(s), ${String(jobs.length)} job(s), ${String(queued.length)} queued email(s), ${String(customers.length)} test customer(s) with their leads and estimates, ${String(contracts.length)} contract(s), ${String(templates.length)} contract template version(s).`,
+  `${String(users.length)} test user(s), ${String(files.length)} file(s), ${String(jobs.length)} job(s), ${String(queued.length)} queued email(s), ${String(customers.length)} test customer(s) with their leads and estimates, ${String(contracts.length)} contract(s), ${String(invoices.length)} invoice(s), ${String(templates.length)} contract template version(s).`,
 );
 if (logoAffected) console.log("One of these files is the current company logo; removing it clears the logo.");
 if (dryRun) process.exit(0);
@@ -90,17 +91,20 @@ if (dryRun) process.exit(0);
 if (contracts.length > 0) {
   const requests = must("read signing requests", await admin.from("signing_requests").select("id").eq("document_kind", "contract").in("document_id", revisionIds)) ?? [];
   const deliveries = must("read deliveries", await admin.from("document_deliveries").select("id").eq("document_kind", "contract").in("document_id", revisionIds)) ?? [];
-  for (const prefix of [...requests.map((r) => `contract:${r.id}:`), ...deliveries.map((d) => `contract_executed:${d.id}:`)]) {
+  for (const prefix of [...requests.map((r) => `contract:${r.id}:`), ...deliveries.map((d) => `contract_executed:${d.id}:`), ...invoices.map((i) => `invoice:${i.id}:`)]) {
     must("delete contract emails", await admin.from("outbound_operations").delete().like("operation_key", `${prefix}%`));
   }
-  // Contract events notify every active owner and office, real people included.
-  const told = must("read contract notifications", await admin.from("notifications").select("id").in("entity_id", contracts)) ?? [];
+  // Contract and invoice events notify every active owner and office, real people included.
+  const told = must("read contract notifications", await admin.from("notifications").select("id").in("entity_id", [...contracts, ...invoices.map((i) => i.id)])) ?? [];
   if (told.length > 0) {
     must("delete emails about contracts", await admin.from("outbound_operations").delete().in("operation_key", told.map((n) => `notification:${n.id}`)));
     must("delete contract notifications", await admin.from("notifications").delete().in("id", told.map((n) => n.id)));
   }
   must("delete deliveries", await admin.from("document_deliveries").delete().eq("document_kind", "contract").in("document_id", revisionIds));
   must("delete signing requests", await admin.from("signing_requests").delete().eq("document_kind", "contract").in("document_id", revisionIds));
+  const billed = must("delete invoices", await admin.from("invoices").delete().in("contract_id", contracts).select("id")) ?? [];
+  console.log(`Removed ${String(billed.length)} invoice(s).`);
+  // If the cron billed one of them just now, this stops with an error; run the script again.
   const deleted = must("delete contracts", await admin.from("contracts").delete().in("id", contracts).select("id")) ?? [];
   console.log(`Removed ${String(deleted.length)} contract(s).`);
 }

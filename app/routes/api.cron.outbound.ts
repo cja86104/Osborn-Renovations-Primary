@@ -2,6 +2,7 @@ import { data } from "react-router";
 import { executeWaitingContracts, sweepUnsentContractPdfs } from "~/lib/contracts.server";
 import { getServerEnv } from "~/lib/env.server";
 import { sweepAbandonedLeadUploads } from "~/lib/files/direct-upload.server";
+import { raiseDueInvoices, raiseOverdueInvoices, sendWaitingInvoices, sweepUnsentInvoicePdfs } from "~/lib/invoices.server";
 import { sweepUnsentProposals } from "~/lib/proposals.server";
 import { deliverDue } from "~/lib/outbound/queue.server";
 import { resendTransportFromEnv } from "~/lib/outbound/resend.server";
@@ -9,11 +10,22 @@ import { isCronAuthorized } from "~/lib/outbound/rules";
 import { createSupabaseAdminClient } from "~/lib/supabase/server.server";
 import type { Route } from "./+types/api.cron.outbound";
 
+/** Runs one step of the cron: a failure is logged and reported in the answer, never thrown. */
+async function step<T>(what: string, run: () => Promise<T>): Promise<T | { error: string }> {
+  try {
+    return await run();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`${what} failed:`, message);
+    return { error: message };
+  }
+}
+
 /**
  * Vercel Cron (every 5 minutes): raises lead reminders and queues due homeowner messages (0027), removes lead photo
  * uploads abandoned for more than a day (deep review), proposal and contract PDFs that never went out and pay left on
- * expired invitations (0037), finishes contracts whose last signature is in (0044), then sends queued
- * email. Requires Authorization: Bearer
+ * expired invitations (0037), finishes contracts whose last signature is in (0044), makes the invoices that are due, sends
+ * the automatic ones and reports the overdue ones (0049), then sends queued email. Requires Authorization: Bearer
  * CRON_SECRET. A failed sweep is reported and never holds up delivery.
  */
 export async function loader({ request }: Route.LoaderArgs) {
@@ -58,6 +70,13 @@ export async function loader({ request }: Route.LoaderArgs) {
     console.error("Unsent contract PDF sweep failed:", message);
     unsentContractPdfs = { error: message };
   }
+  // After the contracts above, so one executed just now is billed in the same run.
+  const invoices = {
+    made: await step("Making due invoices", () => raiseDueInvoices(admin)),
+    sent: await step("Sending automatic invoices", () => sendWaitingInvoices(admin)),
+    overdue: await step("Reporting overdue invoices", () => raiseOverdueInvoices(admin)),
+    unsentPdfsRemoved: await step("Unsent invoice PDF sweep", () => sweepUnsentInvoicePdfs(admin, new Date())),
+  };
   const summary = await deliverDue(admin, { limit: 50, leaseSeconds: 120, publicOrigin: env.PUBLIC_ORIGIN }, resendTransportFromEnv());
   return data(
     {
@@ -68,6 +87,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       unsentProposals,
       contracts,
       unsentContractPdfs,
+      invoices,
       expiredInvitationPay: expiredPay.error === null ? expiredPay.data : { error: expiredPay.error.message },
     },
     { headers: { "Cache-Control": "no-store" } },

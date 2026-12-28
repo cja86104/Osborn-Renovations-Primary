@@ -195,7 +195,23 @@ export async function removeContractsOfJobs(jobIds: string[]): Promise<void> {
   }
   must("deliveries", await admin.from("document_deliveries").delete().eq("document_kind", "contract").in("document_id", revisionIds));
   must("signing requests", await admin.from("signing_requests").delete().eq("document_kind", "contract").in("document_id", revisionIds));
-  must("contracts", await admin.from("contracts").delete().in("id", contractIds));
+  // Invoices hold their contract (0049). The cron can bill it again in between, so that is tried again.
+  for (let attempt = 1; ; attempt += 1) {
+    const invoices = must("read invoices", await admin.from("invoices").select("id, pdf_file_id").in("contract_id", contractIds)) ?? [];
+    const invoiceIds = invoices.map((i) => i.id);
+    must("invoices", await admin.from("invoices").delete().in("id", invoiceIds));
+    fileIds.push(...invoices.map((i) => i.pdf_file_id).filter((id) => id !== null));
+    for (const id of invoiceIds) must("queued invoice email", await admin.from("outbound_operations").delete().like("operation_key", `invoice:${id}:%`));
+    const told = must("read invoice notifications", await admin.from("notifications").select("id").in("entity_id", invoiceIds)) ?? [];
+    if (told.length > 0) {
+      must("emails about invoices", await admin.from("outbound_operations").delete().in("operation_key", told.map((n) => `notification:${n.id}`)));
+      must("invoice notifications", await admin.from("notifications").delete().in("id", told.map((n) => n.id)));
+    }
+    const removed = await admin.from("contracts").delete().in("id", contractIds);
+    if (removed.error?.code === "23503" && attempt < 3) continue;
+    must("contracts", removed);
+    break;
+  }
   if (fileIds.length === 0) return;
   const files = must("read contract files", await admin.from("files").select("path").in("id", fileIds)) ?? [];
   must("contract file objects", await admin.storage.from("private-files").remove(files.map((f) => f.path)));
