@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkoutParams, closeCheckout, startOnlinePaymentWith, stripeState, syncPayment, type StartAnswer } from "~/lib/stripe/payments.server";
+import { checkoutParams, closeCheckout, startOnlinePaymentWith, StripeAmountError, stripeState, syncPayment, type StartAnswer } from "~/lib/stripe/payments.server";
 import { ATTACHED, PAYMENT, session, stripeWorld } from "./support/stripe-fixture";
 
 const NOW = new Date("2027-03-04T15:00:10.000Z");
@@ -163,5 +163,17 @@ describe("asking Stripe where a payment stands", () => {
     expect(world.row?.status).toBe("started");
     await syncPayment(ports, PAYMENT, new Date("2027-03-04T16:00:01.000Z"));
     expect(world.row?.status).toBe("expired");
+  });
+
+  it("records no money when Stripe's amount or currency isn't the ledger's", async () => {
+    for (const wrong of [{ amount_total: ATTACHED.amountCents - 1 }, { amount_total: null }, { currency: "eur" }]) {
+      for (const [paid, intent] of [[true, "succeeded"], [false, "processing"]] as const) {
+        const { world, ports } = stripeWorld({ now: { ...session("complete", paid, { status: intent }), ...wrong } });
+        await expect(syncPayment(ports, PAYMENT, NOW)).rejects.toThrow(StripeAmountError);
+        expect(world.recorded).toEqual([]);
+        // Nor is a page like that ever called closed, which would open the way to a second payment.
+        await expect(closeCheckout(stripeWorld({ now: world.now, expireFails: true }).ports, PAYMENT)).rejects.toThrow(StripeAmountError);
+      }
+    }
   });
 });

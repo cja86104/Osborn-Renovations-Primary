@@ -44,8 +44,8 @@ export async function disposeContractTemplate(): Promise<void> {
   if (data.length !== numbers.length) throw new Error(`contract template versions: removed ${String(data.length)} of ${String(numbers.length)}`);
 }
 
-/** A stand-in contract PDF, stored and recorded with the secret key as a contract's file. */
-async function storePdf(uploadedBy: string | null): Promise<{ fileId: string; sha256: string }> {
+/** A stand-in PDF, stored and recorded with the secret key as a contract's (or an invoice's) file. */
+async function storePdf(uploadedBy: string | null, kind: "contract" | "invoice" = "contract"): Promise<{ fileId: string; sha256: string }> {
   const admin = adminClient();
   const fileId = randomUUID();
   const path = `${fileId}/original`;
@@ -62,7 +62,7 @@ async function storePdf(uploadedBy: string | null): Promise<{ fileId: string; sh
     mime_type: "application/pdf",
     byte_size: bytes.length,
     sha256,
-    document_kind: "contract",
+    document_kind: kind,
     uploaded_by: uploadedBy,
   });
   if (file.error !== null) throw new Error(`contract pdf record: ${file.error.message}`);
@@ -163,6 +163,20 @@ export async function countersignFixture(owner: TestIdentity, sent: SentContract
   const pdf = await storePdf(null);
   const done = await adminClient().rpc("finish_contract_execution", { p_revision: sent.revisionId, p_pdf_file: pdf.fileId, p_sha256: pdf.sha256 });
   if (done.error !== null) throw new Error(`execute fixture: ${done.error.message}`);
+}
+
+/** Bills the stage payment (Cabinets installed, $4,466.67) and sends its invoice, as `office` does. Its id. */
+export async function sendInvoiceFixture(office: TestIdentity, contractId: string): Promise<string> {
+  const session = await signInAs(office);
+  const billed = await session.rpc("bill_payment", { p_contract: contractId, p_sort: 1 });
+  if (billed.error !== null) throw new Error(`bill fixture: ${billed.error.message}`);
+  const prepared = await session.rpc("prepare_invoice_send", { p_invoice: billed.data });
+  if (prepared.error !== null) throw new Error(`invoice prepare fixture: ${prepared.error.message}`);
+  const pdf = await storePdf(null, "invoice");
+  const sent = await session.rpc("finish_invoice_send", { p_invoice: billed.data, p_day: (prepared.data as { day: string }).day, p_pdf_file: pdf.fileId, p_sha256: pdf.sha256 });
+  if (sent.error !== null) throw new Error(`invoice send fixture: ${sent.error.message}`);
+  if (!sent.data) throw new Error("invoice send fixture: it was already sent");
+  return billed.data;
 }
 
 /**

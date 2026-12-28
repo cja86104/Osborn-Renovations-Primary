@@ -71,6 +71,20 @@ export function stripeState(session: Stripe.Checkout.Session): StripeState {
   throw new Error(`Stripe page ${session.id} is in a state this app doesn't know: ${String(session.status)}, ${session.payment_status}, ${intent?.status ?? "no payment"}`);
 }
 
+/** Stripe took another amount than the ledger asked for: nothing is recorded, and the log says so on every try. */
+export class StripeAmountError extends Error {
+  override name = "StripeAmountError";
+}
+
+/** Where a payment stands, refused when money moved for anything but the ledger's amount in dollars. */
+function standing(row: PaymentRow, session: Stripe.Checkout.Session): StripeState {
+  const state = stripeState(session);
+  if ((state.status === "processing" || state.status === "succeeded") && (session.amount_total !== row.amountCents || session.currency !== "usd")) {
+    throw new StripeAmountError(`Stripe page ${session.id} isn't for payment ${row.id}'s amount.`);
+  }
+  return state;
+}
+
 /** Asks Stripe where a payment stands and records it. A payment this installation doesn't have is ignored. */
 export async function syncPayment(ports: StripePorts, paymentId: string, now: Date): Promise<void> {
   const row = await ports.payment(paymentId);
@@ -80,7 +94,7 @@ export async function syncPayment(ports: StripePorts, paymentId: string, now: Da
     if (row.status === "started" && now.getTime() - Date.parse(row.createdAt) > PAGE_OPEN_MS) await ports.record(row.id, EXPIRED);
     return;
   }
-  await ports.record(row.id, stripeState(await ports.retrieve(row.sessionId)));
+  await ports.record(row.id, standing(row, await ports.retrieve(row.sessionId)));
 }
 
 /** Closes a payment's open page. When it was paid first, that is recorded instead and answered. */
@@ -92,10 +106,10 @@ export async function closeCheckout(ports: StripePorts, paymentId: string): Prom
     let state = EXPIRED;
     if (row.sessionId !== null) {
       try {
-        state = stripeState(await ports.expire(row.sessionId));
+        state = standing(row, await ports.expire(row.sessionId));
       } catch (error) {
         // Stripe closes only an open page: it was paid or ran out in the meantime, or Stripe didn't answer.
-        state = stripeState(await ports.retrieve(row.sessionId));
+        state = standing(row, await ports.retrieve(row.sessionId));
         if (state.status === "started") throw error;
       }
     }

@@ -174,6 +174,19 @@ describe("receipts and failed payments (Phase 5A spec §6)", () => {
     expect(email.text).toContain("The bank transfer of $6,826.67 for invoice 1004, Cabinets installed, on Kitchen remodel didn't go through, so nothing was taken.");
   });
 
+  it("neither ever shows a fee or a Stripe id, even one that got into the queue", () => {
+    for (const template of ["payment_received", "payment_failed"]) {
+      let shown = "";
+      try {
+        const email = renderQueuedEmail(template, { ...base, feeCents: 77777, stripeChargeId: "ch_secret", stripePaymentIntentId: "pi_secret" }, origin);
+        shown = `${email.subject} ${email.text} ${email.html}`;
+      } catch {
+        // Refusing to send it is as good.
+      }
+      expect(shown).not.toMatch(/777\.77|77777|_secret|\bfee/i);
+    }
+  });
+
   it("both are checked again just before they are sent, and refuse an id that isn't one", () => {
     for (const template of ["payment_received", "payment_failed"]) {
       expect(HOMEOWNER_TEMPLATES).toContain(template);

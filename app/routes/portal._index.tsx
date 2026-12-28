@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { data, Form, Link, useSubmit } from "react-router";
 import { Panel } from "~/components/command/Panel";
 import { StatusBadge } from "~/components/command/StatusBadge";
+import { PortalPayments } from "~/components/payments/PortalPayments";
 import { ContactOfficePanel } from "~/components/shell/ContactOfficePanel";
 import { NotificationsPanel } from "~/components/shell/NotificationsPanel";
 import { requireArea } from "~/lib/auth/area-guard.server";
@@ -9,11 +10,13 @@ import { getBrand } from "~/lib/brand.server";
 import type { MyContract } from "~/lib/contracts";
 import { myContracts } from "~/lib/contracts.server";
 import { formatDate } from "~/lib/clock";
+import { myPayments } from "~/lib/invoices.server";
 import { latestNotifications } from "~/lib/notifications.server";
 import { pickJob } from "~/lib/portal";
 import type { MyProposal } from "~/lib/proposals";
 import { myProposals } from "~/lib/proposals.server";
 import { jobParam } from "~/lib/search-params";
+import { stripeStatus } from "~/lib/stripe/client.server";
 import { cn } from "~/lib/utils";
 import type { Route } from "./+types/portal._index";
 
@@ -25,13 +28,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const session = await requireArea(request, "portal");
   const requested = jobParam(new URL(request.url));
   // RLS limits jobs to the ones this homeowner is a member of.
-  const [jobs, brand, latest, proposals, contracts] = await Promise.all([
+  const [jobs, brand, latest, proposals, contracts, payments] = await Promise.all([
     // Work details only: crew notes are never read for a homeowner (0033 keeps them out in Postgres too).
     session.supabase.from("jobs").select("id, name, status, created_at, work_details").order("created_at", { ascending: false }),
     getBrand(session.supabase),
     latestNotifications(session, 3),
     myProposals(session),
     myContracts(session),
+    myPayments(session),
   ]);
   if (jobs.error !== null) throw jobs.error;
   if (brand === null) throw data("The company isn't set up yet.", { status: 503, headers: session.headers });
@@ -44,6 +48,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       latest,
       proposals,
       contracts,
+      // This project's payments, and those of a contract they signed without being on its project (a second homeowner).
+      payments: payments.filter((p) => p.jobId === job?.id || !jobs.data.some((j) => j.id === p.jobId)),
+      online: stripeStatus().state === "on",
     },
     { headers: session.headers },
   );
@@ -165,7 +172,7 @@ function ProjectSwitcher({ projects, current }: { projects: { id: string; name: 
 }
 
 export default function HomeownerHome({ loaderData }: Route.ComponentProps) {
-  const { brand, job, projects, latest, proposals, contracts } = loaderData;
+  const { brand, job, projects, latest, proposals, contracts, payments, online } = loaderData;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -179,6 +186,9 @@ export default function HomeownerHome({ loaderData }: Route.ComponentProps) {
         </div>
         {job !== null && projects.length > 1 && <ProjectSwitcher key={job.id} projects={projects} current={job.id} />}
       </div>
+      {payments.map((p) => (
+        <PortalPayments key={p.contractId} contract={p} online={online} named={p.jobId !== job?.id} />
+      ))}
       {contracts.length > 0 && <ContractsPanel contracts={contracts} timeZone={brand.timeZone} />}
       {job === null && proposals.length > 0 && <ProposalsPanel proposals={proposals} />}
       {job !== null && job.workDetails !== null && (

@@ -10,11 +10,13 @@ import { DUE_KINDS } from "~/lib/contracts";
 import { parseDollarsToCents } from "~/lib/cost-library";
 import { getServerEnv } from "~/lib/env.server";
 import { cleanUpAfter, pdfName, removeUnusedPdf, storePdfAsServer, type StoredPdf } from "~/lib/files/stored-pdf.server";
+import { shapeHomeownerInvoice, shapeMyPayments, type HomeownerInvoice, type MyPayments } from "~/lib/homeowner-payments";
 import { normalizeId } from "~/lib/ids";
-import { renderInvoicePdf } from "~/lib/invoice-pdf.server";
+import { renderInvoicePdf, type InvoicePayWays } from "~/lib/invoice-pdf.server";
 import { paymentRows, shapeInvoiceView, type InvoiceView, type PaymentsCard } from "~/lib/payments";
 import type { PdfBrand } from "~/lib/proposal-pdf.server";
 import { loadPdfBrand } from "~/lib/proposals.server";
+import { stripeStatus } from "~/lib/stripe/client.server";
 import { closeOpenPages } from "~/lib/stripe/payments.server";
 import { createSupabaseAdminClient, createSupabaseAnonClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
 
@@ -117,13 +119,12 @@ async function invoiceToSend(db: AppSupabaseClient, invoiceId: string): Promise<
  * Sends one invoice. `db` asks as the person sending (so the invoice records them) or as the server; the PDF is always
  * stored as the server.
  */
-export function sendInvoiceFrom(db: AppSupabaseClient, admin: AppSupabaseClient, letter: { brand(): Promise<PdfBrand>; portalAddress: string }, invoiceId: string): Promise<boolean> {
+export function sendInvoiceFrom(db: AppSupabaseClient, admin: AppSupabaseClient, letter: { brand(): Promise<PdfBrand> } & InvoicePayWays, invoiceId: string): Promise<boolean> {
   return sendInvoiceWith(
     {
       prepare: (id) => invoiceToSend(db, id),
       async pdf(view) {
-        // Paying online arrives with the portal's invoice page (Task 6); until then the PDF says how to pay by check.
-        return renderInvoicePdf(view, await letter.brand(), { portalAddress: letter.portalAddress, online: false });
+        return renderInvoicePdf(view, await letter.brand(), { portalAddress: letter.portalAddress, online: letter.online });
       },
       store: (bytes, view) =>
         storePdfAsServer(admin, { bytes, originalName: pdfName(`Invoice ${String(view.number)}`, view.name), kind: "invoice", what: "invoice" }, (fileId) => heldByInvoice(admin, fileId)),
@@ -138,13 +139,14 @@ export function sendInvoiceFrom(db: AppSupabaseClient, admin: AppSupabaseClient,
   );
 }
 
-const portalAddress = () => new URL(getServerEnv().PUBLIC_ORIGIN).host;
+/** How this invoice can be paid: online only while Stripe is connected here, and always by check. */
+const payWays = (): InvoicePayWays => ({ portalAddress: new URL(getServerEnv().PUBLIC_ORIGIN).host, online: stripeStatus().state === "on" });
 
 /** Sends an invoice to the contract's homeowners (owner and office). False when it was already sent. */
 export async function sendInvoice(ctx: ServerCtx, invoiceId: string): Promise<boolean> {
   const id = mustId(invoiceId);
   try {
-    return await sendInvoiceFrom(ctx.supabase, createSupabaseAdminClient(), { brand: () => loadPdfBrand(ctx), portalAddress: portalAddress() }, id);
+    return await sendInvoiceFrom(ctx.supabase, createSupabaseAdminClient(), { brand: () => loadPdfBrand(ctx), ...payWays() }, id);
   } catch (error) {
     if (error instanceof InvoiceError) throw error;
     // The PDF couldn't be drawn or stored: nothing was sent, and the invoice still waits.
@@ -165,7 +167,7 @@ export async function invoicePdf(ctx: ServerCtx, invoiceId: string): Promise<{ f
   if (data.pdf_file_id !== null) return { fileId: data.pdf_file_id };
   if (data.status !== "review") return null;
   const [view, brand] = await Promise.all([invoiceToSend(ctx.supabase, id), loadPdfBrand(ctx)]);
-  return { bytes: await renderInvoicePdf(view, brand, { portalAddress: portalAddress(), online: false }) };
+  return { bytes: await renderInvoicePdf(view, brand, payWays()) };
 }
 
 // ───────────────────────── What the office does ─────────────────────────
@@ -325,6 +327,25 @@ export async function savePaymentSettings(ctx: ServerCtx, input: PaymentSettings
   }
 }
 
+// ───────────────────────── What a homeowner sees ─────────────────────────
+
+/** A homeowner's own invoice, or null when it isn't theirs: they didn't sign its contract, or it was never sent. */
+export async function invoiceForHomeowner(ctx: ServerCtx, invoiceId: string): Promise<HomeownerInvoice | null> {
+  const id = normalizeId(invoiceId);
+  if (id === null) return null;
+  const { data, error } = await ctx.supabase.rpc("invoice_for_homeowner", { p_invoice: id });
+  if (error?.code === "42501") return null;
+  if (error !== null) throw new Error(`read an invoice: ${error.message}`);
+  return shapeHomeownerInvoice(data);
+}
+
+/** The payment schedule of every contract this homeowner signed, newest first. */
+export async function myPayments(ctx: ServerCtx): Promise<MyPayments[]> {
+  const { data, error } = await ctx.supabase.rpc("my_payments");
+  if (error !== null) throw new Error(`read payments: ${error.message}`);
+  return shapeMyPayments(data);
+}
+
 // ───────────────────────── Automatic sending ─────────────────────────
 
 /** Sends each on its own: one that fails is reported and never holds up the next. */
@@ -354,7 +375,7 @@ export function sendWaitingInvoices(admin: AppSupabaseClient): Promise<{ sent: n
       if (error !== null) throw new Error(`list invoices to send: ${error.message}`);
       return data;
     },
-    (id) => sendInvoiceFrom(admin, admin, { brand: () => (brand ??= loadPdfBrand({ supabase: admin }, createSupabaseAnonClient())), portalAddress: portalAddress() }, id),
+    (id) => sendInvoiceFrom(admin, admin, { brand: () => (brand ??= loadPdfBrand({ supabase: admin }, createSupabaseAnonClient())), ...payWays() }, id),
     (id, error) => {
       console.error(`Invoice ${id} couldn't be sent; it waits and is tried again.`, error);
     },

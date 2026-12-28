@@ -45,12 +45,15 @@ export default [
     index("routes/portal._index.tsx"),
     route("proposals/:proposalId", "routes/portal.proposals.$proposalId.tsx"),
     route("contracts/:contractId", "routes/portal.contracts.$contractId.tsx"),
+    route("invoices/:invoiceId", "routes/portal.invoices.$invoiceId.tsx"),
     ...areaPages("portal"),
   ]),
   // The proposal PDF: a resource route outside the portal layout (a redirect to a short-lived signed link).
   route("portal/proposals/:proposalId/pdf", "routes/portal.proposals.$proposalId.pdf.ts"),
   // The contract PDF, as sent or signed by everyone: a redirect like the proposal's.
   route("portal/contracts/:contractId/pdf", "routes/portal.contracts.$contractId.pdf.ts"),
+  // The invoice PDF as sent: a redirect like the proposal's (Phase 5A).
+  route("portal/invoices/:invoiceId/pdf", "routes/portal.invoices.$invoiceId.pdf.ts"),
   // View PDF on the office's Proposal card: outside the office layout for the same reason.
   route("office/proposals/:proposalId/pdf", "routes/office.proposals.$proposalId.pdf.ts"),
   route("office/contracts/:revisionId/pdf", "routes/office.contracts.$revisionId.pdf.ts"),

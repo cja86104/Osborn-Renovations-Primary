@@ -15,7 +15,7 @@ import { createKitchenTemplateFixture, disposeLeads, disposeTemplates } from "./
 
 const RUN = randomUUID().slice(0, 8);
 const brand: PdfBrand = { companyName: "Invoice Test Co", logo: null, primary: "#0F2340", secondary: "#C8A878", phone: null, email: null, addressLines: [], timezone: "America/New_York" };
-const letter = { brand: () => Promise.resolve(brand), portalAddress: "app.example.test" };
+const letter = { brand: () => Promise.resolve(brand), portalAddress: "app.example.test", online: true };
 const swept: { id: string; path: string }[] = [];
 let owner: TestIdentity | undefined;
 

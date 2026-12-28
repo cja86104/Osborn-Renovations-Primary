@@ -138,7 +138,7 @@ function stateOf(invoice: InvoiceRow, today: string): PaymentState {
 }
 
 /** "Mar 4". */
-const shortDay = (day: string | null) => (day === null ? "" : contractDay(day).replace(/, \d{4}$/, ""));
+export const shortDay = (day: string | null) => (day === null ? "" : contractDay(day).replace(/, \d{4}$/, ""));
 const sentWhen = (day: string | null, today: string) => (day === today ? "sent today" : `sent ${shortDay(day)}`);
 
 /** The line under a payment's name: what it is waiting for. */

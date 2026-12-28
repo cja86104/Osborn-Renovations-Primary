@@ -28,6 +28,7 @@ const answer = (id: string): Stripe.Checkout.Session => {
   if (page === undefined) throw new Error("no such page");
   return {
     id, status: page.status, payment_status: page.paid ? "paid" : "unpaid", url: `https://checkout.example.test/${id}`, expires_at: page.params.expires_at,
+    amount_total: page.params.line_items?.[0]?.price_data?.unit_amount, currency: page.params.line_items?.[0]?.price_data?.currency,
     payment_intent: page.paid ? { id: `pi_${id}`, status: "succeeded", next_action: null, latest_charge: { id: `ch_${id}`, balance_transaction: { fee: 500 } } } : null,
   } as unknown as Stripe.Checkout.Session;
 };
@@ -66,7 +67,7 @@ beforeAll(async () => {
   const billed = await db.rpc("bill_payment", { p_contract: sent.contractId, p_sort: 1 });
   if (billed.error !== null) throw new Error(billed.error.message);
   invoice = billed.data;
-  await sendInvoiceFrom(db, adminClient(), { brand: () => Promise.resolve(brand), portalAddress: "app.example.test" }, invoice);
+  await sendInvoiceFrom(db, adminClient(), { brand: () => Promise.resolve(brand), portalAddress: "app.example.test", online: true }, invoice);
 }, 120_000);
 
 afterAll(async () => {

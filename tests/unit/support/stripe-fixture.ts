@@ -16,6 +16,8 @@ export function session(status: "open" | "complete" | "expired", paid: boolean, 
     payment_status: paid ? "paid" : "unpaid",
     url: status === "open" ? `https://checkout.example.test/${id}` : null,
     expires_at: 1804176000,
+    amount_total: ATTACHED.amountCents,
+    currency: "usd",
     metadata: { payment_id: PAYMENT },
     payment_intent:
       intent === null

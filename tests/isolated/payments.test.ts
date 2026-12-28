@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import type { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { homeownerSchedule, invoiceFace, shapeHomeownerInvoice, shapeMyPayments } from "~/lib/homeowner-payments";
 import { contractSteps, type ExecutedContract, type Homeowner, type ScheduleItem } from "./support/contracts";
 import { fixtures, sqlState } from "./support/fixtures";
 import { startIsolatedDatabase, type IsolatedDatabase } from "./support/postgres";
@@ -531,6 +532,38 @@ describe("what each person reads", () => {
     expect(waiting.payments).toMatchObject([{ status: "processing", bank_check_needed: true, mine: true, amount_cents: AMOUNT }]);
     await record(s.payment, "succeeded");
     expect(await view(dana, invoice)).toMatchObject({ state: "paid", balance_cents: 0, payable: false, contract: { total_cents: 1340000, paid_cents: AMOUNT } });
+  });
+
+  it("the homeowner's screens read exactly what Postgres answers, at every step", async () => {
+    await setting(1000000);
+    const { invoice, dana } = await sentInvoice();
+    const look = async (back = false) => {
+      const page = shapeHomeownerInvoice(await view(dana, invoice));
+      const [mine] = shapeMyPayments((await p.one(dana.client.query<{ r: unknown }>("select public.my_payments() as r"))).r);
+      if (mine === undefined) throw new Error("no schedule");
+      const row = homeownerSchedule(mine, true).rows[1];
+      // The schedule works out for itself what the invoice's own page is told.
+      expect(mine.rows[1]?.invoice?.payable).toBe(page.payable);
+      return [invoiceFace(page, { back }).kind, row?.tag.label];
+    };
+    expect(await look()).toEqual(["due", "Pay now"]);
+    const first = await start(dana, invoice);
+    expect(await look(true)).toEqual(["confirming", "Pay now"]);
+    await record(first.payment, "failed");
+    expect(await look()).toEqual(["failed", "Not paid"]);
+    const second = await start(dana, invoice);
+    await record(second.payment, "processing");
+    expect(await look()).toEqual(["processing", "Processing"]);
+    await record(second.payment, "succeeded");
+    expect(await look()).toEqual(["paid", "Paid"]);
+    const other = await sentInvoice();
+    await (await as(other.k.office)).query("select public.void_invoice($1, 'Too early')", [other.invoice]);
+    expect(invoiceFace(shapeHomeownerInvoice(await view(other.dana, other.invoice)), { back: false }).kind).toBe("void");
+    const third = await sentInvoice();
+    const check = await offline(third.k.office, third.invoice, 100000);
+    expect(invoiceFace(shapeHomeownerInvoice(await view(third.dana, third.invoice)), { back: false }).kind).toBe("part_paid");
+    await takeBack(third.k.office, check);
+    expect(invoiceFace(shapeHomeownerInvoice(await view(third.dana, third.invoice)), { back: false }).kind).toBe("returned");
   });
 
   it("an invoice still in review is not found, and shows as coming up", async () => {
