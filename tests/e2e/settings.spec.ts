@@ -44,6 +44,7 @@ const SETTINGS_PAGES = [
   "/office/settings/financial",
   "/office/settings/labor-rates",
   "/office/settings/terms",
+  "/office/settings/payments",
   "/office/settings/notifications",
 ];
 

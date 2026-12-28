@@ -36,6 +36,7 @@ export default [
       route("financial", "routes/office.settings.financial.tsx"),
       route("labor-rates", "routes/office.settings.labor-rates.tsx"),
       route("terms", "routes/office.settings.terms.tsx"),
+      route("payments", "routes/office.settings.payments.tsx"),
       route("notifications", "routes/office.settings.notifications.tsx"),
       route("leads", "routes/office.settings.leads.tsx"),
     ]),
@@ -53,6 +54,8 @@ export default [
   // View PDF on the office's Proposal card: outside the office layout for the same reason.
   route("office/proposals/:proposalId/pdf", "routes/office.proposals.$proposalId.pdf.ts"),
   route("office/contracts/:revisionId/pdf", "routes/office.contracts.$revisionId.pdf.ts"),
+  // Preview and View PDF on the Payments card (Phase 5A).
+  route("office/invoices/:invoiceId/pdf", "routes/office.invoices.$invoiceId.pdf.ts"),
   route("sub", "routes/sub.tsx", [index("routes/sub._index.tsx"), ...areaPages("sub")]),
   route("field", "routes/field.tsx", [index("routes/field._index.tsx"), ...areaPages("field")]),
   route("auth/sign-in", "routes/auth.sign-in.tsx"),

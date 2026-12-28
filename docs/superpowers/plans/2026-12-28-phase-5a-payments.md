@@ -78,8 +78,8 @@
 
 Screens match `Settings.dc.html`, the billing states of `PaymentsCard.dc.html`, and Stage reached and Void in `Forms.dc.html`. Buttons that a later task fills (Record a payment, Refund) are not drawn yet.
 
-- [ ] **Step 1: Failing e2e** (iPhone WebKit and desktop): `stage reached makes an invoice to review, then Send opens it`; `automatic sending sends it at once`; `void needs a reason and can be billed again`; `owner sets the card limit, office reads it`; `Copy link gives the portal address`; `a hand-made job has no Payments card`.
-- [ ] **Step 2: Implement.** **Step 3:** typecheck, lint, `npm test`, build → exit 0. Stop for Chris: `npx playwright test tests/e2e/payments-office.spec.ts tests/e2e/contract-office.spec.ts tests/e2e/settings.spec.ts`.
+- [x] **Step 1: Failing e2e** (iPhone WebKit and desktop): `stage reached makes an invoice to review, then Send opens it`; `automatic sending sends it at once`; `void needs a reason and can be billed again`; `owner sets the card limit, office reads it`; `Copy link gives the portal address`; `a hand-made job has no Payments card`.
+- [x] **Step 2: Implement.** **Step 3:** typecheck, lint, `npm test`, build → exit 0. Stop for Chris: `npx playwright test tests/e2e/payments-office.spec.ts tests/e2e/contract-office.spec.ts tests/e2e/settings.spec.ts`.
 
 ### Task 4: The payment ledger (migration 0050)
 

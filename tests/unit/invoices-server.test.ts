@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StoredPdf } from "~/lib/files/stored-pdf.server";
-import { billAfterExecutionWith, InvoiceError, invoiceErrorFor, sendInvoiceWith, sendWaitingInvoicesWith, type SendInvoicePorts } from "~/lib/invoices.server";
+import { billAfterExecutionWith, billPaymentWith, InvoiceError, invoiceErrorFor, paymentSettingsSchema, sendInvoiceWith, sendWaitingInvoicesWith, type SendInvoicePorts } from "~/lib/invoices.server";
 import { shapeInvoiceView } from "~/lib/payments";
 import { rawInvoice } from "./support/invoice-fixture";
 
@@ -86,4 +86,53 @@ it("words database refusals for people and hides the rest", () => {
   expect(invoiceErrorFor({ code: "40P01", message: "deadlock detected" }).message).toBe("Someone else changed this invoice. Reload to see it.");
   expect(invoiceErrorFor({ code: "XX000", message: "relation secret" })).toBeInstanceOf(InvoiceError);
   expect(invoiceErrorFor({ code: "XX000", message: "relation secret" }).message).not.toContain("secret");
+});
+
+describe("Stage reached and Bill now", () => {
+  type State = { number: number; status: "review" | "open" | "void"; automatic: boolean };
+  function ports(states: State[], send: () => Promise<boolean> = () => Promise.resolve(true)) {
+    const calls: string[] = [];
+    return {
+      calls,
+      p: {
+        bill: () => { calls.push("bill"); return Promise.resolve("i1"); },
+        read: () => { const s = states.length > 1 ? states.shift() : states[0]; if (s === undefined) throw new Error("no state"); return Promise.resolve(s); },
+        send: (id: string) => { calls.push(`send ${id}`); return send(); },
+      },
+    };
+  }
+
+  it("holds the invoice for review, or sends it at once", async () => {
+    const held = ports([{ number: 1004, status: "review", automatic: false }]);
+    expect(await billPaymentWith(held.p)).toEqual({ number: 1004, outcome: "review" });
+    expect(held.calls).toEqual(["bill"]);
+    const auto = ports([{ number: 1004, status: "review", automatic: true }]);
+    expect(await billPaymentWith(auto.p)).toEqual({ number: 1004, outcome: "sent" });
+    expect(auto.calls).toEqual(["bill", "send i1"]);
+  });
+
+  it("says so when the payment was already sent", async () => {
+    const { p, calls } = ports([{ number: 1004, status: "open", automatic: true }]);
+    expect(await billPaymentWith(p)).toEqual({ number: 1004, outcome: "already" });
+    expect(calls).toEqual(["bill"]);
+  });
+
+  it("a failed automatic send leaves it to the cron, unless the cron had just sent it", async () => {
+    const no = () => Promise.reject(new InvoiceError("no"));
+    expect(await billPaymentWith(ports([{ number: 1004, status: "review", automatic: true }], no).p)).toEqual({ number: 1004, outcome: "waiting" });
+    expect(await billPaymentWith(ports([{ number: 1004, status: "review", automatic: true }, { number: 1004, status: "open", automatic: true }], no).p)).toEqual({ number: 1004, outcome: "sent" });
+  });
+});
+
+describe("Settings · Payments", () => {
+  const read = (when: string, cardLimit: string) => paymentSettingsSchema.safeParse({ when, cardLimit });
+  it("reads the choice and the card limit in cents; empty takes no cards", () => {
+    expect(read("hold", "$10,000.00").data).toEqual({ sendAutomatically: false, cardLimitCents: 1000000 });
+    expect(read("auto", "  ").data).toEqual({ sendAutomatically: true, cardLimitCents: null });
+    expect(read("auto", "999999.99").data?.cardLimitCents).toBe(99999999);
+  });
+  it("refuses zero, a minus, more than Stripe takes, and anything that isn't money", () => {
+    for (const bad of ["0", "$0.00", "-5", "1000000", "12.345", "ten"]) expect(read("hold", bad).success, bad).toBe(false);
+    expect(read("sometimes", "").success).toBe(false);
+  });
 });

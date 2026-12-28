@@ -7,6 +7,7 @@ import { JobTextFields, JobTextValues } from "~/components/command/JobTextFields
 import { Panel } from "~/components/command/Panel";
 import { StatusBadge } from "~/components/command/StatusBadge";
 import { ContractCard } from "~/components/contract/ContractCard";
+import { PaymentsCard } from "~/components/payments/PaymentsCard";
 import { JobEstimateCard } from "~/components/estimate/EstimateCard";
 import { SettingField, SettingValue } from "~/components/settings/SettingsParts";
 import { FormMessage } from "~/components/shell/AuthFrame";
@@ -29,6 +30,8 @@ import {
 } from "~/lib/contracts.server";
 import { getServerEnv } from "~/lib/env.server";
 import { estimateSummaryForJob } from "~/lib/estimates.server";
+import { billPayment, emailInvoice, invoiceAddress, InvoiceError, paymentsCardForJob, sendInvoice, voidInvoice, type BillOutcome } from "~/lib/invoices.server";
+import { billingLine } from "~/lib/payments";
 import { acceptedProposalForLead } from "~/lib/proposals.server";
 import { formatJobAddress } from "~/lib/job-site";
 import { geocodeAddress } from "~/lib/geocode.server";
@@ -75,7 +78,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const jobId = jobIdParam.safeParse(params.jobId);
   if (!jobId.success) notFound();
   // Everything at once, so the panel waits for its longest chain of reads, not for all of them in turn (26 Dec 2026).
-  const [job, candidates, companyView, company, { estimate, accepted, savedByName }, contract] = await Promise.all([
+  const [job, candidates, companyView, company, { estimate, accepted, savedByName }, contract, payments] = await Promise.all([
     getJobDetail(session, jobId.data),
     memberCandidates(session, jobId.data),
     getMapView(session.supabase),
@@ -83,6 +86,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     estimateForPanel(session, jobId.data),
     // Contracts are for jobs won from a lead (Phase 4 spec §7): null for any other.
     contractCardForJob(session, jobId.data),
+    paymentsCardForJob(session, jobId.data),
   ]);
   if (job === null) notFound();
   // Written on the server in the company's time zone, so the browser shows the same text.
@@ -91,6 +95,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const latest = estimate?.latest ?? null;
   const signLinks = Object.fromEntries(
     (contract?.contract?.signers ?? []).flatMap((s) => (s.linkKey === null ? [] : [[s.requestId, `${getServerEnv().PUBLIC_ORIGIN}/sign/${s.linkKey}`]])),
+  );
+  const invoiceLinks = Object.fromEntries(
+    (payments?.rows ?? []).flatMap((r) => (r.invoice?.status === "open" ? [[r.invoice.id, invoiceAddress(r.invoice.id)]] : [])),
   );
   const contractNotice = contractNoticeSchema.safeParse(new URL(request.url).searchParams.get("contract"));
   const estimateSaved = latest === null ? null : savedText(latest.savedAt, savedByName, timeZone);
@@ -110,6 +117,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       timeZone,
       contract,
       signLinks,
+      payments,
+      invoiceLinks,
       contractNotice: contractNotice.success ? CONTRACT_NOTICES[contractNotice.data] : null,
       isOwner: session.user.role === "owner",
     },
@@ -159,15 +168,36 @@ const intentSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("contract-resend-copy"), deliveryId: z.uuid() }),
   z.object({ intent: z.literal("contract-withdraw"), contractId: z.uuid() }),
   z.object({ intent: z.literal("contract-cancel"), contractId: z.uuid() }),
+  z.object({ intent: z.literal("invoice-bill"), contractId: z.uuid(), sort: z.string().regex(/^\d{1,2}$/).transform(Number) }),
+  z.object({ intent: z.literal("invoice-send"), invoiceId: z.uuid() }),
+  z.object({ intent: z.literal("invoice-email"), invoiceId: z.uuid() }),
+  z.object({ intent: z.literal("invoice-void"), invoiceId: z.uuid(), reason: z.string() }),
 ]);
 
-type Result = { form: "details" | "people" | "delete" | "customer" | "contract"; ok?: string; error?: string };
+type Result = {
+  form: "details" | "people" | "delete" | "customer" | "contract" | "payments";
+  ok?: string;
+  error?: string;
+  /** The payment (its place) or invoice (its id) a refusal is about, so it shows in that pop-up only. */
+  about?: string;
+};
+
+function billedText({ number, outcome }: BillOutcome): string {
+  const invoice = `Invoice ${String(number)}`;
+  return {
+    review: `${invoice} is ready to review.`,
+    sent: `${invoice} sent.`,
+    already: `${invoice} was already sent for this payment.`,
+    waiting: `${invoice} couldn't be sent just now. It is tried again within a few minutes.`,
+  }[outcome];
+}
 
 const CUSTOMER_INTENTS = new Set(["set-customer", "send-invite"]);
 function formFor(intent: FormDataEntryValue | null): Result["form"] {
   if (intent === "update") return "details";
   if (intent === "delete") return "delete";
   if (typeof intent === "string" && intent.startsWith("contract-")) return "contract";
+  if (typeof intent === "string" && intent.startsWith("invoice-")) return "payments";
   if (typeof intent === "string" && CUSTOMER_INTENTS.has(intent)) return "customer";
   return "people";
 }
@@ -240,8 +270,24 @@ export async function action({ request, params }: Route.ActionArgs) {
       case "contract-cancel":
         await cancelContract(session, input.contractId, Object.fromEntries(form));
         return reply({ form: formName, ok: "Contract cancelled." });
+      case "invoice-bill":
+        return reply({ form: formName, ok: billedText(await billPayment(session, input.contractId, input.sort)) });
+      case "invoice-send":
+        await sendInvoice(session, input.invoiceId);
+        return reply({ form: formName, ok: "Invoice sent." });
+      case "invoice-email": {
+        const count = await emailInvoice(session, input.invoiceId);
+        return reply({ form: formName, ok: count === 1 ? "Email on its way." : `${String(count)} emails on their way.` });
+      }
+      case "invoice-void":
+        await voidInvoice(session, input.invoiceId, input.reason);
+        return reply({ form: formName, ok: "Invoice voided." });
     }
   } catch (error) {
+    if (error instanceof InvoiceError) {
+      const about = input.intent === "invoice-bill" ? String(input.sort) : "invoiceId" in input ? input.invoiceId : undefined;
+      return reply({ form: formName, error: error.message, ...(about === undefined ? {} : { about }) }, 409);
+    }
     if (error instanceof ContractError) return reply({ form: formName, error: error.message }, 409);
     if (error instanceof JobActionError) return reply({ form: formName, error: error.message }, error.kind === "not_found" ? 404 : 409);
     throw error;
@@ -260,7 +306,7 @@ export default function JobPanel({ loaderData }: Route.ComponentProps) {
 
 function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loaderData"] }) {
   const { job, candidates, companyView, createdLabel, pinNotice, estimate, estimateSaved, accepted, timeZone } = loaderData;
-  const { contract, signLinks, contractNotice, isOwner } = loaderData;
+  const { contract, signLinks, contractNotice, isOwner, payments, invoiceLinks } = loaderData;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -505,10 +551,20 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
             jobId={job.id}
             isOwner={isOwner}
             signLinks={signLinks}
+            billing={payments === null ? null : billingLine(payments.rows, payments.today)}
             timeZone={timeZone}
             busy={busy}
             message={result === undefined && contractNotice !== null ? <FormMessage tone="info">{contractNotice}</FormMessage> : message("contract")}
             refusal={result?.form === "contract" && result.error !== undefined ? message("contract") : null}
+          />
+        )}
+        {payments !== null && (
+          <PaymentsCard
+            card={payments}
+            links={invoiceLinks}
+            busy={busy}
+            message={message("payments")}
+            refusal={(about) => (result?.form === "payments" && result.error !== undefined && result.about === about ? message("payments") : null)}
           />
         )}
         {estimate !== null && <JobEstimateCard summary={estimate} savedText={estimateSaved} accepted={accepted} timeZone={timeZone} />}

@@ -181,7 +181,8 @@ describe("sending", () => {
       address: "418 Walnut St, Carlisle, PA", homeowners: ["Dana Miller", "Sam Miller"], amount_cents: 446667, contract_total_cents: 1340000,
       revision: 1, day: await today(),
     });
-    expect(JSON.stringify(view)).not.toMatch(/cost|markup|margin|overhead|fee/i);
+    // Names only: an invoice's random id can contain "fee".
+    expect(Object.keys(view).join(" ")).not.toMatch(/cost|markup|margin|overhead|fee/i);
     expect(row).toMatchObject({ status: "open", due_on: await today() });
     const grants = await admin().query<{ user_id: string }>("select user_id from public.file_grants where file_id = $1", [file]);
     expect(grants.rows.map((g) => g.user_id).sort()).toEqual(k.homeowners.map((h) => h.id).sort());

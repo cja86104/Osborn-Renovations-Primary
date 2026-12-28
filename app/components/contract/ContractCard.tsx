@@ -32,6 +32,7 @@ export function ContractCard({
   jobId,
   isOwner,
   signLinks,
+  billing,
   timeZone,
   busy,
   message,
@@ -42,6 +43,8 @@ export function ContractCard({
   isOwner: boolean;
   /** Each homeowner's signing address, by request. */
   signLinks: Record<string, string>;
+  /** Where billing stands ("Deposit sent today"), once the contract is executed. */
+  billing: string | null;
   timeZone: string;
   busy: boolean;
   /** What the last action or the page before said, shown on the card. */
@@ -122,6 +125,12 @@ export function ContractCard({
           </dd>
           <dt className={KEY}>Price</dt>
           <dd className="tabular m-0 font-hud">{total}</dd>
+          {billing !== null && !cancelled && (
+            <>
+              <dt className={KEY}>Billing</dt>
+              <dd className="tabular m-0 font-hud [overflow-wrap:anywhere]">{billing}</dd>
+            </>
+          )}
           {revision.executedSha256 !== null && (
             <>
               <dt className={KEY}>Fingerprint</dt>

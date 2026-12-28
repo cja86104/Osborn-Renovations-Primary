@@ -1,15 +1,18 @@
 /**
  * Invoices on the server (Phase 5A; spec docs/superpowers/specs/2026-12-27-phase-5a-payments-design.md): sending one
- * (prepare → draw the PDF → store it → finish), sending the automatic ones, and billing right after a contract is
- * executed. Postgres decides what can be billed and by whom (0049); this module calls it and words its refusals.
+ * (prepare → draw the PDF → store it → finish), what owner and office do from the job panel and Settings · Payments,
+ * sending the automatic ones, and billing right after a contract is executed. Postgres decides what can be billed and by whom (0049); this module calls it and words its refusals.
  */
 import { z } from "zod";
 import type { ServerCtx } from "~/lib/auth/session.server";
+import { todayIn } from "~/lib/clock";
+import { DUE_KINDS } from "~/lib/contracts";
+import { parseDollarsToCents } from "~/lib/cost-library";
 import { getServerEnv } from "~/lib/env.server";
 import { cleanUpAfter, pdfName, removeUnusedPdf, storePdfAsServer, type StoredPdf } from "~/lib/files/stored-pdf.server";
 import { normalizeId } from "~/lib/ids";
 import { renderInvoicePdf } from "~/lib/invoice-pdf.server";
-import { shapeInvoiceView, type InvoiceView } from "~/lib/payments";
+import { paymentRows, shapeInvoiceView, type InvoiceView, type PaymentsCard } from "~/lib/payments";
 import type { PdfBrand } from "~/lib/proposal-pdf.server";
 import { loadPdfBrand } from "~/lib/proposals.server";
 import { createSupabaseAdminClient, createSupabaseAnonClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
@@ -44,6 +47,13 @@ export function invoiceErrorFor(error: { code?: string; message?: string }): Inv
 
 function fail(error: { code?: string; message?: string }): never {
   throw invoiceErrorFor(error);
+}
+
+/** An id as Postgres stores it, or the words for one that names nothing. */
+function mustId(raw: string): string {
+  const id = normalizeId(raw);
+  if (id === null) throw new InvoiceError(GONE);
+  return id;
 }
 
 // ───────────────────────── The stored PDFs ─────────────────────────
@@ -89,6 +99,19 @@ export async function sendInvoiceWith(ports: SendInvoicePorts, invoiceId: string
 
 const partyCompany = z.object({ parties: z.object({ company: z.object({ legal_name: z.string(), identifiers: z.array(z.object({ label: z.string(), value: z.string() })) }) }) });
 
+/** What an invoice waiting for review will show, with today as its day. Refused once it is sent or voided. */
+async function invoiceToSend(db: AppSupabaseClient, invoiceId: string): Promise<InvoiceView> {
+  const { data, error } = await db.rpc("prepare_invoice_send", { p_invoice: invoiceId });
+  if (error !== null) fail(error);
+  if (data === null || typeof data !== "object" || Array.isArray(data)) throw new InvoiceError(GONE);
+  // The company as the signed contract names it.
+  const invoice = await db.from("invoices").select("revision_id").eq("id", invoiceId).single();
+  if (invoice.error !== null) fail(invoice.error);
+  const revision = await db.from("contract_revisions").select("document").eq("id", invoice.data.revision_id).single();
+  if (revision.error !== null) fail(revision.error);
+  return shapeInvoiceView({ ...data, company: partyCompany.parse(revision.data.document).parties.company });
+}
+
 /**
  * Sends one invoice. `db` asks as the person sending (so the invoice records them) or as the server; the PDF is always
  * stored as the server.
@@ -96,17 +119,7 @@ const partyCompany = z.object({ parties: z.object({ company: z.object({ legal_na
 export function sendInvoiceFrom(db: AppSupabaseClient, admin: AppSupabaseClient, letter: { brand(): Promise<PdfBrand>; portalAddress: string }, invoiceId: string): Promise<boolean> {
   return sendInvoiceWith(
     {
-      async prepare(id) {
-        const { data, error } = await db.rpc("prepare_invoice_send", { p_invoice: id });
-        if (error !== null) fail(error);
-        if (data === null || typeof data !== "object" || Array.isArray(data)) throw new InvoiceError(GONE);
-        // The company as the signed contract names it.
-        const invoice = await db.from("invoices").select("revision_id").eq("id", id).single();
-        if (invoice.error !== null) fail(invoice.error);
-        const revision = await db.from("contract_revisions").select("document").eq("id", invoice.data.revision_id).single();
-        if (revision.error !== null) fail(revision.error);
-        return shapeInvoiceView({ ...data, company: partyCompany.parse(revision.data.document).parties.company });
-      },
+      prepare: (id) => invoiceToSend(db, id),
       async pdf(view) {
         // Paying online arrives with Stripe (Task 5); until then the PDF says how to pay by check.
         return renderInvoicePdf(view, await letter.brand(), { portalAddress: letter.portalAddress, online: false });
@@ -127,11 +140,188 @@ export function sendInvoiceFrom(db: AppSupabaseClient, admin: AppSupabaseClient,
 const portalAddress = () => new URL(getServerEnv().PUBLIC_ORIGIN).host;
 
 /** Sends an invoice to the contract's homeowners (owner and office). False when it was already sent. */
-export function sendInvoice(ctx: ServerCtx, invoiceId: string): Promise<boolean> {
-  const id = normalizeId(invoiceId);
-  if (id === null) throw new InvoiceError(GONE);
-  return sendInvoiceFrom(ctx.supabase, createSupabaseAdminClient(), { brand: () => loadPdfBrand(ctx), portalAddress: portalAddress() }, id);
+export async function sendInvoice(ctx: ServerCtx, invoiceId: string): Promise<boolean> {
+  const id = mustId(invoiceId);
+  try {
+    return await sendInvoiceFrom(ctx.supabase, createSupabaseAdminClient(), { brand: () => loadPdfBrand(ctx), portalAddress: portalAddress() }, id);
+  } catch (error) {
+    if (error instanceof InvoiceError) throw error;
+    // The PDF couldn't be drawn or stored: nothing was sent, and the invoice still waits.
+    console.error(`Invoice ${id} couldn't be sent.`, error);
+    throw new InvoiceError("The invoice couldn't be sent. It is still here: try again.");
+  }
 }
+
+/**
+ * The PDF behind Preview and View PDF: the stored one's file id once sent, else one drawn now for an invoice still in
+ * review (nothing is stored). Null when there is none: voided before it was sent, or not an invoice.
+ */
+export async function invoicePdf(ctx: ServerCtx, invoiceId: string): Promise<{ fileId: string } | { bytes: Uint8Array } | null> {
+  const id = mustId(invoiceId);
+  const { data, error } = await ctx.supabase.from("invoices").select("status, pdf_file_id").eq("id", id).maybeSingle();
+  if (error !== null) fail(error);
+  if (data === null) return null;
+  if (data.pdf_file_id !== null) return { fileId: data.pdf_file_id };
+  if (data.status !== "review") return null;
+  const [view, brand] = await Promise.all([invoiceToSend(ctx.supabase, id), loadPdfBrand(ctx)]);
+  return { bytes: await renderInvoicePdf(view, brand, { portalAddress: portalAddress(), online: false }) };
+}
+
+// ───────────────────────── What the office does ─────────────────────────
+
+/** Where a homeowner opens an invoice (Copy link). */
+export const invoiceAddress = (invoiceId: string) => `${new URL(getServerEnv().PUBLIC_ORIGIN).origin}/portal/invoices/${invoiceId}`;
+
+export type BillOutcome = {
+  number: number;
+  /** review: waits here. sent: went out now. already: it had been sent before. waiting: automatic, and the cron sends it. */
+  outcome: "review" | "sent" | "already" | "waiting";
+};
+
+export async function billPaymentWith(ports: {
+  bill(): Promise<string>;
+  read(invoiceId: string): Promise<{ number: number; status: string; automatic: boolean }>;
+  send(invoiceId: string): Promise<boolean>;
+}): Promise<BillOutcome> {
+  const id = await ports.bill();
+  const { number, status, automatic } = await ports.read(id);
+  if (status !== "review") return { number, outcome: "already" };
+  if (!automatic) return { number, outcome: "review" };
+  try {
+    await ports.send(id);
+    return { number, outcome: "sent" };
+  } catch (error) {
+    if (!(error instanceof InvoiceError)) throw error;
+    // The cron may have sent it in between; otherwise it tries again within minutes.
+    return { number, outcome: (await ports.read(id)).status === "open" ? "sent" : "waiting" };
+  }
+}
+
+/** Stage reached, Bill now and Bill again: makes the payment's invoice, and sends it when the company sends automatically. */
+export function billPayment(ctx: ServerCtx, contractId: string, sort: number): Promise<BillOutcome> {
+  const contract = mustId(contractId);
+  return billPaymentWith({
+    async bill() {
+      const { data, error } = await ctx.supabase.rpc("bill_payment", { p_contract: contract, p_sort: sort });
+      if (error !== null) fail(error);
+      return data;
+    },
+    async read(id) {
+      const { data, error } = await ctx.supabase.from("invoices").select("number, status, send_when_ready").eq("id", id).single();
+      if (error !== null) fail(error);
+      return { number: data.number, status: data.status, automatic: data.send_when_ready };
+    },
+    send: (id) => sendInvoice(ctx, id),
+  });
+}
+
+/** Send email (one that was held) and Resend: how many emails are on their way. */
+export async function emailInvoice(ctx: ServerCtx, invoiceId: string): Promise<number> {
+  const { data, error } = await ctx.supabase.rpc("send_invoice_email", { p_invoice: mustId(invoiceId) });
+  if (error !== null) fail(error);
+  return data;
+}
+
+export async function voidInvoice(ctx: ServerCtx, invoiceId: string, reason: string): Promise<void> {
+  const { error } = await ctx.supabase.rpc("void_invoice", { p_invoice: mustId(invoiceId), p_reason: reason });
+  if (error !== null) fail(error);
+}
+
+/** The job panel's Payments card: null until the job's contract is executed (cancelled ones keep theirs). */
+export async function paymentsCardForJob(ctx: ServerCtx, jobId: string): Promise<PaymentsCard | null> {
+  const id = normalizeId(jobId);
+  if (id === null) return null;
+  const db = ctx.supabase;
+  const [contract, settings, leads, company] = await Promise.all([
+    db
+      .from("contracts")
+      .select(
+        "id, status, revision:contract_revisions!contracts_current_revision_fk(id, total_cents, signers, items:contract_payment_items(sort, name, amount_cents, due_kind, due_on, stage)), invoices(id, number, revision_id, sort, status, due_on, sent_at, send_when_ready, email_held_at, voided_at, void_reason)",
+      )
+      .eq("job_id", id)
+      .in("status", ["executed", "cancelled"])
+      .maybeSingle(),
+    db.from("company_payment_settings").select("send_automatically").single(),
+    db.from("company_lead_settings").select("homeowner_messages_enabled").single(),
+    db.from("company_settings").select("timezone").single(),
+  ]);
+  if (contract.error !== null) fail(contract.error);
+  if (settings.error !== null) fail(settings.error);
+  if (leads.error !== null) fail(leads.error);
+  if (company.error !== null) fail(company.error);
+  const revision = contract.data?.revision ?? null;
+  if (contract.data === null || revision === null) return null;
+  const dayOf = (at: string | null) => (at === null ? null : todayIn(new Date(at), company.data.timezone));
+  const today = todayIn(new Date(), company.data.timezone);
+  const items = revision.items.map((i) => ({ sort: i.sort, name: i.name, amountCents: i.amount_cents, dueKind: dueKind.parse(i.due_kind), dueOn: i.due_on, stage: i.stage }));
+  const invoices = contract.data.invoices
+    .filter((i) => i.revision_id === revision.id)
+    .map((i) => ({
+      id: i.id,
+      number: i.number,
+      sort: i.sort,
+      status: invoiceStatus.parse(i.status),
+      dueOn: i.due_on,
+      sentDay: dayOf(i.sent_at),
+      automatic: i.send_when_ready,
+      emailHeld: i.email_held_at !== null,
+      voidedDay: dayOf(i.voided_at),
+      voidReason: i.void_reason,
+    }));
+  return {
+    contractId: contract.data.id,
+    cancelled: contract.data.status === "cancelled",
+    totalCents: revision.total_cents,
+    homeowners: signerNames.parse(revision.signers).map((s) => s.name),
+    sendAutomatically: settings.data.send_automatically,
+    messagesOn: leads.data.homeowner_messages_enabled,
+    today,
+    rows: paymentRows(items, invoices, today),
+  };
+}
+
+const dueKind = z.enum(DUE_KINDS);
+const invoiceStatus = z.enum(["review", "open", "void"]);
+const signerNames = z.array(z.object({ name: z.string() }));
+
+// ───────────────────────── Settings · Payments ─────────────────────────
+
+const CARD_LIMIT = "Enter a card limit from $0.01 to $999,999.99, or leave it empty.";
+/** The form: hold or send, and the largest payment by card (empty takes no cards). Stripe's own limit is $999,999.99. */
+export const paymentSettingsSchema = z
+  .object({
+    when: z.enum(["hold", "auto"], { error: "Choose what happens when a payment comes due." }),
+    cardLimit: z.string({ error: CARD_LIMIT }).transform((text, ctx) => {
+      if (text.trim() === "") return null;
+      const cents = parseDollarsToCents(text, 99_999_999);
+      if (cents !== null && cents > 0) return cents;
+      ctx.addIssue({ code: "custom", message: CARD_LIMIT });
+      return z.NEVER;
+    }),
+  })
+  .transform((v) => ({ sendAutomatically: v.when === "auto", cardLimitCents: v.cardLimit }));
+export type PaymentSettings = z.output<typeof paymentSettingsSchema>;
+
+export async function getPaymentSettings(ctx: ServerCtx): Promise<PaymentSettings> {
+  const { data, error } = await ctx.supabase.from("company_payment_settings").select("send_automatically, card_limit_cents").single();
+  if (error !== null) fail(error);
+  return { sendAutomatically: data.send_automatically, cardLimitCents: data.card_limit_cents };
+}
+
+/** Owner only (Postgres refuses anyone else). Reads the row back, so success means it was saved. */
+export async function savePaymentSettings(ctx: ServerCtx, input: PaymentSettings): Promise<void> {
+  const { error } = await ctx.supabase.rpc("save_payment_settings", {
+    p_send_automatically: input.sendAutomatically,
+    ...(input.cardLimitCents === null ? {} : { p_card_limit_cents: input.cardLimitCents }),
+  });
+  if (error !== null) fail(error);
+  const saved = await getPaymentSettings(ctx);
+  if (saved.sendAutomatically !== input.sendAutomatically || saved.cardLimitCents !== input.cardLimitCents) {
+    throw new InvoiceError("Someone else changed these settings just now. Reload to see them.");
+  }
+}
+
+// ───────────────────────── Automatic sending ─────────────────────────
 
 /** Sends each on its own: one that fails is reported and never holds up the next. */
 export async function sendWaitingInvoicesWith(

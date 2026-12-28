@@ -12,6 +12,7 @@ const SECTIONS = [
   { to: "/office/settings/financial", label: "Financial" },
   { to: "/office/settings/labor-rates", label: "Labor rates" },
   { to: "/office/settings/terms", label: "Terms" },
+  { to: "/office/settings/payments", label: "Payments" },
   { to: "/office/settings/notifications", label: "Notifications" },
   { to: "/office/settings/leads", label: "Leads" },
 ] as const;
