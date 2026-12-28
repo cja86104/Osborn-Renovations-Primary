@@ -1,0 +1,112 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Forms.dc.html": {
+      "h": 690,
+      "title": "Stage reached, Record a payment, Refund, Take back, Void",
+      "w": 1440,
+      "x": 0,
+      "y": 2370
+    },
+    "Main.dc.html": {
+      "h": 1150,
+      "title": "Phone · Invoice (homeowner)",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Money.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "title": "Desktop · Money (owner and office)",
+      "w": 1440,
+      "x": 1520,
+      "y": 2370
+    },
+    "MoneyPhone.dc.html": {
+      "h": 1000,
+      "title": "Phone · Money (owner and office)",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "PayStates.dc.html": {
+      "h": 760,
+      "title": "Invoice states (homeowner)",
+      "w": 1440,
+      "x": 0,
+      "y": 1300
+    },
+    "PaymentsCard.dc.html": {
+      "h": 970,
+      "title": "Job panel · Payments card states",
+      "w": 1440,
+      "x": 1520,
+      "y": 1300
+    },
+    "Pdf.dc.html": {
+      "h": 1056,
+      "paper": "letter",
+      "title": "PDF · Invoice",
+      "w": 816,
+      "x": 1410,
+      "y": 0
+    },
+    "Portal.dc.html": {
+      "h": 1000,
+      "title": "Phone · Payments on the portal home (homeowner)",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "PortalDesktop.dc.html": {
+      "expand": "fill",
+      "h": 620,
+      "title": "Desktop · Invoice (homeowner)",
+      "w": 1440,
+      "x": 0,
+      "y": 3350
+    },
+    "Settings.dc.html": {
+      "expand": "fill",
+      "h": 680,
+      "title": "Settings · Payments (owner)",
+      "w": 1440,
+      "x": 1520,
+      "y": 3350
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-28T05:50:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "t1": {
+      "kind": "title1",
+      "maxW": 2220,
+      "text": "Phase 5A · Getting paid on contracts — mockups for approval",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Portal.dc.html",
+    "MoneyPhone.dc.html",
+    "Pdf.dc.html",
+    "PayStates.dc.html",
+    "PaymentsCard.dc.html",
+    "Forms.dc.html",
+    "Money.dc.html",
+    "PortalDesktop.dc.html",
+    "Settings.dc.html"
+  ],
+  "pages": [],
+  "title": "Phase 5A payment mockups"
+}

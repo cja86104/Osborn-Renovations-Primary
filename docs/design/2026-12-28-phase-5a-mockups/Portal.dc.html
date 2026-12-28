@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payments on the portal home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&amp;family=Hanken+Grotesk:wght@400;500;600&amp;family=Playfair+Display:ital,wght@0,600;1,500&amp;display=swap">
+<style>
+body{margin:0;background:#0A1220}
+a{color:#C9A46A}a:hover{color:#E2C48E}
+.cut{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.num{font-family:'Chakra Petch',sans-serif;font-variant-numeric:tabular-nums}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}.t tbody tr:last-child>*{border-bottom:0}
+</style>
+</helmet>
+<div style="width:390px;min-height:1000px;background:#0A1220;color:#EEE7D8;font-family:'Hanken Grotesk',sans-serif;box-sizing:border-box;display:flex;flex-direction:column">
+<header style="padding:16px 20px;border-bottom:1px solid #6E5B3B;display:flex;justify-content:space-between;align-items:center"><span style="display:flex;flex-direction:column;line-height:1.05"><span style="font-family:'Playfair Display',serif;font-size:20px;letter-spacing:.2em">OSBORN</span><span style="font-size:9px;letter-spacing:.5em;color:#A8A090">RENOVATIONS</span></span><span style="font-family:'Playfair Display',serif;font-weight:600;font-style:italic;font-weight:500;font-size:15px;color:#D9D1C0">Homeowner portal</span></header>
+<main style="flex:1;padding:24px 20px 32px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start"><h1 style="margin:0;font-family:'Playfair Display',serif;font-weight:600;font-size:36px;line-height:1.1">Kitchen remodel</h1><span class="hud" style="font-size:10px;font-weight:600;white-space:nowrap;color:#E2C48E;border:1px solid #6E5B3B;padding:3px 7px">In progress</span></div>
+<section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:18px 16px;display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;padding-bottom:10px;border-bottom:1px solid #6E5B3B;font-family:'Playfair Display',serif;font-style:italic;font-weight:500;font-size:23px;color:#E2C48E">Payments</h2>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"><span style="display:flex;flex-direction:column;gap:5px"><span class="hud" style="font-size:11px;color:#A8A090">Paid to date</span><span class="num" style="font-size:26px;font-weight:600;line-height:1.05">$6,826.67</span></span><span style="display:flex;flex-direction:column;gap:5px;border-left:1px solid #6E5B3B;padding-left:16px"><span class="hud" style="font-size:11px;color:#A8A090">Due Mar 4</span><span class="num" style="font-size:26px;font-weight:600;line-height:1.05">$6,826.67</span></span></div>
+<div role="img" aria-label="One of three payments is paid and one is due" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:4px;height:14px"><span style="box-sizing:border-box;background:#C9A46A"></span><span style="box-sizing:border-box;border:1px solid #C9A46A;background:#2A2A2C"></span><span style="box-sizing:border-box;border:1px solid #4A4230"></span></div>
+<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px"><li style="border:1px solid #3B3424;padding:11px 12px;display:flex;flex-direction:column;gap:9px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-weight:600;font-size:15px">Deposit</span><span style="font-size:13px;line-height:1.4;color:#A8A090">Paid Dec 28 by bank transfer</span></span><span style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span class="num" style="font-size:15px;font-weight:600">$6,826.67</span><span class="hud" style="font-size:10px;font-weight:600;white-space:nowrap;color:#0A1220;background:#8FBF8A;padding:3px 7px">Paid</span></span></div></li><li style="border:1px solid #C9A46A;padding:11px 12px;display:flex;flex-direction:column;gap:9px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-weight:600;font-size:15px">Cabinets installed</span><span style="font-size:13px;line-height:1.4;color:#A8A090">Due Mar 4, 2027</span></span><span style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span class="num" style="font-size:15px;font-weight:600">$6,826.67</span><span class="hud" style="font-size:10px;font-weight:600;white-space:nowrap;color:#0A1220;background:#C9A46A;padding:3px 7px">Pay now</span></span></div><a href="Main.dc.html" class="cut" style="min-height:48px;padding:0 12px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;font-family:'Hanken Grotesk',sans-serif;font-size:14px;border:0;background:#C9A46A;color:#0A1220;font-weight:600">View invoice and pay</a></li><li style="border:1px solid #3B3424;padding:11px 12px;display:flex;flex-direction:column;gap:9px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-weight:600;font-size:15px">Completion</span><span style="font-size:13px;line-height:1.4;color:#A8A090">Mar 26, 2027</span></span><span style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span class="num" style="font-size:15px;font-weight:600">$6,826.66</span><span class="hud" style="font-size:10px;font-weight:600;white-space:nowrap;color:#A8A090;border:1px solid #3B3424;padding:3px 7px">Coming up</span></span></div></li></ul>
+<p style="margin:0;font-size:13px;line-height:1.5;color:#A8A090">Contract price $20,480.00. Changes to it are always in writing and signed by you.</p>
+</section>
+<section class="cut" style="background:#0F1A2C;border:1px solid #6E5B3B;padding:16px;display:flex;flex-direction:column;gap:10px"><h2 style="margin:0;font-family:'Playfair Display',serif;font-weight:600;font-size:20px">Your contracts</h2><a href="#" style="min-height:52px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#EEE7D8;text-decoration:none"><span style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:600">Kitchen remodel</span><span style="font-size:13px;color:#A8A090">Signed by everyone</span></span><span class="hud" style="font-size:10px;font-weight:600;white-space:nowrap;color:#0A1220;background:#8FBF8A;padding:3px 7px">Signed</span></a></section>
+</main>
+<nav aria-label="Main" style="border-top:1px solid #6E5B3B;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"><a href="#" aria-current="page" style="min-height:58px;display:flex;align-items:center;justify-content:center;color:#EEE7D8;text-decoration:none;font-size:14px;font-weight:600"><span style="border-bottom:2px solid #C9A46A;padding-bottom:3px">Home</span></a><a href="#" style="min-height:58px;display:flex;align-items:center;justify-content:center;color:#A8A090;text-decoration:none;font-size:14px">Notifications</a></nav></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

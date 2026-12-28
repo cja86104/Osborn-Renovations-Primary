@@ -56,7 +56,7 @@ These are settled and are not reopened during the build.
 | Ownership | Allen Code Co owns the source. Each company supplies its identity, credentials, rates, trades, documents and branding through private onboarding. |
 | Starting point | The client runs on paper today. No data migration; onboarding includes setting up QuickBooks Online. |
 | Accounting | QuickBooks Online, two-way sync, built into the app. |
-| Payments | Stripe (cards and ACH). No Stripe Connect. Webhook URLs include www. |
+| Payments | Stripe (cards and ACH). No Stripe Connect. The webhook uses the app's own exact address, with no redirect. |
 | Chat AI model | anthropic/claude-haiku-5.5 through OpenRouter for every AI feature. |
 | Image generation | xAI Grok Imagine Image 2.0 through OpenRouter, for design previews. Swappable by config. |
 | Speech | Same setup as Auntie's Tykes: Whisper Large v3 Turbo pinned to Groq for speech-to-text, Gemini Flash Lite TTS with a GPT-4o mini TTS fallback for speech-out. |
@@ -100,7 +100,7 @@ One React Router (Vite) app on Vercel, one Supabase project, and every AI call g
 | Auth | Supabase Auth: email magic link and password for staff, magic link for homeowners and subs |
 | Files | Supabase Storage, private buckets, signed URLs, photos resized on upload |
 | Validation | Zod schema on every route, loader input and action, from the first commit |
-| Payments | Stripe Checkout and Payment Element for cards and ACH, webhooks at https://www.<domain>/api/stripe/webhook |
+| Payments | Stripe Checkout for cards and ACH, webhooks at https://<the app's address>/api/stripe/webhook |
 | Accounting | QuickBooks Online API with OAuth 2.0, tokens encrypted at rest |
 | E-sign | Built in: typed or drawn signature, IP, timestamp, document hash, signed PDF stored |
 | PDF | Server-side PDF generation for estimates, contracts, change orders, invoices, lien waivers |
@@ -346,7 +346,7 @@ The app owns jobs, estimates and invoices. Stripe collects the money and QuickBo
 ### Stripe
 
 - Homeowners pay by card or ACH bank debit through Stripe Checkout or the Payment Element in the portal. Card fees can be shown to the homeowner as a choice between card and the cheaper ACH. Whether to pass on a card surcharge is a business decision to make with the client, within card-network and state rules.
-- Payments are recorded only from verified webhooks (payment_intent.succeeded, charge.refunded, ACH processing and payment_failed), never from the browser redirect. The webhook URL includes www.
+- Payments are recorded only from verified webhooks (payment_intent.succeeded, charge.refunded, ACH processing and payment_failed), never from the browser redirect. The webhook uses the app's own exact address, with no redirect.
 - Webhook handling is idempotent by Stripe event id.
 - Offline payments (check, cash) are recorded by office with a reference number and an attachment.
 - Refunds are issued from the app by the owner only, logged and synced.
@@ -730,7 +730,7 @@ Acceptance evidence must support a buyer’s code review, independent security r
 
 ### Deployment
 
-- Vercel production on the client's domain, using www. as the canonical host. Preview deployments use a separate Supabase project.
+- Vercel production on the client's domain, at the app's own address (`app.` for Osborn, whose `www.` is the public website). Preview deployments use a separate Supabase project.
 - A new, dedicated Supabase project for this client, never shared with another product.
 - Database migrations are numbered SQL files in the repo, applied in order.
 - Backups (no point-in-time recovery; its monthly cost is out of budget, Chris 8 Dec 2026). Keep Supabase's daily backups, and add a scheduled off-site backup every 6 hours, so at most about 6 hours of data can be lost:
@@ -864,6 +864,10 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 26 Dec 2026 | A symbol never stops a proposal or contract from sending: the PDFs carry symbol fonts, and a character no font has prints as "?" | Chris | Phases 3 and 4 · PDFs |
 | 26 Dec 2026 | A job whose contract was only ever a draft can be deleted, its draft with it (the audit history keeps that it existed, not the homeowners' details); once a contract was sent the job stays, withdrawn ones included (migrations 0046, 0047) | Ruled in the build, reported to Chris 26 Dec | Phase 4 · Contracts and e-sign |
 | 26 Dec 2026 | The Contract card leaves out "Deposit can be requested" until Phase 5 can request one; "Send emails" shows only while homeowner emails are on | Ruled in the build, reported to Chris 26 Dec | Phase 4 · Contracts and e-sign; Phase 5 · Payments |
+| 27 Dec 2026 | Phase 4 signed off by Chris (handoff `docs/superpowers/handoffs/2026-12-26-phase-4-handoff.md`). Phase 5 (Payments and QuickBooks Online) starts, with design choices made with Chris before any build | Chris | Phase 4 · Contracts and e-sign; Phase 5 · Payments and QuickBooks Online |
+| 28 Dec 2026 | Phase 5 split into 5A (getting paid on contracts), 5B (quick jobs) and 5C (QuickBooks Online), each signed off. 5A design approved (spec `docs/superpowers/specs/2026-12-27-phase-5a-payments-design.md`): homeowners pay on Stripe Checkout, bank transfer first, cards up to a limit the owner sets, no added card fee for now; one invoice per contract payment; office records checks and cash, only owners refund; no separate retainage or percent-complete billing | Chris | Phase 5 · Payments and QuickBooks Online; Data model |
+| 28 Dec 2026 | The app's address at go-live is `app.johnosbornrenovations.com`, since `www` is the public website. The Stripe webhook uses that exact address with no redirect; this replaces the rule that the webhook URL includes `www.` | Builder's choice, delegated by Chris 28 Dec | Phase 5 · Stripe; Deployment |
+| 28 Dec 2026 | Phase 5A mockups locked (`docs/design/2026-12-28-phase-5a-mockups/`): the homeowner's invoice and its states, Payments on the portal home, the job panel's Payments card, Record a payment, Refund, Take back and Void, Money on desktop and phone with its rail tile, Settings · Payments, the invoice PDF | Chris | Phase 5 · Payments; Locked decisions (Visual system) |
 
 ## Optional client work after the core
 

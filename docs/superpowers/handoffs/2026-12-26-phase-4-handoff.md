@@ -5,7 +5,8 @@ Spec `docs/superpowers/specs/2026-12-17-phase-4-contracts-design.md` (approved 1
 natively, task by task, with no subagents (Chris). The standing rules are in `CLAUDE.md`: "Customers on jobs",
 "Contract template", "Signing and contracts", "Homeowner contract screens" and "Office contract screens".
 
-**Not signed off yet.** Chris's steps are below; the sign-off goes in the blueprint's decision history.
+**Signed off by Chris on 27 Dec 2026** (blueprint decision history). 0048 is applied to Osborn Testing and `npm run db:test`
+is green (Chris, 28 Dec 2026).
 
 ## What is built
 
@@ -38,7 +39,7 @@ natively, task by task, with no subagents (Chris). The standing rules are in `CL
 | 0045 | The warranty is the last section, always initialed | Applied |
 | 0046 | Resend to one person; `delete_job` knows contracts | Applied |
 | 0047 | `delete_customer` finds a customer's history by index | Applied |
-| 0048 | Homeowners signing at the same moment; unsent proposal PDF clean-up | **To apply** |
+| 0048 | Homeowners signing at the same moment; unsent proposal PDF clean-up | Applied |
 
 Next migration: 0049.
 
