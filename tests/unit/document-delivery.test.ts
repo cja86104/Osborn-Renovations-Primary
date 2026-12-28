@@ -169,7 +169,7 @@ describe("the Resend transport", () => {
       return new Response(JSON.stringify({ id: "re_1" }), { headers: { "Content-Type": "application/json" } });
     });
     await createResendTransport("re_test", "John Osborn <john@example.test>").send({
-      to: "dana@example.test", subject: "S", html: "<p>H</p>", text: "T", idempotencyKey: "k", ...(attachments === undefined ? {} : { attachments }),
+      to: "dana@osborn-mail.net", subject: "S", html: "<p>H</p>", text: "T", idempotencyKey: "k", ...(attachments === undefined ? {} : { attachments }),
     });
     return JSON.parse(bodies[0] ?? "{}") as Record<string, unknown>;
   }
