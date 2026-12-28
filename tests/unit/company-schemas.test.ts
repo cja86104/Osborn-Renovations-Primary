@@ -190,6 +190,8 @@ describe("notificationDefaultsSchema", () => {
       contract_signed: { inApp: false, email: false },
       contract_ready_to_countersign: { inApp: false, email: false },
       contract_executed: { inApp: false, email: false },
+      invoice_to_review: { inApp: false, email: false },
+      invoice_overdue: { inApp: false, email: false },
     });
   });
 });

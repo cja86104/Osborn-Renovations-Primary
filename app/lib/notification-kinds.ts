@@ -1,6 +1,6 @@
 import type { AppRole } from "./auth/roles";
 
-/** Every notification kind the database can raise (0018 adds the org-staff job and trade partner kinds, 0025–0027 the lead kinds, 0035 the estimate kinds, 0037 staff_added, 0038 the proposal kinds, 0044 the contract kinds), with who can receive it. */
+/** Every notification kind the database can raise (0018 adds the org-staff job and trade partner kinds, 0025–0027 the lead kinds, 0035 the estimate kinds, 0037 staff_added, 0038 the proposal kinds, 0044 the contract kinds, 0049 the invoice kinds), with who can receive it. The homeowner's invoice_sent (0049) isn't here: it always shows, and its email is the invoice email, so a switch would do nothing. */
 export const NOTIFICATION_KINDS = [
   { kind: "job_assigned", label: "When I'm added to a job", roles: ["crew_lead", "crew", "sub", "homeowner"] },
   { kind: "invitation_accepted", label: "When someone accepts my invitation", roles: ["owner", "office"] },
@@ -24,6 +24,8 @@ export const NOTIFICATION_KINDS = [
   { kind: "contract_signed", label: "When a homeowner signs a contract", roles: ["owner", "office"] },
   { kind: "contract_ready_to_countersign", label: "When a contract is ready to countersign", roles: ["owner"] },
   { kind: "contract_executed", label: "When a contract is executed", roles: ["owner", "office"] },
+  { kind: "invoice_to_review", label: "When an invoice is ready to review", roles: ["owner", "office"] },
+  { kind: "invoice_overdue", label: "When an invoice is overdue", roles: ["owner", "office"] },
 ] as const satisfies readonly { kind: string; label: string; roles: readonly AppRole[] }[];
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]["kind"];

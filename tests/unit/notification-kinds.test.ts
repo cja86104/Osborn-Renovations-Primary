@@ -27,7 +27,13 @@ describe("notification kinds", () => {
       contract_signed: ["owner", "office"],
       contract_ready_to_countersign: ["owner"],
       contract_executed: ["owner", "office"],
+      invoice_to_review: ["owner", "office"],
+      invoice_overdue: ["owner", "office"],
     });
+  });
+
+  it("offers no switch for a homeowner's new invoice, whose email is the invoice email", () => {
+    expect(NOTIFICATION_KINDS.map((k): string => k.kind)).not.toContain("invoice_sent");
   });
 
   it("labels the estimate kinds for the notification settings", () => {
