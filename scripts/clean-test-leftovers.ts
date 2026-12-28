@@ -3,7 +3,7 @@
 // customers of leads those users own (leads, houses, estimates and their saved versions, visits, photos, notifications
 // and queued email about them). A lead's estimate versions can't be removed with the secret key (0035), so customers
 // go through delete_customer in a short-lived owner session made for the purpose and removed again. A job holds its
-// contract (0044), so the contracts of those jobs go first, with their invoices (0049), signing requests, deliveries,
+// contract (0044), so the contracts of those jobs go first, with their invoices (0049) and payments (0050), signing requests, deliveries,
 // PDFs, notifications and queued email; then contract template versions the test users saved.
 // Run it only while no test suite is running, or it removes that run's users mid-test.
 //   npm run test:clean-leftovers -- --dry-run   list what would be removed
@@ -102,8 +102,12 @@ if (contracts.length > 0) {
   }
   must("delete deliveries", await admin.from("document_deliveries").delete().eq("document_kind", "contract").in("document_id", revisionIds));
   must("delete signing requests", await admin.from("signing_requests").delete().eq("document_kind", "contract").in("document_id", revisionIds));
+  const paid = must("delete payments", await admin.from("payments").delete().in("invoice_id", invoices.map((i) => i.id)).select("id")) ?? [];
+  for (const { id } of paid) {
+    for (const template of ["payment_received", "payment_failed"]) must("delete queued payment email", await admin.from("outbound_operations").delete().like("operation_key", `${template}:${id}:%`));
+  }
   const billed = must("delete invoices", await admin.from("invoices").delete().in("contract_id", contracts).select("id")) ?? [];
-  console.log(`Removed ${String(billed.length)} invoice(s).`);
+  console.log(`Removed ${String(billed.length)} invoice(s) and ${String(paid.length)} payment(s).`);
   // If the cron billed one of them just now, this stops with an error; run the script again.
   const deleted = must("delete contracts", await admin.from("contracts").delete().in("id", contracts).select("id")) ?? [];
   console.log(`Removed ${String(deleted.length)} contract(s).`);

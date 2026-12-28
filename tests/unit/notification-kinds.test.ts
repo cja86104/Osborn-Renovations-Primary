@@ -29,11 +29,15 @@ describe("notification kinds", () => {
       contract_executed: ["owner", "office"],
       invoice_to_review: ["owner", "office"],
       invoice_overdue: ["owner", "office"],
+      payment_received: ["owner", "office"],
+      payment_failed: ["owner", "office"],
+      payment_overpaid: ["owner"],
+      payment_taken_back: ["owner"],
     });
   });
 
-  it("offers no switch for a homeowner's new invoice, whose email is the invoice email", () => {
-    expect(NOTIFICATION_KINDS.map((k): string => k.kind)).not.toContain("invoice_sent");
+  it("offers no switch for a homeowner's new invoice or payment, whose emails are the invoice and the receipt", () => {
+    for (const kind of ["invoice_sent", "payment_confirmed"]) expect(NOTIFICATION_KINDS.map((k): string => k.kind)).not.toContain(kind);
   });
 
   it("labels the estimate kinds for the notification settings", () => {

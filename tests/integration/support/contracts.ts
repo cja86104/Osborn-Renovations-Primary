@@ -199,6 +199,11 @@ export async function removeContractsOfJobs(jobIds: string[]): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
     const invoices = must("read invoices", await admin.from("invoices").select("id, pdf_file_id").in("contract_id", contractIds)) ?? [];
     const invoiceIds = invoices.map((i) => i.id);
+    // Payments hold their invoice (0050); their returns and refunds go with them.
+    const payments = must("payments", await admin.from("payments").delete().in("invoice_id", invoiceIds).select("id")) ?? [];
+    for (const { id } of payments) {
+      for (const template of ["payment_received", "payment_failed"]) must("queued payment email", await admin.from("outbound_operations").delete().like("operation_key", `${template}:${id}:%`));
+    }
     must("invoices", await admin.from("invoices").delete().in("id", invoiceIds));
     fileIds.push(...invoices.map((i) => i.pdf_file_id).filter((id) => id !== null));
     for (const id of invoiceIds) must("queued invoice email", await admin.from("outbound_operations").delete().like("operation_key", `invoice:${id}:%`));

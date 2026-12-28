@@ -192,6 +192,10 @@ describe("notificationDefaultsSchema", () => {
       contract_executed: { inApp: false, email: false },
       invoice_to_review: { inApp: false, email: false },
       invoice_overdue: { inApp: false, email: false },
+      payment_received: { inApp: false, email: false },
+      payment_failed: { inApp: false, email: false },
+      payment_overpaid: { inApp: false, email: false },
+      payment_taken_back: { inApp: false, email: false },
     });
   });
 });

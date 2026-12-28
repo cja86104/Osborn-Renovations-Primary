@@ -1,6 +1,6 @@
 import type { AppRole } from "./auth/roles";
 
-/** Every notification kind the database can raise (0018 adds the org-staff job and trade partner kinds, 0025–0027 the lead kinds, 0035 the estimate kinds, 0037 staff_added, 0038 the proposal kinds, 0044 the contract kinds, 0049 the invoice kinds), with who can receive it. The homeowner's invoice_sent (0049) isn't here: it always shows, and its email is the invoice email, so a switch would do nothing. */
+/** Every notification kind the database can raise (0018 adds the org-staff job and trade partner kinds, 0025–0027 the lead kinds, 0035 the estimate kinds, 0037 staff_added, 0038 the proposal kinds, 0044 the contract kinds, 0049 the invoice kinds, 0050 the payment kinds), with who can receive it. The homeowner's invoice_sent (0049) and payment_confirmed (0050) aren't here: they always show, and their email is the invoice email or the receipt, so a switch would do nothing. */
 export const NOTIFICATION_KINDS = [
   { kind: "job_assigned", label: "When I'm added to a job", roles: ["crew_lead", "crew", "sub", "homeowner"] },
   { kind: "invitation_accepted", label: "When someone accepts my invitation", roles: ["owner", "office"] },
@@ -26,6 +26,10 @@ export const NOTIFICATION_KINDS = [
   { kind: "contract_executed", label: "When a contract is executed", roles: ["owner", "office"] },
   { kind: "invoice_to_review", label: "When an invoice is ready to review", roles: ["owner", "office"] },
   { kind: "invoice_overdue", label: "When an invoice is overdue", roles: ["owner", "office"] },
+  { kind: "payment_received", label: "When a payment arrives", roles: ["owner", "office"] },
+  { kind: "payment_failed", label: "When a payment doesn't go through", roles: ["owner", "office"] },
+  { kind: "payment_overpaid", label: "When an invoice is overpaid", roles: ["owner"] },
+  { kind: "payment_taken_back", label: "When a recorded payment is taken back", roles: ["owner"] },
 ] as const satisfies readonly { kind: string; label: string; roles: readonly AppRole[] }[];
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]["kind"];

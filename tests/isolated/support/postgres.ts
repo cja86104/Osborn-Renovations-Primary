@@ -71,6 +71,8 @@ export async function startIsolatedDatabase(upTo?: string): Promise<IsolatedData
   const pg = new EmbeddedPostgres({
     databaseDir: join(dir, "data"),
     port: await freePort(),
+    // Each signed-in person keeps a connection; the payment tests have more than the usual 100.
+    postgresFlags: ["-c", "max_connections=300"],
     user: "postgres",
     password: randomBytes(16).toString("hex"),
     persistent: false,
