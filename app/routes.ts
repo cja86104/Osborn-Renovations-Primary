@@ -73,4 +73,6 @@ export default [
   route("api/geocode", "routes/api.geocode.ts"),
   route("api/leads/match", "routes/api.leads.match.ts"),
   route("api/cron/outbound", "routes/api.cron.outbound.ts"),
+  // Stripe's messages about online payments (Phase 5A); the address is set in Stripe's dashboard.
+  route("api/stripe/webhook", "routes/api.stripe.webhook.ts"),
 ] satisfies RouteConfig;

@@ -7,6 +7,7 @@ import { sweepUnsentProposals } from "~/lib/proposals.server";
 import { deliverDue } from "~/lib/outbound/queue.server";
 import { resendTransportFromEnv } from "~/lib/outbound/resend.server";
 import { isCronAuthorized } from "~/lib/outbound/rules";
+import { checkPayments } from "~/lib/stripe/payments.server";
 import { createSupabaseAdminClient } from "~/lib/supabase/server.server";
 import type { Route } from "./+types/api.cron.outbound";
 
@@ -24,8 +25,8 @@ async function step<T>(what: string, run: () => Promise<T>): Promise<T | { error
 /**
  * Vercel Cron (every 5 minutes): raises lead reminders and queues due homeowner messages (0027), removes lead photo
  * uploads abandoned for more than a day (deep review), proposal and contract PDFs that never went out and pay left on
- * expired invitations (0037), finishes contracts whose last signature is in (0044), makes the invoices that are due, sends
- * the automatic ones and reports the overdue ones (0049), then sends queued email. Requires Authorization: Bearer
+ * expired invitations (0037), finishes contracts whose last signature is in (0044), asks Stripe about payments past
+ * their time (0050), makes the invoices that are due, sends the automatic ones and reports the overdue ones (0049), then sends queued email. Requires Authorization: Bearer
  * CRON_SECRET. A failed sweep is reported and never holds up delivery.
  */
 export async function loader({ request }: Route.LoaderArgs) {
@@ -70,6 +71,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     console.error("Unsent contract PDF sweep failed:", message);
     unsentContractPdfs = { error: message };
   }
+  // Payments Stripe's messages may have missed, before anything is called overdue (0050).
+  const payments = await step("Checking payments with Stripe", () => checkPayments(admin));
   // After the contracts above, so one executed just now is billed in the same run.
   const invoices = {
     made: await step("Making due invoices", () => raiseDueInvoices(admin)),
@@ -87,6 +90,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       unsentProposals,
       contracts,
       unsentContractPdfs,
+      payments,
       invoices,
       expiredInvitationPay: expiredPay.error === null ? expiredPay.data : { error: expiredPay.error.message },
     },

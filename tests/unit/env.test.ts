@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConfigError, parseServerEnv } from "~/lib/env.server";
+import { ConfigError, parseServerEnv, parseStripeEnv } from "~/lib/env.server";
 import { toPublicEnv } from "~/lib/env.public";
 
 const valid = {
@@ -60,5 +60,49 @@ describe("toPublicEnv", () => {
       "supabasePublishableKey",
       "publicOrigin",
     ]);
+  });
+});
+
+describe("parseStripeEnv", () => {
+  const test = { STRIPE_SECRET_KEY: "sk_test_abc", STRIPE_WEBHOOK_SECRET: "whsec_abc" };
+  const live = { STRIPE_SECRET_KEY: "sk_live_abc", STRIPE_WEBHOOK_SECRET: "whsec_abc", STRIPE_MODE: "live", VERCEL_ENV: "production" };
+
+  it("is off when neither key is set, blank included", () => {
+    expect(parseStripeEnv({})).toBeNull();
+    expect(parseStripeEnv({ STRIPE_SECRET_KEY: " ", STRIPE_WEBHOOK_SECRET: "", STRIPE_MODE: "test" })).toBeNull();
+  });
+
+  it("is in test mode unless live is asked for", () => {
+    expect(parseStripeEnv(test)).toEqual({ secretKey: "sk_test_abc", webhookSecret: "whsec_abc", mode: "test" });
+    expect(parseStripeEnv({ ...test, STRIPE_SECRET_KEY: "rk_test_abc" })?.mode).toBe("test");
+    expect(parseStripeEnv(live)?.mode).toBe("live");
+  });
+
+  it("refuses one key without the other, naming the missing one", () => {
+    expect(() => parseStripeEnv({ STRIPE_SECRET_KEY: "sk_test_abc" })).toThrow(/missing: STRIPE_WEBHOOK_SECRET/);
+    expect(() => parseStripeEnv({ STRIPE_WEBHOOK_SECRET: "whsec_abc" })).toThrow(/missing: STRIPE_SECRET_KEY/);
+  });
+
+  it("refuses a key whose mode isn't the one asked for, a public key, and an unknown mode, never printing a key", () => {
+    const bad = [
+      { ...test, STRIPE_SECRET_KEY: "sk_live_secret" },
+      { ...live, STRIPE_SECRET_KEY: "sk_test_secret" },
+      { ...test, STRIPE_SECRET_KEY: "pk_test_secret" },
+      { ...test, STRIPE_WEBHOOK_SECRET: "secret" },
+      { ...test, STRIPE_MODE: "production" },
+      // Live money only on the production deployment.
+      { ...live, VERCEL_ENV: "preview" },
+      { ...live, VERCEL_ENV: undefined },
+    ];
+    for (const env of bad) {
+      let caught: unknown;
+      try {
+        parseStripeEnv(env);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught, JSON.stringify(env)).toBeInstanceOf(ConfigError);
+      expect(String(caught)).not.toContain("secret");
+    }
   });
 });

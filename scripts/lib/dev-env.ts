@@ -18,6 +18,9 @@ export function devEnvFrom(raw: Record<string, string | undefined>, port: number
   if (missing.length > 0) throw new Error(`Local development needs ${missing.join(", ")} in .env.local.`);
   const url = (raw.TEST_SUPABASE_URL ?? "").trim();
   assertNotProduction(url, "TEST_SUPABASE_URL");
+  if ((raw.STRIPE_MODE ?? "").trim() === "live" || /^(sk|rk)_live_/.test((raw.STRIPE_SECRET_KEY ?? "").trim())) {
+    throw new Error("Local development never uses live Stripe keys. Put the test ones in .env.local.");
+  }
   return {
     SUPABASE_URL: url,
     SUPABASE_PUBLISHABLE_KEY: (raw.TEST_SUPABASE_PUBLISHABLE_KEY ?? "").trim(),

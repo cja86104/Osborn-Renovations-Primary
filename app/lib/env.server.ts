@@ -73,3 +73,28 @@ export function getServerEnv(): ServerEnv {
   cached ??= parseServerEnv(process.env);
   return cached;
 }
+
+/** Stripe's keys and mode, or null while online payments aren't set up. */
+export type StripeEnv = { secretKey: string; webhookSecret: string; mode: "test" | "live" };
+
+/**
+ * Both keys or neither. Test mode unless STRIPE_MODE is live, which only the production deployment may use; the secret
+ * key has to be of that mode. Kept apart from the server environment, so a mistyped Stripe key stops online payments
+ * and never the whole app.
+ */
+export function parseStripeEnv(raw: Record<string, string | undefined>): StripeEnv | null {
+  const read = (name: string) => (raw[name] ?? "").trim();
+  const secretKey = read("STRIPE_SECRET_KEY");
+  const webhookSecret = read("STRIPE_WEBHOOK_SECRET");
+  if (secretKey === "" && webhookSecret === "") return null;
+  if (secretKey === "" || webhookSecret === "") throw new ConfigError([secretKey === "" ? "STRIPE_SECRET_KEY" : "STRIPE_WEBHOOK_SECRET"], []);
+  const mode = read("STRIPE_MODE") || "test";
+  if (mode !== "test" && mode !== "live") throw new ConfigError([], ["STRIPE_MODE"]);
+  if (mode === "live" && raw.VERCEL_ENV !== "production") throw new ConfigError([], ["STRIPE_MODE"]);
+  const invalid = [
+    ...(new RegExp(`^(sk|rk)_${mode}_`).test(secretKey) ? [] : ["STRIPE_SECRET_KEY"]),
+    ...(webhookSecret.startsWith("whsec_") ? [] : ["STRIPE_WEBHOOK_SECRET"]),
+  ];
+  if (invalid.length > 0) throw new ConfigError([], invalid);
+  return { secretKey, webhookSecret, mode };
+}

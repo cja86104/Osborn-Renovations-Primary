@@ -35,4 +35,9 @@ describe("devEnvFrom", () => {
   it("names any missing setting", () => {
     expect(() => devEnvFrom({ ...raw, EMAIL_FROM: "" }, 5173)).toThrow(/EMAIL_FROM/);
   });
+  it("refuses live Stripe keys, whatever the mode says", () => {
+    expect(() => devEnvFrom({ ...raw, STRIPE_MODE: "live" }, 5173)).toThrow(/live/);
+    expect(() => devEnvFrom({ ...raw, STRIPE_SECRET_KEY: "sk_live_x" }, 5173)).toThrow(/live/);
+    expect(() => devEnvFrom({ ...raw, STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x" }, 5173)).not.toThrow();
+  });
 });

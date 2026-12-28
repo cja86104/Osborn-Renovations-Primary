@@ -7,7 +7,13 @@ import { Input } from "~/components/ui/input";
 import { ORG_ROLES } from "~/lib/auth/roles";
 import { requireRole } from "~/lib/auth/session.server";
 import { getPaymentSettings, InvoiceError, paymentSettingsSchema, savePaymentSettings } from "~/lib/invoices.server";
+import { getCompanyPublic } from "~/lib/company.server";
 import { formatCents } from "~/lib/money";
+import { stripeStatus, type StripeStatus } from "~/lib/stripe/client.server";
+import { lastStripeMessageAt } from "~/lib/stripe/webhook.server";
+import { createSupabaseAdminClient } from "~/lib/supabase/server.server";
+import { cn } from "~/lib/utils";
+import { formatDate } from "~/lib/clock";
 import type { Route } from "./+types/office.settings.payments";
 
 export function meta() {
@@ -17,7 +23,10 @@ export function meta() {
 /** Settings · Payments (Phase 5A spec §5; locked mockup Settings): the owner edits, office reads. */
 export async function loader({ request }: Route.LoaderArgs) {
   const session = await requireRole(request, ORG_ROLES);
-  return data({ canEdit: session.user.role === "owner", settings: await getPaymentSettings(session) }, { headers: session.headers });
+  const stripe = stripeStatus();
+  const [settings, company, lastAt] = await Promise.all([getPaymentSettings(session), getCompanyPublic(session.supabase), stripe.state === "on" ? lastStripeMessageAt(createSupabaseAdminClient()) : null]);
+  const lastMessage = lastAt === null ? null : formatDate(new Date(lastAt), company?.timezone ?? "UTC");
+  return data({ canEdit: session.user.role === "owner", settings, stripe, lastMessage }, { headers: session.headers });
 }
 
 type Result = { ok?: string; error?: string };
@@ -42,7 +51,7 @@ const CHOICES = [
 ] as const;
 
 export default function PaymentSettings({ loaderData }: Route.ComponentProps) {
-  const { canEdit, settings } = loaderData;
+  const { canEdit, settings, stripe, lastMessage } = loaderData;
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
   const chosen = settings.sendAutomatically ? "auto" : "hold";
@@ -82,9 +91,32 @@ export default function PaymentSettings({ loaderData }: Route.ComponentProps) {
           </dl>
         )}
       </Panel>
-      <Panel title="Stripe" aside={<span className="hud bg-danger px-1.5 py-0.5 text-[10px] text-paper">Not connected</span>} className="max-w-md min-w-0 flex-[1_1_19rem]">
-        <p className="m-0 text-sm leading-normal">Online payments aren’t connected. Invoices tell homeowners how to pay by check.</p>
-      </Panel>
+      <StripePanel stripe={stripe} lastMessage={lastMessage} />
     </div>
+  );
+}
+
+/** Whether online payments are connected. The keys live in the server's settings and are never shown or typed here. */
+function StripePanel({ stripe, lastMessage }: { stripe: StripeStatus; lastMessage: string | null }) {
+  const on = stripe.state === "on";
+  const tag = on ? `Connected · ${stripe.mode} mode` : "Not connected";
+  return (
+    <Panel
+      title="Stripe"
+      aside={<span className={cn("hud px-1.5 py-0.5 text-[10px]", on ? "bg-accent text-accent-ink" : "bg-danger text-paper")}>{tag}</span>}
+      className="max-w-md min-w-0 flex-[1_1_19rem]"
+    >
+      {on ? (
+        <dl className="m-0 flex flex-col gap-3">
+          <SettingValue id="stripe-last" label="Last message from Stripe" value={lastMessage ?? "None yet"} />
+          {stripe.mode === "test" && <p className="m-0 text-sm leading-normal text-ink-muted">Test mode takes no real money.</p>}
+        </dl>
+      ) : (
+        <p className="m-0 text-sm leading-normal [overflow-wrap:anywhere]">
+          Online payments aren’t connected. Invoices tell homeowners how to pay by check.
+          {stripe.state === "broken" && ` The server’s Stripe settings need fixing: ${stripe.names.join(", ")}.`}
+        </p>
+      )}
+    </Panel>
   );
 }

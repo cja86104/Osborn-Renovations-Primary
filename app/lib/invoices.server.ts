@@ -15,6 +15,7 @@ import { renderInvoicePdf } from "~/lib/invoice-pdf.server";
 import { paymentRows, shapeInvoiceView, type InvoiceView, type PaymentsCard } from "~/lib/payments";
 import type { PdfBrand } from "~/lib/proposal-pdf.server";
 import { loadPdfBrand } from "~/lib/proposals.server";
+import { closeOpenPages } from "~/lib/stripe/payments.server";
 import { createSupabaseAdminClient, createSupabaseAnonClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
 
 // ───────────────────────── Errors ─────────────────────────
@@ -121,7 +122,7 @@ export function sendInvoiceFrom(db: AppSupabaseClient, admin: AppSupabaseClient,
     {
       prepare: (id) => invoiceToSend(db, id),
       async pdf(view) {
-        // Paying online arrives with Stripe (Task 5); until then the PDF says how to pay by check.
+        // Paying online arrives with the portal's invoice page (Task 6); until then the PDF says how to pay by check.
         return renderInvoicePdf(view, await letter.brand(), { portalAddress: letter.portalAddress, online: false });
       },
       store: (bytes, view) =>
@@ -222,8 +223,11 @@ export async function emailInvoice(ctx: ServerCtx, invoiceId: string): Promise<n
   return data;
 }
 
+/** Closes a homeowner's open payment page first; Postgres refuses once money is on the invoice or on its way. */
 export async function voidInvoice(ctx: ServerCtx, invoiceId: string, reason: string): Promise<void> {
-  const { error } = await ctx.supabase.rpc("void_invoice", { p_invoice: mustId(invoiceId), p_reason: reason });
+  const id = mustId(invoiceId);
+  if (reason.trim() !== "") await closeOpenPages(ctx, { invoice: id });
+  const { error } = await ctx.supabase.rpc("void_invoice", { p_invoice: id, p_reason: reason });
   if (error !== null) fail(error);
 }
 

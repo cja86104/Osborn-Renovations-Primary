@@ -146,3 +146,38 @@ describe("the invoice email (Phase 5A spec §6)", () => {
     expect(HOMEOWNER_TEMPLATES).toContain("invoice");
   });
 });
+
+describe("receipts and failed payments (Phase 5A spec §6)", () => {
+  const invoice = "0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e";
+  const base = {
+    payment: "1f1e2d3c-4b5a-4968-8778-695a4b3c2d1e", invoice, number: 1004, name: "Cabinets installed", method: "bank", amountCents: 682667, balanceCents: 0,
+    receivedOn: "2027-03-09", signerName: "Dana Miller", jobName: "Kitchen remodel", companyName: "Osborn Renovations",
+  };
+  const origin = "https://app.example.com/anything";
+
+  it("a receipt says what arrived, how and when, and that the invoice is paid", () => {
+    const email = renderQueuedEmail("payment_received", base, origin);
+    expect(email.subject).toBe("Osborn Renovations: payment received, $6,826.67");
+    expect(email.text).toContain("We received $6,826.67 by bank transfer on March 9, 2027 for invoice 1004, Cabinets installed, on Kitchen remodel. The invoice is paid.");
+    expect(email.text).toContain(`https://app.example.com/portal/invoices/${invoice}`);
+  });
+
+  it("a part-payment says what is left, and other ways of paying aren't named", () => {
+    const text = renderQueuedEmail("payment_received", { ...base, method: "other", amountCents: 100000, balanceCents: 582667 }, origin).text;
+    expect(text).toContain("We received $1,000.00 on March 9, 2027");
+    expect(text).toContain("$5,826.67 is still to pay on it.");
+  });
+
+  it("a failed payment says nothing was taken and how to go on", () => {
+    const email = renderQueuedEmail("payment_failed", { ...base, balanceCents: 682667, receivedOn: null }, origin);
+    expect(email.subject).toBe("Osborn Renovations: your payment didn't go through");
+    expect(email.text).toContain("The bank transfer of $6,826.67 for invoice 1004, Cabinets installed, on Kitchen remodel didn't go through, so nothing was taken.");
+  });
+
+  it("both are checked again just before they are sent, and refuse an id that isn't one", () => {
+    for (const template of ["payment_received", "payment_failed"]) {
+      expect(HOMEOWNER_TEMPLATES).toContain(template);
+      expect(() => renderQueuedEmail(template, { ...base, invoice: "../office" }, origin)).toThrow();
+    }
+  });
+});

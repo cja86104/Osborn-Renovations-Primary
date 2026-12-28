@@ -361,3 +361,47 @@ export function renderInvoiceEmail(data: InvoiceEmailData, publicOrigin: string)
     note: "Open it to see what it is for and how to pay. It stays in your portal with your other payments.",
   });
 }
+
+/** A receipt, or a payment that didn't go through (Phase 5A): one of the invoice's payments, linked to the invoice. */
+export type PaymentEmailData = {
+  companyName: string;
+  signerName: string;
+  jobName: string;
+  number: number;
+  name: string;
+  method: "bank" | "card" | "check" | "cash" | "other";
+  amountCents: number;
+  /** What is still to pay on the invoice after it. */
+  balanceCents: number;
+  invoiceId: string;
+};
+
+const PAID_HOW = { bank: " by bank transfer", card: " by card", check: " by check", cash: " in cash", other: "" } as const;
+
+/** `receivedOn` is a company date, YYYY-MM-DD. */
+export function renderPaymentReceivedEmail(data: PaymentEmailData & { receivedOn: string }, publicOrigin: string): RenderedEmail {
+  const amount = formatCents(data.amountCents);
+  const left = data.balanceCents === 0 ? "The invoice is paid." : `${formatCents(data.balanceCents)} is still to pay on it.`;
+  return buttonMessage({
+    subject: `${data.companyName}: payment received, ${amount}`,
+    companyName: data.companyName,
+    recipientName: data.signerName,
+    paragraph: `We received ${amount}${PAID_HOW[data.method]} on ${formatCompanyDate(data.receivedOn)} for invoice ${String(data.number)}, ${data.name}, on ${data.jobName}. ${left}`,
+    button: "View your invoice",
+    url: `${new URL(publicOrigin).origin}/portal/invoices/${data.invoiceId}`,
+    note: "Keep this email as your receipt. The payment also shows in your portal.",
+  });
+}
+
+export function renderPaymentFailedEmail(data: PaymentEmailData, publicOrigin: string): RenderedEmail {
+  const what = data.method === "bank" ? "bank transfer" : "payment";
+  return buttonMessage({
+    subject: `${data.companyName}: your payment didn't go through`,
+    companyName: data.companyName,
+    recipientName: data.signerName,
+    paragraph: `The ${what} of ${formatCents(data.amountCents)} for invoice ${String(data.number)}, ${data.name}, on ${data.jobName} didn't go through, so nothing was taken. The amount is still due.`,
+    button: "View your invoice",
+    url: `${new URL(publicOrigin).origin}/portal/invoices/${data.invoiceId}`,
+    note: "Check the account you used, or pay another way.",
+  });
+}

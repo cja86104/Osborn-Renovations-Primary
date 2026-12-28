@@ -7,6 +7,8 @@ import {
   renderContractSigningEmail,
   renderInvitationEmail,
   renderInvoiceEmail,
+  renderPaymentFailedEmail,
+  renderPaymentReceivedEmail,
   renderNotificationEmail,
   renderProposalEmail,
   renderProposalNudgeEmail,
@@ -102,6 +104,20 @@ const invoicePayload = z.object({
   companyName: z.string().min(1),
 });
 
+/** A receipt or a failed payment (0050): ids and amounts, never a link, a fee or anything of Stripe's. */
+const paymentPayload = z.object({
+  invoice: z.uuid(),
+  number: z.int().positive(),
+  name: z.string().min(1),
+  method: z.enum(["bank", "card", "check", "cash", "other"]),
+  amountCents: z.int().positive(),
+  balanceCents: z.int().nonnegative(),
+  signerName: z.string().min(1),
+  jobName: z.string().min(1),
+  companyName: z.string().min(1),
+});
+const receiptPayload = paymentPayload.extend({ receivedOn: z.iso.date() });
+
 /** The full link for a notification path on this installation (unsafe or missing paths go home). */
 export function notificationLink(publicOrigin: string, linkPath: string | null): string {
   return `${new URL(publicOrigin).origin}${safeRedirectPath(linkPath, NOTIFICATION_HOME)}`;
@@ -164,6 +180,14 @@ export function renderQueuedEmail(template: string, payload: unknown, publicOrig
     const { invoice, ...i } = invoicePayload.parse(payload);
     return renderInvoiceEmail({ ...i, invoiceId: invoice }, publicOrigin);
   }
+  if (template === "payment_received") {
+    const { invoice, ...p } = receiptPayload.parse(payload);
+    return renderPaymentReceivedEmail({ ...p, invoiceId: invoice }, publicOrigin);
+  }
+  if (template === "payment_failed") {
+    const { invoice, ...p } = paymentPayload.parse(payload);
+    return renderPaymentFailedEmail({ ...p, invoiceId: invoice }, publicOrigin);
+  }
   if (template !== "invitation") throw new Error(`Unknown template: ${template}`);
   const parsed = invitationPayload.parse(payload);
   return renderInvitationEmail({
@@ -197,8 +221,8 @@ function describeError(err: unknown): string {
 /** `missing`: the row was gone when its result was written back (deep review: every update is read back). */
 export type DeliverySummary = { sent: number; failed: number; deferred: number; withdrawn: number; missing: number };
 
-/** Homeowner messages (0027, 0038, 0044, 0049): checked again just before sending, since their reason can go away. */
-export const HOMEOWNER_TEMPLATES: readonly string[] = ["visit_confirmation", "visit_reminder", "proposal_nudge", "proposal", "contract_signing", "contract_executed", "invoice"];
+/** Homeowner messages (0027, 0038, 0044, 0049, 0050): checked again just before sending, since their reason can go away. */
+export const HOMEOWNER_TEMPLATES: readonly string[] = ["visit_confirmation", "visit_reminder", "proposal_nudge", "proposal", "contract_signing", "contract_executed", "invoice", "payment_received", "payment_failed"];
 
 /**
  * Leases due operations (optionally only those whose key starts with keyPrefix), sends them with links on

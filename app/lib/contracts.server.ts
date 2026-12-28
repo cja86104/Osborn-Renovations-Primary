@@ -31,6 +31,7 @@ import { charCount } from "~/lib/jobs";
 import { PRICE_VIEWS } from "~/lib/proposals";
 import { loadPdfBrand, requestIp } from "~/lib/proposals.server";
 import { DRAWING_MAX, fitSignature } from "~/lib/signature-path";
+import { closeOpenPages } from "~/lib/stripe/payments.server";
 import { createSupabaseAdminClient, createSupabaseAnonClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
 
 // ───────────────────────── Errors ─────────────────────────
@@ -392,6 +393,8 @@ export async function withdrawContract(ctx: ServerCtx, contractId: string, input
 
 export async function cancelContract(ctx: ServerCtx, contractId: string, input: unknown): Promise<void> {
   const c = check(cancelSchema.safeParse(input));
+  // Nobody should be left on a page paying for a cancelled contract (0050).
+  await closeOpenPages(ctx, { contract: mustId(contractId) });
   const { error } = await ctx.supabase.rpc("cancel_contract", {
     p_contract: mustId(contractId),
     p_agreed_by: c.agreedBy,
