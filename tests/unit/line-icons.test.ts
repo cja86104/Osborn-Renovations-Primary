@@ -5,7 +5,7 @@ import { RailIcon } from "~/components/command/RailIcons";
 import { LineIcon } from "~/components/shell/LineIcons";
 import type { NavIconKey } from "~/lib/auth/nav";
 
-const KEYS: NavIconKey[] = ["home", "job-map", "today", "people", "settings", "notifications", "account", "more", "projects", "trade-partners"];
+const KEYS: NavIconKey[] = ["home", "job-map", "today", "people", "settings", "notifications", "account", "more", "projects", "trade-partners", "money"];
 
 describe("LineIcon", () => {
   it.each(KEYS)("draws %s as a flat 24px line icon in the current text color", (icon) => {
@@ -39,7 +39,7 @@ describe("LineIcon fills", () => {
 });
 
 describe("RailIcon", () => {
-  it.each(["projects", "trade-partners"] as const)("draws the %s tile on the plinth", (icon) => {
+  it.each(["projects", "trade-partners", "money"] as const)("draws the %s tile on the plinth", (icon) => {
     const svg = renderToStaticMarkup(createElement(RailIcon, { icon }));
     expect(svg).toContain('viewBox="0 0 60 52"');
     // The plinth is two paths; the glyph stands on it.

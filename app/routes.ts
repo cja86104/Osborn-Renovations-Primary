@@ -19,6 +19,7 @@ export default [
     // Pages of their own rather than panels over the map: the contract form and the owner's countersign (Phase 4).
     route("jobs/:jobId/contract", "routes/office.jobs.$jobId.contract.tsx"),
     route("jobs/:jobId/countersign", "routes/office.jobs.$jobId.countersign.tsx"),
+    route("money", "routes/office.money.tsx"),
     route("leads", "routes/office.leads.tsx"),
     route("leads/new", "routes/office.leads.new.tsx"),
     route("leads/:leadId", "routes/office.leads.$leadId.tsx"),

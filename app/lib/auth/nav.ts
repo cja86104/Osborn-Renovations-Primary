@@ -14,6 +14,7 @@ export type NavIconKey =
   | "projects"
   | "trade-partners"
   | "leads"
+  | "money"
   | "site-visits"
   | "library";
 
@@ -39,6 +40,8 @@ export function navItemsFor(role: AppRole, flags: { hasUnread: boolean; hasUnrea
     case "office":
       return [
         { label: "Job map", to: "/office", icon: "job-map" },
+        // Money (Phase 5A): every invoice across jobs.
+        { label: "Money", to: "/office/money", icon: "money" },
         // Leads (Phase 2) says New while a lead notification is unread (spec 2026-12-10 §7.1).
         { label: "Leads", to: "/office/leads", icon: "leads", ...(flags.hasUnreadLeads === true ? { badge: "new" as const } : {}) },
         { label: "New projects", to: "/office/projects", icon: "projects" },

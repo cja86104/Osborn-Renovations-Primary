@@ -10,6 +10,7 @@ import { getServerEnv } from "~/lib/env.server";
 import { cleanUpAfter, pdfName, removeUnusedPdf, storePdfAsServer, type StoredPdf } from "~/lib/files/stored-pdf.server";
 import { shapeHomeownerInvoice, shapeMyPayments, type HomeownerInvoice, type MyPayments } from "~/lib/homeowner-payments";
 import { normalizeId } from "~/lib/ids";
+import { shapeMoneyList } from "~/lib/money-list";
 import { renderInvoicePdf, type InvoicePayWays } from "~/lib/invoice-pdf.server";
 import { shapeInvoiceView, shapePaymentsCard, type InvoiceView, type PaymentsCard } from "~/lib/payments";
 import type { PdfBrand } from "~/lib/proposal-pdf.server";
@@ -339,6 +340,13 @@ export async function paymentsCardForJob(ctx: ServerCtx, jobId: string): Promise
   const { data, error } = await ctx.supabase.rpc("payments_card", { p_job: id });
   if (error !== null) fail(error);
   return data === null ? null : shapePaymentsCard(data);
+}
+
+/** Every invoice across jobs, for the Money screen. */
+export async function moneyList(ctx: ServerCtx): Promise<ReturnType<typeof shapeMoneyList>> {
+  const { data, error } = await ctx.supabase.rpc("money_list");
+  if (error !== null) fail(error);
+  return shapeMoneyList(data);
 }
 
 // ───────────────────────── Settings · Payments ─────────────────────────

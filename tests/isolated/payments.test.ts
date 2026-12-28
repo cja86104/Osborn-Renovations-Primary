@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import type { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { moneyPage, shapeMoneyList } from "~/lib/money-list";
 import { homeownerSchedule, invoiceFace, shapeHomeownerInvoice, shapeMyPayments } from "~/lib/homeowner-payments";
 import { contractSteps, type ExecutedContract, type Homeowner, type ScheduleItem } from "./support/contracts";
 import { fixtures, sqlState } from "./support/fixtures";
@@ -588,6 +589,13 @@ describe("what each person reads", () => {
     expect(card.rows[1]?.invoice?.payments).toMatchObject([{ method: "check", reference: "1042", amount_cents: 200000, refundable_cents: 200000 }]);
     const list = (await p.one(office.query<{ r: { invoices: Row[] } }>("select public.money_list() as r"))).r;
     expect(list.invoices.find((i) => i.id === invoice)).toMatchObject({ state: "part_paid", balance_cents: AMOUNT - 200000, job_id: k.job });
+    const shaped = shapeMoneyList((await p.one(office.query<{ r: unknown }>("select public.money_list() as r"))).r);
+    const page = moneyPage(shaped, "open", 1);
+    expect(page.rows.find((r) => r.id === invoice)).toMatchObject({ balanceCents: AMOUNT - 200000, tag: { label: "Part paid" }, jobId: k.job });
+    // What the page adds up is what Postgres says of every invoice.
+    const owed = await p.one(admin().query<{ n: string }>(`select coalesce(sum(t.balance_cents), 0) as n from public.invoices i cross join lateral public.invoice_totals(i.id) t
+      where i.status = 'open' and t.processing_cents = 0`));
+    expect(page.owed.cents).toBe(Number(owed.n));
     expect((await p.one(office.query<{ r: unknown }>("select public.payments_card($1) as r", [await fx.job()]))).r).toBeNull();
     const crew = await as(await fx.person("crew"));
     for (const sql of ["select public.money_list()", `select public.payments_card('${k.job}')`]) expect(await sqlState(crew.query(sql))).toBe("42501");

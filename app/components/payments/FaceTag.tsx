@@ -5,7 +5,8 @@ const TONES: Record<FaceTone, string> = {
   act: "bg-accent text-accent-ink",
   alert: "bg-danger text-paper",
   done: "bg-success text-paper",
-  moving: "border border-accent text-accent",
+  // The product's fixed blue status color, as the locked mockups draw Processing.
+  moving: "border border-[#6F8FB8] text-[#A9C0DE]",
   quiet: "border border-line-strong text-ink-muted",
 };
 

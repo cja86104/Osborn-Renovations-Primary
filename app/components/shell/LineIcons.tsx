@@ -33,6 +33,13 @@ const PATHS: Record<LineIconKey, ReactNode> = {
       <path d="M5 19.5h13" />
     </>
   ),
+  money: (
+    <>
+      <ellipse cx="12" cy="6.5" rx="7.5" ry="3" />
+      <path d="M4.5 6.5v5.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6.5" />
+      <path d="M4.5 12v5.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V12" />
+    </>
+  ),
   leads: (
     <>
       <path d="M3.5 4.5h17l-6.5 7.5v6l-4 2v-8z" />

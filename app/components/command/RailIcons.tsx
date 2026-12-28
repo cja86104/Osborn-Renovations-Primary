@@ -68,6 +68,14 @@ const GLYPHS: Record<NavIconKey, React.ReactNode> = {
       <path d="M12 27h24M24 13v5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
     </>
   ),
+  // Coins in a stack, the top one gold (locked mockup Money).
+  money: (
+    <>
+      <path d="M18 24v5c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5v-5M18 17v5c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5v-5" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <ellipse cx="30" cy="13" rx="12" ry="4.5" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" />
+      <path d="M18 13v3c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5v-3" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" />
+    </>
+  ),
   // A funnel with a lead dropping in: inquiries narrowing to jobs (drawn for this product).
   leads: (
     <>

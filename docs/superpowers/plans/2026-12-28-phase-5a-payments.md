@@ -147,8 +147,8 @@ Screens match `Main`, `Portal`, `PortalDesktop` and `PayStates`. Pay is a form p
 
 Screens match `Money.dc.html` and `MoneyPhone.dc.html`. Owed = balances of open invoices that aren't processing. Filters live in the address (`?show=overdue`). Order: overdue, due, to review, processing, paid (newest first, 50 with Show more).
 
-- [ ] **Step 1: Failing tests:** `totals match the rows`; `a processing invoice isn't counted as owed`; `a part-paid invoice counts what is left`; e2e `each filter and row opens the right thing`; `crew and trade partners are sent home`; nav test for the tile.
-- [ ] **Step 2: Implement.** **Step 3:** checks → exit 0. Stop for Chris: `npx playwright test tests/e2e/money.spec.ts tests/e2e/command-shell.spec.ts`.
+- [x] **Step 1: Failing tests:** `totals match the rows`; `a processing invoice isn't counted as owed`; `a part-paid invoice counts what is left`; e2e `each filter and row opens the right thing`; `crew and trade partners are sent home`; nav test for the tile.
+- [x] **Step 2: Implement.** **Step 3:** checks → exit 0. Stop for Chris: `npx playwright test tests/e2e/money.spec.ts tests/e2e/command-shell.spec.ts`.
 
 ### Task 9: Permission proof, docs and sign-off
 

@@ -22,12 +22,12 @@ const routePaths = declaredPaths(routeConfig);
 const declared = (path: string) => routePaths.has(path);
 
 describe("navItemsFor (rail and phone bar: one tile per delivered phase screen)", () => {
-  it("owner and office: Job map, Leads, New projects, Trade partners (9 Dec 2026 rail order; Leads arrives in Phase 2)", () => {
+  it("owner and office: Job map, Money, Leads, New projects, Trade partners (9 Dec 2026 rail order; Money arrives in Phase 5)", () => {
     for (const role of ["owner", "office"] as const) {
       const items = navItemsFor(role);
-      expect(labels(items)).toEqual(["Job map", "Leads", "New projects", "Trade partners"]);
-      expect(paths(items)).toEqual(["/office", "/office/leads", "/office/projects", "/office/trade-partners"]);
-      expect(items.map((i) => i.icon)).toEqual(["job-map", "leads", "projects", "trade-partners"]);
+      expect(labels(items)).toEqual(["Job map", "Money", "Leads", "New projects", "Trade partners"]);
+      expect(paths(items)).toEqual(["/office", "/office/money", "/office/leads", "/office/projects", "/office/trade-partners"]);
+      expect(items.map((i) => i.icon)).toEqual(["job-map", "money", "leads", "projects", "trade-partners"]);
     }
   });
   it("owner and office: Leads says New while a lead notification is unread", () => {
