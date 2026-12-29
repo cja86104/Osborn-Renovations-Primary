@@ -685,14 +685,14 @@ isOneToOne: false
                   ]
                 },"invoices": {
                   Row: {
-                    "amount_cents": number,"contract_id": string,"created_at": string,"created_by": string | null,"due_on": string | null,"email_held_at": string | null,"email_queued_at": string | null,"id": string,"job_id": string,"name": string,"number": number,"overdue_noticed_at": string | null,"pdf_file_id": string | null,"pdf_sha256": string | null,"revision_id": string,"send_when_ready": boolean,"sent_at": string | null,"sent_by": string | null,"sort": number,"status": string,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
+                    "amount_cents": number,"contract_id": string | null,"created_at": string,"created_by": string | null,"due_on": string | null,"email_held_at": string | null,"email_queued_at": string | null,"id": string,"job_id": string,"link_key": string | null,"name": string,"number": number,"overdue_noticed_at": string | null,"pdf_file_id": string | null,"pdf_sha256": string | null,"revision_id": string | null,"send_when_ready": boolean,"sent_at": string | null,"sent_by": string | null,"sort": number | null,"status": string,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"contract_id": string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"email_held_at"?: string | null,"email_queued_at"?: string | null,"id"?: string,"job_id": string,"name": string,"number": number,"overdue_noticed_at"?: string | null,"pdf_file_id"?: string | null,"pdf_sha256"?: string | null,"revision_id": string,"send_when_ready": boolean,"sent_at"?: string | null,"sent_by"?: string | null,"sort": number,"status"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                    "amount_cents": number,"contract_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"email_held_at"?: string | null,"email_queued_at"?: string | null,"id"?: string,"job_id": string,"link_key"?: string | null,"name": string,"number": number,"overdue_noticed_at"?: string | null,"pdf_file_id"?: string | null,"pdf_sha256"?: string | null,"revision_id"?: string | null,"send_when_ready": boolean,"sent_at"?: string | null,"sent_by"?: string | null,"sort"?: number | null,"status"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Update: {
-                    "amount_cents"?: number,"contract_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"email_held_at"?: string | null,"email_queued_at"?: string | null,"id"?: string,"job_id"?: string,"name"?: string,"number"?: number,"overdue_noticed_at"?: string | null,"pdf_file_id"?: string | null,"pdf_sha256"?: string | null,"revision_id"?: string,"send_when_ready"?: boolean,"sent_at"?: string | null,"sent_by"?: string | null,"sort"?: number,"status"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                    "amount_cents"?: number,"contract_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"email_held_at"?: string | null,"email_queued_at"?: string | null,"id"?: string,"job_id"?: string,"link_key"?: string | null,"name"?: string,"number"?: number,"overdue_noticed_at"?: string | null,"pdf_file_id"?: string | null,"pdf_sha256"?: string | null,"revision_id"?: string | null,"send_when_ready"?: boolean,"sent_at"?: string | null,"sent_by"?: string | null,"sort"?: number | null,"status"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1153,6 +1153,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"quick_jobs": {
+                  Row: {
+                    "called_off_at": string | null,"called_off_by": string | null,"called_off_reason": string | null,"created_at": string,"created_by": string | null,"job_id": string,"scheduled_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "called_off_at"?: string | null,"called_off_by"?: string | null,"called_off_reason"?: string | null,"created_at"?: string,"created_by"?: string | null,"job_id": string,"scheduled_at": string
+                  }
+                  Update: {
+                    "called_off_at"?: string | null,"called_off_by"?: string | null,"called_off_reason"?: string | null,"created_at"?: string,"created_by"?: string | null,"job_id"?: string,"scheduled_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "quick_jobs_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"quick_payment_checks": {
+                  Row: {
+                    "asked_at": string,"declined": boolean,"payment_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asked_at"?: string,"declined"?: boolean,"payment_id": string
+                  }
+                  Update: {
+                    "asked_at"?: string,"declined"?: boolean,"payment_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "quick_payment_checks_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: true
+      referencedRelation: "payments"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"refunds": {
                   Row: {
                     "amount_cents": number,"created_at": string,"created_by": string | null,"id": string,"payment_id": string,"reason": string,"reference": string | null,"status": string,"stripe_refund_id": string | null
@@ -1375,6 +1415,9 @@ isOneToOne: false
 "book_site_visit":
 { Args: { "p_duration"?: number,"p_lead": string,"p_notes"?: string,"p_starts_at": string }; Returns: string
                            },
+"call_off_quick_job":
+{ Args: { "p_job": string,"p_reason": string }; Returns: undefined
+                           },
 "can_create_file":
 { Args: { "p_audience": Database["public"]['Enums']["file_audience"],"p_bucket": string,"p_job": string }; Returns: boolean
                            },
@@ -1389,6 +1432,9 @@ isOneToOne: false
                            },
 "can_read_object":
 { Args: { "p_bucket": string,"p_name": string }; Returns: boolean
+                           },
+"can_take_payment":
+{ Args: { "p_job": string }; Returns: boolean
                            },
 "can_write_object":
 { Args: { "p_bucket": string,"p_name": string }; Returns: boolean
@@ -1423,6 +1469,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"claim_payment_check":
+{ Args: { "p_payment": string }; Returns: boolean
+                           },
 "company_local_label":
 { Args: { "p_at": string }; Returns: string
                            },
@@ -1467,6 +1516,9 @@ isOneToOne: false
                            },
 "create_lead":
 { Args: { "p_address"?: Json,"p_customer"?: string,"p_customer_name"?: string,"p_description": string,"p_email"?: string,"p_next_step": string,"p_next_step_due": string,"p_owner": string,"p_phone"?: string,"p_property"?: string,"p_referred_by"?: string,"p_source": string,"p_source_note"?: string }; Returns: string
+                           },
+"create_quick_job":
+{ Args: { "p_crew_notes"?: string,"p_customer"?: string,"p_customer_name"?: string,"p_email"?: string,"p_going": (string)[],"p_name": string,"p_phone"?: string,"p_scheduled_at": string,"p_site": Json,"p_total_cents"?: number,"p_work_details"?: string }; Returns: string
                            },
 "current_contract_template":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1612,6 +1664,11 @@ isOneToOne: false
 "invoice_payments_json":
 { Args: { "p_invoice": string,"p_staff": boolean }; Returns: Json
                            },
+"invoice_readers":
+{ Args: { "p_invoice": string }; Returns: {
+              "email": string,"id": string,"name": string
+            }[]
+                           },
 "invoice_state":
 { Args: { "p_balance": number,"p_invoice": Omit<Database["public"]['Tables']["invoices"]['Row'], Database["public"]['Tables']["invoices"]['ComputedFields']>,"p_overpaid": number,"p_processing": number,"p_received": number,"p_refunded": number,"p_reversed": number }; Returns: string
                            },
@@ -1707,7 +1764,7 @@ isOneToOne: false
 "lock_invoice":
 { Args: { "p_invoice": string }; Returns: {
               "amount_cents": number,
-"contract_id": string,
+"contract_id": string | null,
 "created_at": string,
 "created_by": string | null,
 "due_on": string | null,
@@ -1715,16 +1772,17 @@ isOneToOne: false
 "email_queued_at": string | null,
 "id": string,
 "job_id": string,
+"link_key": string | null,
 "name": string,
 "number": number,
 "overdue_noticed_at": string | null,
 "pdf_file_id": string | null,
 "pdf_sha256": string | null,
-"revision_id": string,
+"revision_id": string | null,
 "send_when_ready": boolean,
 "sent_at": string | null,
 "sent_by": string | null,
-"sort": number,
+"sort": number | null,
 "status": string,
 "void_reason": string | null,
 "voided_at": string | null,
@@ -1765,6 +1823,22 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "leads"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"lock_quick_job":
+{ Args: { "p_called_off": string,"p_job": string }; Returns: {
+              "called_off_at": string | null,
+"called_off_by": string | null,
+"called_off_reason": string | null,
+"created_at": string,
+"created_by": string | null,
+"job_id": string,
+"scheduled_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "quick_jobs"
         isOneToOne: true
         isSetofReturn: false
       } },
@@ -1813,6 +1887,9 @@ isOneToOne: false
                            },
 "money_list":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"move_quick_job":
+{ Args: { "p_job": string,"p_scheduled_at": string }; Returns: undefined
                            },
 "my_account":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1871,10 +1948,16 @@ isOneToOne: false
               "expired": boolean,"expires_on": string,"id": string,"sent_at": string,"status": string,"title": string,"version_number": number
             }[]
                            },
+"my_quick_jobs":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "my_unread_flags":
 { Args: Record<PropertyKey, never>; Returns: {
               "any_unread": boolean,"lead_unread": boolean
             }[]
+                           },
+"note_payment_declined":
+{ Args: { "p_declined": boolean,"p_payment": string }; Returns: undefined
                            },
 "notification_channel_enabled":
 { Args: { "p_channel": string,"p_kind": string,"p_user": string }; Returns: boolean
@@ -1899,6 +1982,9 @@ isOneToOne: false
                            },
 "notify_org_staff":
 { Args: { "p_entity_id": string,"p_entity_type": string,"p_kind": string,"p_link": string,"p_title": string }; Returns: undefined
+                           },
+"notify_quick_job_crew":
+{ Args: { "p_job": string,"p_kind": string,"p_title": string }; Returns: undefined
                            },
 "open_signing_requests":
 { Args: { "p_document": string,"p_file": string,"p_initials": (string)[],"p_kind": string,"p_sha256": string,"p_signers": Json }; Returns: {
@@ -2005,6 +2091,26 @@ isOneToOne: false
 "queue_visit_confirmation":
 { Args: { "p_visit": string }; Returns: undefined
                            },
+"quick_job_card":
+{ Args: { "p_job": string }; Returns: Json
+                           },
+"quick_job_for_taker":
+{ Args: { "p_job": string }; Returns: Json
+                           },
+"quick_live_payment":
+{ Args: { "p_job": string }; Returns: string
+                           },
+"quick_pay_view":
+{ Args: { "p_key": string }; Returns: Json
+                           },
+"quick_payment_under_way":
+{ Args: { "p_invoice": string }; Returns: {
+              "declined": boolean,"payment": string
+            }[]
+                           },
+"quick_take_json":
+{ Args: { "p_job": string,"p_with_key": boolean }; Returns: Json
+                           },
 "raise_due_invoices":
 { Args: { "p_contract"?: string }; Returns: number
                            },
@@ -2070,6 +2176,9 @@ isOneToOne: false
                            },
 "require_org_staff":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"require_payment_taker":
+{ Args: { "p_job": string }; Returns: undefined
                            },
 "resend_contract_copy":
 { Args: { "p_delivery": string }; Returns: undefined
@@ -2158,6 +2267,9 @@ isOneToOne: false
 "set_lead_stage":
 { Args: { "p_lead": string,"p_stage": string }; Returns: undefined
                            },
+"set_quick_total":
+{ Args: { "p_job": string,"p_replaces"?: string,"p_total_cents": number }; Returns: Json
+                           },
 "set_staff_pay":
 { Args: { "p_amount_cents"?: number,"p_person": string,"p_type"?: string }; Returns: undefined
                            },
@@ -2189,6 +2301,9 @@ isOneToOne: false
                            },
 "start_payment":
 { Args: { "p_invoice": string,"p_method": string }; Returns: Json
+                           },
+"start_quick_payment":
+{ Args: { "p_key": string }; Returns: Json
                            },
 "start_refund":
 { Args: { "p_amount_cents": number,"p_payment": string,"p_reason": string,"p_reference"?: string }; Returns: Json

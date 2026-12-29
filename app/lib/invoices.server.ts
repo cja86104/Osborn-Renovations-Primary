@@ -109,6 +109,8 @@ async function invoiceToSend(db: AppSupabaseClient, invoiceId: string): Promise<
   // The company as the signed contract names it.
   const invoice = await db.from("invoices").select("revision_id").eq("id", invoiceId).single();
   if (invoice.error !== null) fail(invoice.error);
+  // Only a contract's invoice is sent with a PDF; a quick job's (0053) is open from the start.
+  if (invoice.data.revision_id === null) throw new InvoiceError(GONE);
   const revision = await db.from("contract_revisions").select("document").eq("id", invoice.data.revision_id).single();
   if (revision.error !== null) fail(revision.error);
   return shapeInvoiceView({ ...data, company: partyCompany.parse(revision.data.document).parties.company });

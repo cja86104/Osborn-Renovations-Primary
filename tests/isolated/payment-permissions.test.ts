@@ -1,4 +1,4 @@
-// Who may do what with invoices and payments (0049–0051), on a throwaway Postgres: every function and table those
+// Who may do what with invoices and payments (0049–0054), on a throwaway Postgres: every function and table those
 // migrations made, so a new one can't arrive open. The permission proof repeats it against Osborn Testing as real
 // signed-in people (tests/integration/permission-proof.test.ts).
 import type { Client } from "pg";
@@ -64,20 +64,20 @@ const refused = async (names: string[], calls: Record<string, string>) => {
   for (const name of names) for (const [what, sql] of Object.entries(calls)) expect(await sqlState(who(name).query(sql)), `${name}: ${what}`).toBe("42501");
 };
 
-describe("what 0049 to 0051 made", () => {
+describe("what 0049 to 0054 made", () => {
   // Anything else these migrations made is internal: only other functions run it.
   const SIGNED_IN = [
-    "bill_payment", "finish_invoice_send", "invoice_for_homeowner", "money_list", "my_payments", "payments_card", "prepare_invoice_send", "record_offline_payment",
-    "save_payment_settings", "send_invoice_email", "start_payment", "start_refund", "take_back_payment", "void_invoice",
+    "bill_payment", "call_off_quick_job", "create_quick_job", "finish_invoice_send", "invoice_for_homeowner", "money_list", "move_quick_job", "my_payments", "my_quick_jobs", "payments_card", "prepare_invoice_send", "quick_job_card", "quick_job_for_taker", "quick_live_payment", "record_offline_payment",
+    "save_payment_settings", "send_invoice_email", "set_quick_total", "start_payment", "start_refund", "take_back_payment", "void_invoice",
   ];
-  const TABLES = ["company_payment_settings", "invoices", "payment_reversals", "payments", "refunds", "stripe_events"];
+  const TABLES = ["company_payment_settings", "invoices", "payment_reversals", "payments", "quick_jobs", "quick_payment_checks", "refunds", "stripe_events"];
 
   it("visitors run none of it, and signed-in people only the functions that check who they are", async () => {
     const { rows } = await database().admin.query<{ name: string; anon: boolean; signed_in: boolean; fixed_path: boolean }>(
       `select p.proname as name, has_function_privilege('anon', p.oid, 'execute') as anon, has_function_privilege('authenticated', p.oid, 'execute') as signed_in,
               coalesce(p.proconfig::text, '') like '%search_path=%' as fixed_path
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-       where n.nspname = 'public' and p.proname ~ '(invoice|payment|refund|dispute|stripe|checkout|money_list|billing_actor|contract_paid|contract_cancelled)' and p.proname <> 'contract_billing_open'`,
+       where n.nspname = 'public' and p.proname ~ '(invoice|payment|quick|refund|dispute|stripe|checkout|money_list|billing_actor|contract_paid|contract_cancelled)' and p.proname <> 'contract_billing_open'`,
     );
     expect(rows.length).toBeGreaterThan(SIGNED_IN.length);
     expect(rows.filter((r) => r.anon).map((r) => r.name)).toEqual([]);
@@ -139,6 +139,18 @@ describe("each person", () => {
       address: "select stripe_session_url from public.payments",
       messages: "select * from public.stripe_events",
     });
+  });
+
+  it("a homeowner who signed and was later disabled, or signed in some other way than an email link, reads and pays nothing", async () => {
+    const sam = other.homeowners[0];
+    if (sam === undefined) throw new Error("no signer");
+    const byPassword = await database().connectAs(sam.id, [{ method: "password", timestamp: 1 }]);
+    const calls = [`select public.invoice_for_homeowner('${target}')`, `select public.start_payment('${target}', 'bank')`];
+    for (const sql of calls) expect(await sqlState(byPassword.query(sql)), `password: ${sql}`).toBe("42501");
+    await database().admin.query("update public.profiles set status = 'disabled' where id = $1", [sam.id]);
+    for (const sql of calls) expect(await sqlState(sam.client.query(sql)), `disabled: ${sql}`).toBe("42501");
+    await database().admin.query("update public.profiles set status = 'active' where id = $1", [sam.id]);
+    expect(await sqlState(sam.client.query(calls[0] ?? ""))).toBeNull();
   });
 
   it("only the homeowners who signed read an invoice or pay it: not one on the same job, another signer or the staff", async () => {

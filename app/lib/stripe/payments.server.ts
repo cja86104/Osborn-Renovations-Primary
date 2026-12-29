@@ -303,7 +303,7 @@ export function stripePorts(admin: AppSupabaseClient, client: Stripe): StripePor
       if (error !== null) throw new Error(`read a payment: ${error.message}`);
       if (data === null) return null;
       let payerEmail: string | null = null;
-      if (data.paid_by !== null) {
+      if (data.paid_by !== null && data.invoice.revision_id !== null) {
         const signer = await admin
           .from("signing_requests")
           .select("signer_email")

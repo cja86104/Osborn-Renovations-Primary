@@ -6,6 +6,8 @@ describe("notification kinds", () => {
     const byKind = Object.fromEntries(NOTIFICATION_KINDS.map((k) => [k.kind, [...k.roles]]));
     expect(byKind).toMatchObject({
       job_assigned: ["crew_lead", "crew", "sub", "homeowner"],
+      quick_job_moved: ["crew_lead", "crew"],
+      quick_job_called_off: ["crew_lead", "crew"],
       invitation_accepted: ["owner", "office"],
       job_created: ["owner", "office"],
       trade_partner_added: ["owner", "office"],
@@ -29,6 +31,7 @@ describe("notification kinds", () => {
       contract_executed: ["owner", "office"],
       invoice_to_review: ["owner", "office"],
       invoice_overdue: ["owner", "office"],
+      quick_job_unpaid: ["owner", "office"],
       payment_received: ["owner", "office"],
       payment_failed: ["owner", "office"],
       payment_overpaid: ["owner"],

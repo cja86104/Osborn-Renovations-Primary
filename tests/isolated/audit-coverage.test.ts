@@ -15,6 +15,7 @@ const NOT_AUDITED: Record<string, string> = {
   estimate_version_sections: "immutable copies; the version row records who and when",
   estimate_version_options: "immutable copies; the version row records who and when",
   estimate_version_lines: "immutable copies; the version row records who and when",
+  quick_payment_checks: "when Stripe was last asked about an open page and whether a card was declined on it; the payment is the record",
   stripe_events: "message ids for handling each once; what a message changed is audited on the payment",
 };
 
@@ -24,6 +25,7 @@ const NOT_CAPTURED: Record<string, string> = {
   "proposals.link_key": "the proposal's address: with it someone can ask for a sign-in link to the recipient",
   "signing_requests.link_key": "a signer's address: with it someone can ask for a sign-in link to the signer",
   "signatures.drawing": "a drawn signature's stroke data (up to 20,000 characters); the executed PDF keeps it",
+  "invoices.link_key": "a quick job's payment address: whoever has it can open the page",
   "payments.stripe_session_url": "the payment page's address: whoever has it can open the homeowner's page",
   "payments.checked_at": "when the cron last asked Stripe; not a change to the payment",
 };

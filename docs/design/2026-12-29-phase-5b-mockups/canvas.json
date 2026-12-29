@@ -1,0 +1,93 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "CrewStates.dc.html": {
+      "h": 1160,
+      "title": "Take payment, every state (the person going)",
+      "w": 1440,
+      "x": 0,
+      "y": 2000
+    },
+    "JobCard.dc.html": {
+      "h": 900,
+      "title": "Job panel · Quick job card (owner and office)",
+      "w": 1440,
+      "x": 0,
+      "y": 3280
+    },
+    "Main.dc.html": {
+      "h": 900,
+      "title": "3 · Take payment, the code (the person going)",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Money.dc.html": {
+      "expand": "fill",
+      "h": 980,
+      "title": "Desktop · Money with quick jobs",
+      "w": 1440,
+      "x": 1520,
+      "y": 3280
+    },
+    "NewQuickJob.dc.html": {
+      "h": 1820,
+      "title": "1 · New quick job (owner and office)",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Pay.dc.html": {
+      "h": 844,
+      "title": "4 · The customer's page",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "PayStates.dc.html": {
+      "h": 520,
+      "title": "The customer's page, after Pay",
+      "w": 1440,
+      "x": 1520,
+      "y": 2000
+    },
+    "Today.dc.html": {
+      "h": 1000,
+      "title": "2 · Today card (the person going)",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-29T13:22:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "t1": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Phase 5B · Quick jobs, mockups for approval",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "NewQuickJob.dc.html",
+    "Today.dc.html",
+    "Pay.dc.html",
+    "CrewStates.dc.html",
+    "PayStates.dc.html",
+    "JobCard.dc.html",
+    "Money.dc.html"
+  ],
+  "pages": [],
+  "title": "Phase 5B quick job mockups"
+}

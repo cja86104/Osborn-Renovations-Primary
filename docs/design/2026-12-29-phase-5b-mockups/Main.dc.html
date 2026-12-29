@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Take payment</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&amp;family=Hanken+Grotesk:wght@400;500;600&amp;family=Playfair+Display:wght@600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F7F2EA}
+a{color:#0B1F3A}a:hover{color:#7A5522}
+.cut{clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+.hud{font-family:'Chakra Petch',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.num{font-family:'Chakra Petch',sans-serif;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="width:390px;min-height:900px;box-sizing:border-box;background:#F7F2EA;color:#0B1F3A;font-family:'Hanken Grotesk',sans-serif;display:flex;flex-direction:column">
+  <header style="background:#0B1F3A;color:#F7F2EA;padding:14px 16px;display:flex;align-items:center;gap:12px">
+    <span style="flex:1;display:flex;flex-direction:column;line-height:1.05"><span style="font-family:'Playfair Display',serif;font-weight:600;font-size:20px;letter-spacing:.2em">OSBORN</span><span style="font-size:9px;letter-spacing:.5em;color:#D9D1C0">RENOVATIONS</span></span>
+    <span class="hud" style="border-left:1px solid #C9A46A;padding-left:12px;font-size:14px;font-weight:600;color:#C9A46A">Crew</span>
+    <button type="button" aria-label="Account menu" class="hud" style="width:48px;height:48px;border-radius:50%;border:2px solid #C9A46A;background:none;color:#C9A46A;font-size:14px;font-weight:600">MT</button>
+  </header>
+
+  <main style="flex:1;padding:12px 16px 24px;display:flex;flex-direction:column;gap:16px">
+    <a href="Today.dc.html" style="min-height:44px;display:inline-flex;align-items:center;font-size:17px;font-weight:600;text-decoration:none">← Today</a>
+
+    <div style="display:flex;flex-direction:column;gap:4px;text-align:center">
+      <h1 style="margin:0;font-size:18px;line-height:1.35;font-weight:500">Leaking kitchen sink</h1>
+      <span class="num" style="font-size:56px;line-height:1.05;font-weight:600">$185.00</span>
+    </div>
+
+    <section class="cut" aria-label="Payment code" style="background:#0B1F3A;padding:2px">
+      <div class="cut" style="background:#FFFFFF;padding:30px 24px 20px;display:flex;flex-direction:column;align-items:center;gap:16px">
+        <img src="/_blob/6881242ea5a9ae6b494dbb3d3e7306cb" alt="Code the customer scans to pay $185.00" style="width:272px;height:272px;display:block">
+        <p style="margin:0;font-size:18px;line-height:1.4;font-weight:600;text-align:center">Have them point their phone’s camera here</p>
+      </div>
+    </section>
+
+    <div role="status" style="min-height:56px;padding:0 16px;border:1px solid #0B1F3A;display:flex;align-items:center;gap:12px;font-size:17px;font-weight:600"><span aria-hidden="true" style="width:12px;height:12px;box-sizing:border-box;border:2px solid #7A5522;border-radius:50%"></span>Waiting for them to scan</div>
+
+    <button type="button" style="min-height:56px;border:0;background:#0B1F3A;color:#F7F2EA;font:600 18px 'Hanken Grotesk',sans-serif;display:flex;align-items:center;justify-content:center;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="12"></rect><path d="M4 16V4h12"></path></svg>Copy link to text it</button>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+      <button type="button" style="min-height:52px;border:1px solid #0B1F3A;background:none;color:#0B1F3A;font:600 16px 'Hanken Grotesk',sans-serif">Change total</button>
+      <button type="button" style="min-height:52px;border:1px solid #0B1F3A;background:none;color:#0B1F3A;font:600 16px 'Hanken Grotesk',sans-serif">Not by card?</button>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

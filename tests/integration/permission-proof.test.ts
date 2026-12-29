@@ -912,11 +912,11 @@ describe("invoices and payments are owner and office, or the signers through the
     if (messagesWere !== null) await setMessages(messagesWere);
   });
 
-  /** Rows each person can select: `payments` only by column, since its Stripe page address is granted to nobody. */
+  /** Rows each person can select: `payments` and `invoices` only by column, since a Stripe page's address and a pay link's key are granted to nobody. */
   const rows = async (person: TestIdentity) => {
     const client = await signInAs(person);
     return {
-      invoices: (await client.from("invoices").select("*").limit(1)).data ?? [],
+      invoices: (await client.from("invoices").select("id").limit(1)).data ?? [],
       payments: (await client.from("payments").select("id").limit(1)).data ?? [],
       payment_reversals: (await client.from("payment_reversals").select("*").limit(1)).data ?? [],
       refunds: (await client.from("refunds").select("*").limit(1)).data ?? [],
