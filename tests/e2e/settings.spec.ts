@@ -352,7 +352,10 @@ test("the owner saves contract terms", async ({ page }) => {
 });
 
 test("the owner saves company notification defaults", async ({ page }) => {
-  check("clear defaults", await adminClient().from("company_settings").update({ notification_defaults: {} }).eq("id", true));
+  // Only the switch under test is cleared: an empty default means on, so clearing them all emailed the real people here.
+  const defaults = saved.notification_defaults;
+  const others = Object.fromEntries(Object.entries(defaults !== null && typeof defaults === "object" && !Array.isArray(defaults) ? defaults : {}).filter(([kind]) => kind !== "job_assigned"));
+  check("clear defaults", await adminClient().from("company_settings").update({ notification_defaults: others }).eq("id", true));
   await signInThroughUi(page, owner);
   await page.goto("/office/settings/notifications");
   await page.getByRole("switch", { name: /when i'm added to a job: email/i }).click();

@@ -104,7 +104,7 @@ export function PaymentsCard({
 
 function Actions({ card, row, link, busy, refusal }: { card: Card; row: PaymentRow; link: string | undefined; busy: boolean; refusal: (about: string) => ReactNode }) {
   const { invoice } = row;
-  if (card.cancelled) return null;
+  if (card.cancelled) return isOpen(invoice) ? <InvoicePdf id={invoice.id} label="View PDF" /> : null;
   if (invoice === null || invoice.voidedOn !== null) return <BillForm card={card} row={row} busy={busy} refusal={refusal(String(row.sort))} />;
   if (invoice.balanceCents === 0) return <InvoicePdf id={invoice.id} label="View PDF" />;
   const number = String(invoice.number);

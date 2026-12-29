@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   cancelSchema,
   contractDraftSchema,
@@ -14,6 +14,7 @@ import {
   type StoredPdf,
 } from "~/lib/contracts.server";
 import { shapeContractView } from "~/lib/contracts";
+import { UploadError } from "~/lib/files/upload.server";
 import { rawContract } from "./support/contract-fixture";
 
 const PDF: StoredPdf = { fileId: "f1", path: "f1/original", sha256: "a".repeat(64) };
@@ -53,6 +54,21 @@ describe("sending a contract", () => {
     const { ports, calls } = sendPorts([step]);
     await expect(sendContractWith(ports, "c1")).rejects.toThrow(step);
     expect(calls.slice(-cleanup.length)).toEqual(cleanup);
+  });
+  it("says nothing was sent when the PDF can't be stored, and logs why", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const { ports, calls } = sendPorts();
+      const failure = new UploadError("storage_failed", "The file couldn't be stored. Please try again.", new Error("storage is down"));
+      ports.store = () => Promise.reject(failure);
+      const error: unknown = await sendContractWith(ports, "c1").catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ContractError);
+      expect(error).toHaveProperty("message", "The contract couldn't be sent. Your draft is saved: try again.");
+      expect(calls.at(-1)).toBe("discard rev1");
+      expect(log).toHaveBeenCalledWith("Contract revision rev1 couldn't be sent.", failure);
+    } finally {
+      log.mockRestore();
+    }
   });
   it("a refusal from prepare leaves nothing to clean up", async () => {
     const { ports, calls } = sendPorts(["prepare"]);

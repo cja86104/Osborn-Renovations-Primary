@@ -24,7 +24,7 @@ import type { PriceChoice } from "~/lib/contract-form";
 import { cleanText } from "~/lib/cost-library";
 import type { Json } from "~/lib/database.types";
 import { cleanUpAfter, pdfName, removeUnusedPdf, sha256Of, storePdfAsServer, type StoredPdf } from "~/lib/files/stored-pdf.server";
-import { uploadFile } from "~/lib/files/upload.server";
+import { UploadError, uploadFile } from "~/lib/files/upload.server";
 import { normalizeId } from "~/lib/ids";
 import { billAfterExecution } from "~/lib/invoices.server";
 import { charCount } from "~/lib/jobs";
@@ -243,7 +243,8 @@ export type SendPorts = {
 /**
  * Freezes the draft as the next revision, draws its PDF, stores it and opens the signing requests. Any failure after
  * prepare discards the revision and its PDF, so nothing half-sent is left. When the revision can't be discarded the
- * PDF stays: the last step may have gone through with only its answer lost.
+ * PDF stays: the last step may have gone through with only its answer lost. Storage refusing the PDF is worded for the
+ * form, which keeps what was typed; the log says why.
  */
 export async function sendContractWith(ports: SendPorts, contractId: string): Promise<{ revisionId: string; requests: SentRequest[] }> {
   const revisionId = await ports.prepare(contractId);
@@ -254,7 +255,12 @@ export async function sendContractWith(ports: SendPorts, contractId: string): Pr
     stored = await ports.store(bytes, contract);
     return { revisionId, requests: await ports.finish(revisionId, stored) };
   } catch (error) {
-    return cleanUpAfter(error, "The contract may not have been sent, and its draft revision couldn't be removed.", async () => {
+    let failure = error;
+    if (error instanceof UploadError) {
+      console.error(`Contract revision ${revisionId} couldn't be sent.`, error);
+      failure = new ContractError("The contract couldn't be sent. Your draft is saved: try again.");
+    }
+    return cleanUpAfter(failure, "The contract may not have been sent, and its draft revision couldn't be removed.", async () => {
       await ports.discard(revisionId);
       if (stored !== null) await ports.removePdf(stored);
     });

@@ -231,7 +231,7 @@ export function invoiceFace(invoice: HomeownerMoney, { back }: { back: boolean }
   if (invoice.state === "overpaid") return settled("paid", "Paid", "done", "We received more than this invoice asked for. The office will sort out the difference with you.");
   if (invoice.state === "refunded") {
     // Part of it given back: still a paid invoice.
-    if (invoice.refundedCents < invoice.amountCents) return settled("paid", "Paid", "done", `${formatCents(invoice.refundedCents)} of it was refunded or is on its way back.`);
+    if (invoice.refundedCents < invoice.paidCents) return settled("paid", "Paid", "done", `${formatCents(invoice.refundedCents)} of it was refunded or is on its way back.`);
     return settled("refunded", "Refunded", "quiet", null);
   }
   if (back && invoice.payable && invoice.payments.some((p) => p.status === "started")) {

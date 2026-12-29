@@ -666,7 +666,7 @@ This is a fresh repo with its own new schema. Before any SQL is written, the sch
 | CRM | customers, properties, leads, lead_activities, site_visits, lead_sources |
 | Estimating | cost_items, cost_codes, assemblies, assembly_items, estimate_templates, estimates, estimate_versions, estimate_sections, estimate_options, estimate_lines |
 | Contracts | contracts, contract_revisions, contract_payment_items, contract_template_versions, signing_requests, signatures, document_deliveries |
-| Money | payment_schedules, payment_milestones, invoices, invoice_lines, payments, refunds, stripe_events, qbo_connections, qbo_sync_map, qbo_sync_log |
+| Money | company_payment_settings, invoices (one per contract_payment_items row), payments, payment_reversals, refunds, stripe_events, qbo_connections, qbo_sync_map, qbo_sync_log |
 | Jobs | jobs (with work_details, 0033), job_crew_notes, job_phases, job_tasks, phase_dependencies, crews, crew_members, schedule_entries |
 | Field | time_entries, daily_logs, daily_log_entries, photos, punch_items, voice_notes, offline_sync_queue |
 | Changes | change_orders, change_order_lines, selections, selection_options, allowances |
@@ -779,7 +779,7 @@ These need answers before or during the section they affect.
 - [ ] Which boroughs and townships they work in most, and their permit offices (Phase 11)
 - [ ] Who approves this company’s contract, change-order and waiver templates, and who can countersign (Phases 4 and 11)?
 - [ ] Their usual deposit and milestone payment structure for each trade (Phase 5)
-- [ ] Whether to pass card fees to homeowners or absorb them (Phase 5)
+- [x] Whether to pass card fees to homeowners or absorb them (Phase 5): John covers them (28 Dec 2026)
 - [ ] Whether they already have a QuickBooks Online account and an accountant who should have access (Phase 5)
 - [ ] Their labor rates, markup and overhead targets, to load the cost library (Phase 3)
 - [ ] Warranty length and terms (Phase 12)
@@ -868,6 +868,8 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 28 Dec 2026 | Phase 5 split into 5A (getting paid on contracts), 5B (quick jobs) and 5C (QuickBooks Online), each signed off. 5A design approved (spec `docs/superpowers/specs/2026-12-27-phase-5a-payments-design.md`): homeowners pay on Stripe Checkout, bank transfer first, cards up to a limit the owner sets, no added card fee for now; one invoice per contract payment; office records checks and cash, only owners refund; no separate retainage or percent-complete billing | Chris | Phase 5 · Payments and QuickBooks Online; Data model |
 | 28 Dec 2026 | The app's address at go-live is `app.johnosbornrenovations.com`, since `www` is the public website. The Stripe webhook uses that exact address with no redirect; this replaces the rule that the webhook URL includes `www.` | Builder's choice, delegated by Chris 28 Dec | Phase 5 · Stripe; Deployment |
 | 28 Dec 2026 | Phase 5A mockups locked (`docs/design/2026-12-28-phase-5a-mockups/`): the homeowner's invoice and its states, Payments on the portal home, the job panel's Payments card, Record a payment, Refund, Take back and Void, Money on desktop and phone with its rail tile, Settings · Payments, the invoice PDF | Chris | Phase 5 · Payments; Locked decisions (Visual system) |
+| 28 Dec 2026 | John covers Stripe's fees; no added card fee. Phase 5A built (handoff `docs/superpowers/handoffs/2026-12-28-phase-5a-handoff.md`); its first real test-mode payments and refund wait for Chris's meeting with John and come before sign-off | John, Chris | Phase 5 · Payments |
+| 28 Dec 2026 | Once a contract is cancelled, a part-paid invoice asks for nothing more; the settlement is whatever the cancellation says | Ruled in the 5A review, reported to Chris 28 Dec | Phase 5 · Payments |
 
 ## Optional client work after the core
 

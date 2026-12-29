@@ -76,10 +76,12 @@ describe("the Payments card", () => {
   });
 
   it("is still paid when only part of it was refunded", () => {
-    const part = only(inv({ state: "refunded", balance_cents: 0, refunded_cents: 50000, payments: [pay()] }));
+    const part = only(inv({ state: "refunded", paid_cents: 100000, balance_cents: 0, refunded_cents: 50000, payments: [pay()] }));
     expect(part.state).toBe("paid");
     expect(paymentLine(part, TODAY, false)).toBe("Paid Mar 2 · bank transfer · invoice 1004 · $500.00 refunded");
-    expect(only(inv({ state: "refunded", balance_cents: 0, refunded_cents: 100000 })).state).toBe("refunded");
+    expect(only(inv({ state: "refunded", paid_cents: 100000, balance_cents: 0, refunded_cents: 100000 })).state).toBe("refunded");
+    // Part paid, its contract cancelled, then all of that given back.
+    expect(only(inv({ state: "refunded", paid_cents: 30000, balance_cents: 0, refunded_cents: 30000 })).state).toBe("refunded");
   });
 
   it("says what each payment is waiting for, and how it ended", () => {
@@ -96,6 +98,7 @@ describe("the Payments card", () => {
     expect(line(inv({ state: "overdue", due_on: "2027-03-01" }))).toBe("Invoice 1004 · sent and due Mar 1");
     expect(line(inv({ payments: [pay({ status: "failed", received_on: null })] }))).toBe("Invoice 1004 · sent today · a bank transfer didn’t go through");
     expect(line(inv({ state: "part_paid", balance_cents: 40000 }))).toBe("Invoice 1004 · $400.00 still to pay");
+    expect(line(inv({ state: "part_paid", paid_cents: 60000, balance_cents: 0 }), {}, true)).toBe("Invoice 1004 · $600.00 part paid before the contract was cancelled");
     const moving = (over = {}) => inv({ state: "processing", payments: [pay({ status: "processing", received_on: null, ...over })] });
     expect(line(moving())).toBe("Invoice 1004 · bank transfer started Mar 1");
     expect(line(moving({ bank_check_needed: true }))).toBe("Invoice 1004 · Dana Miller still has to confirm a bank account");

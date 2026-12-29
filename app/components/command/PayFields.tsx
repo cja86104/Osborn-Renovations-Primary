@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { fieldClass, Input } from "~/components/ui/input";
+import { useEarlyChoice } from "~/lib/early-choice";
 import { isPayType, PAY_PER, PAY_TYPE_LABELS, PAY_TYPES } from "~/lib/staff-pay";
 import { cn } from "~/lib/utils";
 
@@ -18,7 +18,7 @@ type PayFieldsProps = {
  * Amount has no maxLength: the server reads it and says what is wrong.
  */
 export function PayInputs({ idPrefix, payType, payAmount, errors = {}, hint }: PayFieldsProps) {
-  const [type, setType] = useState(payType);
+  const { value: type, select: typeSelect } = useEarlyChoice(payType);
   const describe = (field: "payType" | "payAmount") => (errors[field] !== undefined ? `${idPrefix}-${field}-error` : undefined);
   const error = (field: "payType" | "payAmount") =>
     errors[field] === undefined ? null : (
@@ -36,10 +36,7 @@ export function PayInputs({ idPrefix, payType, payAmount, errors = {}, hint }: P
           <select
             id={`${idPrefix}-pay-type`}
             name="payType"
-            value={type}
-            onChange={(event) => {
-              setType(event.target.value);
-            }}
+            {...typeSelect}
             className={cn(fieldClass, "h-11")}
             aria-invalid={errors.payType !== undefined}
             aria-describedby={describe("payType")}

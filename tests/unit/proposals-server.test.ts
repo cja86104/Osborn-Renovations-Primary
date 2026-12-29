@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { UploadError } from "~/lib/files/upload.server";
 import {
   acceptSchema,
   declineSchema,
@@ -63,6 +64,23 @@ describe("sending a proposal", () => {
       expect(calls.at(-1)).toBe("discard p1");
     });
   }
+
+  // 28 Dec 2026: a PDF that storage refused replaced the whole lead page with "Something went wrong".
+  it("says nothing was sent when the PDF can't be stored, and logs why", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const { p, calls } = ports();
+      const failure = new UploadError("storage_failed", "The file couldn't be stored. Please try again.", new Error("storage is down"));
+      p.upload = () => Promise.reject(failure);
+      const error: unknown = await sendProposalWith(p, input).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ProposalError);
+      expect(error).toHaveProperty("message", "The proposal couldn't be sent. Nothing went out: try again.");
+      expect(calls.at(-1)).toBe("discard p1");
+      expect(log).toHaveBeenCalledWith("Proposal p1 couldn't be sent.", failure);
+    } finally {
+      log.mockRestore();
+    }
+  });
 });
 
 describe("proposal forms", () => {

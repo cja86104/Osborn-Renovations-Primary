@@ -12,7 +12,7 @@ function raw(over: Record<string, unknown> = {}): Record<string, unknown> {
   };
 }
 const list = (...invoices: Record<string, unknown>[]) => shapeMoneyList({ today: "2027-03-04", invoices });
-const paid = (on: string, over: Record<string, unknown> = {}) => raw({ state: "paid", balance_cents: 0, last_received_on: on, ...over });
+const paid = (on: string, over: Record<string, unknown> = {}) => raw({ state: "paid", paid_cents: 100000, balance_cents: 0, last_received_on: on, ...over });
 
 /** The locked mockup's five invoices. */
 const mockup = () =>
@@ -92,6 +92,13 @@ describe("the Money screen", () => {
     );
     expect(moneyLines(page).overdue).toBe("2 of them, the oldest 8 days late");
     expect(page.rows.map((r) => r.tag.label)).toEqual(["Overdue 8 days", "Overdue 3 days", "Paid Mar 2", "Refunded"]);
+  });
+
+  it("an invoice part paid before its contract was cancelled is settled: nobody owes the rest", () => {
+    const page = moneyPage(list(raw({ state: "part_paid", paid_cents: 30000, balance_cents: 0, last_received_on: "2027-03-01" }), raw()), null, 1);
+    expect(page.owed).toEqual({ cents: 100000, count: 1 });
+    expect(page.counts).toMatchObject({ open: 1, paid: 1 });
+    expect(page.rows.map((r) => r.tag.label)).toEqual(["Due today", "Part paid"]);
   });
 
   it("days late are calendar days, across the clock change", () => {

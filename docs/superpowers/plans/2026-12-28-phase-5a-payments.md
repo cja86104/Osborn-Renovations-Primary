@@ -154,7 +154,7 @@ Screens match `Money.dc.html` and `MoneyPhone.dc.html`. Owed = balances of open 
 
 **Files:** Modify `tests/integration/permission-proof.test.ts`, `CLAUDE.md`, `CONTRACTOR-OS-BLUEPRINT.md`; create `docs/superpowers/handoffs/<sign-off date>-phase-5a-handoff.md`.
 
-- [ ] **Step 1:** Permission proof: every identity against every new table, function and the invoice PDF; only signers, owners and office read; only owners refund; nobody writes directly.
-- [ ] **Step 2:** Self-review against the spec and Review Focus; every finding fixed, test first.
-- [ ] **Step 3:** CLAUDE.md standing rules "Invoices and payments" and "Stripe", env and commands; blueprint status and data model row; handoff with the go-live list (John's own Stripe account in live mode, `STRIPE_MODE=live`, `app.johnosbornrenovations.com` in DNS, Vercel, `PUBLIC_ORIGIN`, Supabase Auth and the webhook).
+- [x] **Step 1:** Permission proof: every identity against every new table, function and the invoice PDF; only signers, owners and office read; only owners refund; nobody writes directly.
+- [x] **Step 2:** Self-review against the spec and Review Focus; every finding fixed, test first.
+- [x] **Step 3:** CLAUDE.md standing rules "Invoices and payments" and "Stripe", env and commands; blueprint status and data model row; handoff with the go-live list (John's own Stripe account in live mode, `STRIPE_MODE=live`, `app.johnosbornrenovations.com` in DNS, Vercel, `PUBLIC_ORIGIN`, Supabase Auth and the webhook).
 - [ ] **Step 4:** Chris: `npm run db:test`, the full `npm run test:e2e`, then the acceptance on his phone in test mode: pay a deposit by bank transfer (Processing, then Paid); resend that message from Stripe's dashboard; record a check; each leaves one invoice, one payment per receipt and the right balance.

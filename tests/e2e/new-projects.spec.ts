@@ -87,6 +87,16 @@ test("creating a job opens its panel and lists it under New projects", async ({ 
   await expect(page.getByRole("link", { name: new RegExp(`Created Bath ${RUN}`) })).toBeVisible();
 });
 
+test("New job waits until the page runs in the browser, so an early tap is never lost", async ({ page }) => {
+  await signInThroughUi(page, owner);
+  // The page as the server sends it, before any of its code has run.
+  const html = await (await page.request.get("/office/projects")).text();
+  expect(html).toMatch(/<button[^>]* disabled=""[^>]*>New job<\/button>/);
+  await page.goto("/office/projects");
+  await page.getByRole("button", { name: "New job" }).click();
+  await expect(page.getByLabel("Job name")).toBeVisible();
+});
+
 // Spec 2026-12-13: work details and crew notes are written on New job and shown on the new job's panel.
 test("a new job keeps its work details and crew notes", async ({ page }, testInfo) => {
   await signInThroughUi(page, owner);

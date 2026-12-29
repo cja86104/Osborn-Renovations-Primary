@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { moneyPage, shapeMoneyList } from "~/lib/money-list";
+import { paymentLine, shapePaymentsCard } from "~/lib/payments";
 import { homeownerSchedule, invoiceFace, shapeHomeownerInvoice, shapeMyPayments } from "~/lib/homeowner-payments";
 import { contractSteps, type ExecutedContract, type Homeowner, type ScheduleItem } from "./support/contracts";
 import { fixtures, sqlState } from "./support/fixtures";
@@ -405,8 +406,47 @@ describe("void, cancel and overdue", () => {
     await record(s.payment, "processing");
     await cancel(k);
     expect([await statusOf(paid), await statusOf(invoice), await statusOf(review)]).toEqual(["open", "open", "void"]);
+    // Still on its way: the whole amount stays on the invoice until the transfer lands or fails.
+    expect(await money(invoice)).toMatchObject({ processing: AMOUNT, balance: AMOUNT });
     await record(s.payment, "succeeded");
     expect(await money(invoice)).toMatchObject({ received: AMOUNT, balance: 0 });
+  });
+
+  it("an invoice part paid before its contract was cancelled owes nothing more, for everyone", async () => {
+    const { k, invoice, dana } = await sentInvoice();
+    const check = await offline(k.office, invoice, 100000, { reference: "1042" });
+    await cancel(k);
+    expect(await money(invoice)).toEqual({ received: 100000, reversed: 0, refunded: 0, processing: 0, balance: 0, overpaid: 0 });
+    const office = await as(k.office);
+    const read = async () => {
+      const card = shapePaymentsCard((await p.one(office.query<{ r: unknown }>("select public.payments_card($1) as r", [k.job]))).r);
+      const row = card.rows[1];
+      if (row === undefined) throw new Error("no row");
+      const list = moneyPage(shapeMoneyList((await p.one(office.query<{ r: unknown }>("select public.money_list() as r"))).r), null, 1).rows.find((r) => r.id === invoice);
+      const page = shapeHomeownerInvoice((await p.one(dana.client.query<{ r: unknown }>("select public.invoice_for_homeowner($1) as r", [invoice]))).r);
+      return { card, row, line: paymentLine(row, card.today, card.cancelled), list, page, face: invoiceFace(page, { back: false }) };
+    };
+    const part = await read();
+    expect(part.card).toMatchObject({ paidCents: 100000, stillToPayCents: 0 });
+    expect(part.row).toMatchObject({ state: "part_paid", invoice: { balanceCents: 0 } });
+    expect(part.line).toContain("part paid before the contract was cancelled");
+    expect(part.list).toMatchObject({ balanceCents: 0, tag: { label: "Part paid" } });
+    expect(part.page).toMatchObject({ paidCents: 100000, balanceCents: 0, payable: false, contract: { paidCents: 100000 } });
+    expect(part.face).toMatchObject({ kind: "closed", pay: false });
+    // Never reported as overdue, and no email asks for the rest.
+    await admin().query("alter table public.invoices disable trigger refuse_invoice_change");
+    await admin().query("update public.invoices set due_on = due_on - 5 where id = $1", [invoice]);
+    await admin().query("alter table public.invoices enable trigger refuse_invoice_change");
+    await c.asServer("select public.raise_overdue_invoices()");
+    expect((await p.one(admin().query<{ at: string | null }>("select overdue_noticed_at as at from public.invoices where id = $1", [invoice]))).at).toBeNull();
+    expect((await read()).row.state).toBe("part_paid");
+    expect(await sqlState(office.query("select public.send_invoice_email($1)", [invoice]))).toBe("22023");
+    // Given back whole: refunded, though it was never paid in full.
+    await (await as(k.owner)).query("select public.start_refund($1, 100000, 'Contract cancelled', 'Check 12')", [check]);
+    const back = await read();
+    expect(back.row.state).toBe("refunded");
+    expect(back.face.kind).toBe("refunded");
+    expect(back.list?.tag.label).toBe("Refunded");
   });
 
   it("a transfer that fails after the contract was cancelled leaves nothing due", async () => {

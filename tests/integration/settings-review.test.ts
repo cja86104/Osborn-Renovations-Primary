@@ -69,8 +69,11 @@ afterAll(async () => {
   if (failures.length > 0) throw new Error(`Cleanup failed:\n${failures.join("\n")}`);
 });
 
-async function setDefaults(value: Json) {
-  must("set defaults", await adminClient().from("company_settings").update({ notification_defaults: value ?? {} }).eq("id", true).select("id").single());
+/** Sets or clears the default under test and leaves every other one as it was: a missing default means on, for real people too. */
+async function setDefaults(value: { job_assigned?: { inApp: boolean; email: boolean } }) {
+  const was = savedDefaults !== null && typeof savedDefaults === "object" && !Array.isArray(savedDefaults) ? savedDefaults : {};
+  const others = Object.fromEntries(Object.entries(was).filter(([kind]) => kind !== "job_assigned"));
+  must("set defaults", await adminClient().from("company_settings").update({ notification_defaults: { ...others, ...value } }).eq("id", true).select("id").single());
 }
 
 async function jobNotifications(person: TestIdentity, job: string): Promise<number> {

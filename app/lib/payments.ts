@@ -149,7 +149,10 @@ export type InvoiceRow = {
   /** Made while the company sends automatically: the server sends it. */
   automatic: boolean;
   emailHeld: boolean;
+  /** Received and kept, up to the amount asked for. */
+  paidCents: number;
   processingCents: number;
+  /** Still to pay; nothing once the contract is cancelled. */
   balanceCents: number;
   overpaidCents: number;
   /** Given back or on its way back. */
@@ -225,6 +228,7 @@ function shapeInvoiceRow(raw: unknown, path: string): InvoiceRow {
     voidReason: strOrNull(o, "void_reason", path),
     automatic: bool(o, "send_when_ready", path),
     emailHeld: bool(o, "email_held", path),
+    paidCents: int(o, "paid_cents", path),
     processingCents: int(o, "processing_cents", path),
     balanceCents: int(o, "balance_cents", path),
     overpaidCents: int(o, "overpaid_cents", path),
@@ -263,7 +267,7 @@ export function shapePaymentsCard(raw: unknown): PaymentsCard {
         dueOn: strOrNull(r, "due_on", path),
         stage: strOrNull(r, "stage", path),
         invoice,
-        state: stateOf(invoice, int(r, "amount_cents", path)),
+        state: stateOf(invoice),
       };
     }),
   };
@@ -276,10 +280,10 @@ function cameBack(invoice: InvoiceRow): { payment: StaffPayment; kind: "returned
   return payment !== undefined && last !== undefined && (last.kind === "returned" || last.kind === "disputed") ? { payment, kind: last.kind, on: last.on } : null;
 }
 
-function stateOf(invoice: InvoiceRow | null, amountCents: number): PaymentState {
+function stateOf(invoice: InvoiceRow | null): PaymentState {
   if (invoice === null) return "unbilled";
   // Part of it given back: still a paid invoice.
-  if (invoice.state === "refunded" && invoice.refundedCents < amountCents) return "paid";
+  if (invoice.state === "refunded" && invoice.refundedCents < invoice.paidCents) return "paid";
   const owed = invoice.state === "sent" || invoice.state === "overdue" || invoice.state === "part_paid";
   return owed && cameBack(invoice) !== null ? "returned" : invoice.state;
 }
@@ -316,6 +320,7 @@ export function paymentLine(row: PaymentRow, today: string, cancelled: boolean):
     case "sent":
       return `${number} · ${sentWhen(invoice.sentOn, today)}${failed}`;
     case "part_paid":
+      if (invoice.balanceCents === 0) return `${number} · ${formatCents(invoice.paidCents)} part paid before the contract was cancelled`;
       return `${number} · ${formatCents(invoice.balanceCents)} still to pay${failed}`;
     case "processing":
       if (last?.bankCheckNeeded === true) return `${number} · ${last.paidBy ?? "the homeowner"} still has to confirm a bank account`;

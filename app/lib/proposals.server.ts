@@ -10,7 +10,7 @@ import type { ServerCtx } from "~/lib/auth/session.server";
 import { getCompanyPublic, getCompanySettings } from "~/lib/company.server";
 import { cleanText } from "~/lib/cost-library";
 import type { Json } from "~/lib/database.types";
-import { uploadFile } from "~/lib/files/upload.server";
+import { UploadError, uploadFile } from "~/lib/files/upload.server";
 import { normalizeId } from "~/lib/ids";
 import { charCount } from "~/lib/jobs";
 import { renderProposalPdf, type PdfBrand } from "~/lib/proposal-pdf.server";
@@ -141,6 +141,7 @@ export type SendPorts = {
 /**
  * Prepares the proposal (a hidden frozen snapshot), draws the PDF from it, stores the PDF and makes the proposal live.
  * Any failure after prepare discards the proposal; a stored PDF that never went live is removed by the cron sweep.
+ * Storage refusing the PDF is worded for the form, which keeps what was typed; the log says why.
  */
 export async function sendProposalWith(ports: SendPorts, input: SendProposalInput): Promise<{ proposalId: string; linkKey: string }> {
   const proposalId = await ports.prepare(input);
@@ -155,6 +156,10 @@ export async function sendProposalWith(ports: SendPorts, input: SendProposalInpu
       await ports.discard(proposalId);
     } catch (cleanup) {
       throw new AggregateError([error, cleanup], "The proposal wasn't sent, and its draft couldn't be removed.", { cause: cleanup });
+    }
+    if (error instanceof UploadError) {
+      console.error(`Proposal ${proposalId} couldn't be sent.`, error);
+      throw new ProposalError("The proposal couldn't be sent. Nothing went out: try again.");
     }
     throw error;
   }

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Form } from "react-router";
 import { PayBox } from "~/components/command/PayFields";
 import { SettingField } from "~/components/settings/SettingsParts";
@@ -6,6 +5,7 @@ import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
 import { fieldClass, Input } from "~/components/ui/input";
 import { APP_ROLES, type AppRole, canInvite, roleLabel, STAFF_ROLES } from "~/lib/auth/roles";
+import { useEarlyChoice } from "~/lib/early-choice";
 import { payHint } from "~/lib/staff-pay";
 import { cn } from "~/lib/utils";
 
@@ -45,7 +45,7 @@ type InviteFormProps = {
  */
 export function InviteForm({ mode, inviterRole, roleRates, jobs, companies, values, fieldErrors = {}, error, busy, onCancel }: InviteFormProps) {
   const roles = APP_ROLES.filter((r) => canInvite(inviterRole, r) && (mode === "invite" || (STAFF_ROLES as readonly AppRole[]).includes(r)));
-  const [role, setRole] = useState(values.role !== undefined && values.role !== "" ? values.role : "crew");
+  const { value: role, select: roleSelect } = useEarlyChoice(values.role !== undefined && values.role !== "" ? values.role : "crew");
   const needsJob = role === "homeowner" || role === "sub";
   const takesJob = needsJob || role === "crew_lead" || role === "crew";
   const staffRole = STAFF_ROLES.find((r) => r === role);
@@ -90,10 +90,7 @@ export function InviteForm({ mode, inviterRole, roleRates, jobs, companies, valu
         <select
           id={`${prefix}-role-input`}
           name="role"
-          value={role}
-          onChange={(event) => {
-            setRole(event.target.value);
-          }}
+          {...roleSelect}
           className={cn(fieldClass, "h-11 max-w-72")}
           aria-invalid={fieldErrors.role !== undefined}
           aria-describedby={describe("role")}

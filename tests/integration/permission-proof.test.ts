@@ -1,5 +1,5 @@
 /**
- * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos, staff pay (0037), proposals (0038) and contracts (0042–0047). Fresh identities for every role sign in and query tables and storage
+ * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos, staff pay (0037), proposals (0038), contracts (0042–0047), and invoices and payments (0049–0051). Fresh identities for every role sign in and query tables and storage
  * directly. Every refusal is paired with a control that shows the same query returning data for someone who
  * should see it, so a refusal can't pass because the query itself was broken.
  */
@@ -16,6 +16,7 @@ import {
   disposeContractTemplate,
   homeownerSignsFixture,
   sendContractFixture,
+  sendInvoiceFixture,
   wonJobFixture,
   type SentContract,
 } from "./support/contracts";
@@ -844,6 +845,223 @@ describe("contracts are owner and office, or their signers through the functions
     expect(error).toBeNull();
     expect(data).toMatchObject({ ok: false, reason: "voided" });
     expect((await adminClient().from("signatures").select("request_id").eq("request_id", first.requests[0]?.id ?? "")).data).toHaveLength(0);
+  });
+});
+
+describe("invoices and payments are owner and office, or the signers through the functions (0049–0051)", () => {
+  const RUN5 = crypto.randomUUID().slice(0, 8);
+  const STAGE = 446667;
+  let dana: TestIdentity;
+  let sam: TestIdentity;
+  let otherSigner: TestIdentity;
+  let paid: SentContract;
+  let other: SentContract;
+  let invoice = "";
+  /** Sent on the other contract and never paid: what is refused here would change something. */
+  let target = "";
+  let check = "";
+  let pdf = "";
+  let messagesWere: boolean | null = null;
+
+  const setMessages = async (on: boolean): Promise<void> => {
+    const { data, error } = await adminClient().from("company_lead_settings").update({ homeowner_messages_enabled: on }).eq("id", true).select("id");
+    if (error !== null || data.length !== 1) throw new Error("homeowner messages setting not changed");
+  };
+  const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const ok = <T,>(what: string, r: { data: T; error: { message: string } | null }): T => {
+    if (r.error !== null) throw new Error(`${what}: ${r.error.message}`);
+    return r.data;
+  };
+  const totals = async (id: string) => ok("totals", await adminClient().rpc("invoice_totals", { p_invoice: id }))?.[0];
+  const PRIVATE = ["Private reason", "PROOF-CHECK", "PROOF-REFUND"];
+  const recordCheck = async (by: TestIdentity, id: string, cents: number, reference: string) =>
+    (await signInAs(by)).rpc("record_offline_payment", { p_invoice: id, p_method: "check", p_amount_cents: cents, p_received_on: today(), p_reference: reference });
+
+  beforeAll(async () => {
+    const lead = await adminClient().from("company_lead_settings").select("homeowner_messages_enabled").single();
+    if (lead.error !== null) throw new Error(lead.error.message);
+    messagesWere = lead.data.homeowner_messages_enabled;
+    await setMessages(false);
+    [dana, sam, otherSigner] = [await createAuthOnlyUser(), await createAuthOnlyUser(), await createAuthOnlyUser()];
+    const templateId = await createKitchenTemplateFixture(`Proof payment kitchen ${RUN5}`);
+    await createContractTemplateFixture(owner, RUN5);
+    paid = await sendContractFixture(office, await wonJobFixture(office, templateId, `Permission Proof Payment ${RUN5}`), [
+      { name: "Dana Miller", email: dana.email },
+      { name: "Sam Miller", email: sam.email },
+    ]);
+    await homeownerSignsFixture(dana, "Dana Miller", paid.requests[0]?.key ?? "");
+    await homeownerSignsFixture(sam, "Sam Miller", paid.requests[1]?.key ?? "");
+    await countersignFixture(owner, paid);
+    other = await sendContractFixture(office, await wonJobFixture(office, templateId, `Permission Proof Other Payment ${RUN5}`), [{ name: "Other Signer", email: otherSigner.email }]);
+    await homeownerSignsFixture(otherSigner, "Other Signer", other.requests[0]?.key ?? "");
+    await countersignFixture(owner, other);
+    // People on the job who signed nothing: being on it gives them no view of its money.
+    for (const person of [homeowner, crewLead, crew, sub1]) await addMemberAsFixture(paid.jobId, person.id);
+    invoice = await sendInvoiceFixture(office, paid.contractId);
+    target = await sendInvoiceFixture(office, other.contractId);
+    const file = await adminClient().from("invoices").select("pdf_file_id").eq("id", invoice).single();
+    pdf = file.data?.pdf_file_id ?? "";
+    // A check with a refund, and one taken back, so every table has a row.
+    check = ok("check", await recordCheck(office, invoice, 100000, "PROOF-CHECK 1")) ?? "";
+    ok("refund", await (await signInAs(owner)).rpc("start_refund", { p_payment: check, p_amount_cents: 5000, p_reason: "Private reason", p_reference: "PROOF-REFUND" }));
+    const mistake = ok("mistake", await recordCheck(office, invoice, 1000, "PROOF-CHECK 2")) ?? "";
+    ok("take back", await (await signInAs(office)).rpc("take_back_payment", { p_payment: mistake, p_reason: "Private reason" }));
+  }, 180_000);
+
+  afterAll(async () => {
+    if (messagesWere !== null) await setMessages(messagesWere);
+  });
+
+  /** Rows each person can select: `payments` only by column, since its Stripe page address is granted to nobody. */
+  const rows = async (person: TestIdentity) => {
+    const client = await signInAs(person);
+    return {
+      invoices: (await client.from("invoices").select("*").limit(1)).data ?? [],
+      payments: (await client.from("payments").select("id").limit(1)).data ?? [],
+      payment_reversals: (await client.from("payment_reversals").select("*").limit(1)).data ?? [],
+      refunds: (await client.from("refunds").select("*").limit(1)).data ?? [],
+      company_payment_settings: (await client.from("company_payment_settings").select("*").limit(1)).data ?? [],
+    };
+  };
+
+  it("control: owner and office read every payment table", async () => {
+    for (const person of [owner, office]) for (const [table, found] of Object.entries(await rows(person))) expect(found.length, `${person.role} ${table}`).toBe(1);
+  });
+
+  it("crew lead, crew, sub and homeowners read none of them, the signers included", async () => {
+    for (const person of [crewLead, crew, sub1, homeowner, dana, sam]) for (const [table, found] of Object.entries(await rows(person))) expect(found, `${person.role} ${table}`).toHaveLength(0);
+  });
+
+  it("nobody signed in reads a payment page's address or Stripe's messages, the owner included", async () => {
+    for (const person of [owner, office, dana]) {
+      const client = await signInAs(person);
+      expect((await client.from("payments").select("stripe_session_url").limit(1)).error?.code, person.role).toBe("42501");
+      expect((await client.from("stripe_events").select("*").limit(1)).error?.code, person.role).toBe("42501");
+    }
+  });
+
+  it("nobody signed in writes them directly, owner and office included, and the secret key can't rewrite money", async () => {
+    for (const person of [owner, office, dana]) {
+      const client = await signInAs(person);
+      const tries = {
+        "update invoices": await client.from("invoices").update({ amount_cents: 1 }).eq("id", invoice).select("id"),
+        "delete invoices": await client.from("invoices").delete().eq("id", target).select("id"),
+        "insert payments": await client.from("payments").insert({ invoice_id: target, method: "cash", amount_cents: 1, status: "succeeded" }).select("id"),
+        "update payments": await client.from("payments").update({ amount_cents: 1 }).eq("id", check).select("id"),
+        "delete payments": await client.from("payments").delete().eq("id", check).select("id"),
+        "delete payment_reversals": await client.from("payment_reversals").delete().eq("payment_id", check).select("id"),
+        "update refunds": await client.from("refunds").update({ amount_cents: 1 }).eq("payment_id", check).select("id"),
+        "update company_payment_settings": await client.from("company_payment_settings").update({ send_automatically: true }).eq("id", true).select("id"),
+      };
+      for (const [name, result] of Object.entries(tries)) {
+        expect(result.error?.code, `${person.role} ${name}`).toBe("42501");
+        expect(result.data ?? [], `${person.role} ${name}`).toHaveLength(0);
+      }
+    }
+    const admin = adminClient();
+    expect((await admin.from("invoices").update({ amount_cents: 1 }).eq("id", invoice).select("id")).error?.code).toBe("42501");
+    expect((await admin.from("payments").update({ amount_cents: 1 }).eq("id", check).select("id")).error?.code).toBe("42501");
+    expect((await admin.from("refunds").update({ amount_cents: 1 }).eq("payment_id", check).select("id")).error?.code).toBe("42501");
+    expect(await totals(invoice)).toMatchObject({ received_cents: 101000, reversed_cents: 1000, refunded_cents: 5000, balance_cents: STAGE - 100000 });
+  });
+
+  it("everyone but owner and office is refused by the office's payment functions (42501), and nothing changes", async () => {
+    for (const person of [crewLead, crew, sub1, homeowner, dana, otherSigner]) {
+      const client = await signInAs(person);
+      const calls = {
+        bill_payment: () => client.rpc("bill_payment", { p_contract: other.contractId, p_sort: 2 }),
+        prepare_invoice_send: () => client.rpc("prepare_invoice_send", { p_invoice: target }),
+        finish_invoice_send: () => client.rpc("finish_invoice_send", { p_invoice: target, p_day: today(), p_pdf_file: pdf, p_sha256: "a".repeat(64) }),
+        send_invoice_email: () => client.rpc("send_invoice_email", { p_invoice: target }),
+        void_invoice: () => client.rpc("void_invoice", { p_invoice: target, p_reason: "Refused" }),
+        record_offline_payment: () => recordCheck(person, target, 1000, "Refused"),
+        take_back_payment: () => client.rpc("take_back_payment", { p_payment: check, p_reason: "Refused" }),
+        start_refund: () => client.rpc("start_refund", { p_payment: check, p_amount_cents: 1000, p_reason: "Refused", p_reference: "Refused" }),
+        save_payment_settings: () => client.rpc("save_payment_settings", { p_send_automatically: true }),
+        payments_card: () => client.rpc("payments_card", { p_job: paid.jobId }),
+        money_list: () => client.rpc("money_list"),
+      };
+      for (const [name, call] of Object.entries(calls)) expect((await call()).error?.code, `${person.role} ${name}`).toBe("42501");
+    }
+    expect(await totals(target)).toMatchObject({ received_cents: 0, balance_cents: STAGE });
+    expect((await adminClient().from("invoices").select("status").eq("id", target).single()).data?.status).toBe("open");
+  });
+
+  it("only an owner refunds or changes the payment settings", async () => {
+    const client = await signInAs(office);
+    expect((await client.rpc("start_refund", { p_payment: check, p_amount_cents: 1000, p_reason: "Refused", p_reference: "Refused" })).error?.code).toBe("42501");
+    expect((await client.rpc("save_payment_settings", { p_send_automatically: true })).error?.code).toBe("42501");
+    expect(await totals(invoice)).toMatchObject({ refunded_cents: 5000 });
+  });
+
+  it("nobody signed in can say what Stripe said, or run the clock's work", async () => {
+    for (const person of [owner, office, dana]) {
+      const client = await signInAs(person);
+      const calls = {
+        record_payment_state: () => client.rpc("record_payment_state", { p_payment: check, p_status: "succeeded", p_bank_check: false }),
+        record_refund_state: () => client.rpc("record_refund_state", { p_payment: check, p_amount_cents: 1, p_status: "succeeded" }),
+        record_dispute: () => client.rpc("record_dispute", { p_payment: check, p_dispute: "du_refused", p_amount_cents: 1, p_outcome: "taken" }),
+        attach_checkout_session: () => client.rpc("attach_checkout_session", { p_payment: check, p_session: "cs_refused", p_url: "https://refused.example.test", p_expires_at: new Date().toISOString() }),
+        begin_stripe_event: () => client.rpc("begin_stripe_event", { p_id: `evt_${RUN5}`, p_type: "refused" }),
+        finish_stripe_event: () => client.rpc("finish_stripe_event", { p_id: `evt_${RUN5}` }),
+        payments_to_check: () => client.rpc("payments_to_check", { p_limit: 1 }),
+        raise_due_invoices: () => client.rpc("raise_due_invoices", {}),
+        raise_overdue_invoices: () => client.rpc("raise_overdue_invoices"),
+        invoices_awaiting_send: () => client.rpc("invoices_awaiting_send"),
+        invoice_totals: () => client.rpc("invoice_totals", { p_invoice: invoice }),
+      };
+      for (const [name, call] of Object.entries(calls)) expect((await call()).error?.code, `${person.role} ${name}`).toBe("42501");
+    }
+  });
+
+  it("control: each signer reads their invoice and their payments, without a fee, a reason, a reference or anything of Stripe's", async () => {
+    for (const person of [dana, sam]) {
+      const client = await signInAs(person);
+      const view = await client.rpc("invoice_for_homeowner", { p_invoice: invoice });
+      expect(view.error, person.email).toBeNull();
+      const mine = await client.rpc("my_payments", {});
+      expect((mine.data as { contract_id: string }[] | null)?.map((c) => c.contract_id)).toEqual([paid.contractId]);
+      for (const answer of [view.data, mine.data]) {
+        const text = JSON.stringify(answer);
+        expect(text).not.toMatch(/"[a-z_]*(fee|stripe|reason|reference|email)[a-z_]*":/);
+        for (const secret of PRIVATE) expect(text).not.toContain(secret);
+      }
+    }
+  });
+
+  it("anyone who didn't sign can't read or pay an invoice, a homeowner on the same job and the staff included", async () => {
+    for (const person of [homeowner, otherSigner, owner, office, crewLead, crew, sub1]) {
+      const client = await signInAs(person);
+      expect((await client.rpc("invoice_for_homeowner", { p_invoice: invoice })).error?.code, `${person.role} read`).toBe("42501");
+      expect((await client.rpc("start_payment", { p_invoice: invoice, p_method: "bank" })).error?.code, `${person.role} pay`).toBe("42501");
+      const mine = ((await client.rpc("my_payments", {})).data ?? []) as { contract_id: string }[];
+      expect(mine.map((c) => c.contract_id), `${person.role} list`).not.toContain(paid.contractId);
+    }
+    expect((await adminClient().from("payments").select("id").eq("invoice_id", invoice).in("method", ["bank", "card"])).data).toHaveLength(0);
+  });
+
+  it("the invoice's PDF reaches the signers, owner and office, and nobody else", async () => {
+    for (const person of [dana, sam, owner, office]) await expectAccess(person, pdf);
+    for (const person of [homeowner, otherSigner, crewLead, crew, sub1]) await expectNoAccess(person, pdf);
+  });
+
+  it("a payment told twice, and an old message after a new one, leave one payment and the right balance (blueprint acceptance)", async () => {
+    const started = ok("start", await (await signInAs(dana)).rpc("start_payment", { p_invoice: invoice, p_method: "bank" })) as { payment?: string; amount_cents?: number };
+    const payment = started.payment ?? "";
+    expect(started.amount_cents).toBe(STAGE - 100000);
+    // Sam taps Pay at the same time: the same payment.
+    expect(ok("start again", await (await signInAs(sam)).rpc("start_payment", { p_invoice: invoice, p_method: "bank" }))).toMatchObject({ payment });
+    const say = async (status: string) =>
+      ok(status, await adminClient().rpc("record_payment_state", { p_payment: payment, p_status: status, p_bank_check: false, ...(status === "succeeded" ? { p_intent: `pi_${RUN5}`, p_charge: `ch_${RUN5}`, p_fee_cents: 500 } : {}) }));
+    expect(await say("processing")).toBe(true);
+    expect((await recordCheck(office, invoice, 1000, "PROOF-CHECK 3")).error?.message).toContain("on its way");
+    expect(await say("succeeded")).toBe(true);
+    expect(await say("succeeded")).toBe(false);
+    expect(await say("processing")).toBe(false);
+    expect(await totals(invoice)).toMatchObject({ received_cents: STAGE + 1000, balance_cents: 0, overpaid_cents: 0, processing_cents: 0 });
+    const online = await adminClient().from("payments").select("status").eq("invoice_id", invoice).in("method", ["bank", "card"]);
+    expect(online.data).toEqual([{ status: "succeeded" }]);
+    expect((await adminClient().from("invoices").select("id").eq("contract_id", paid.contractId).eq("sort", 1)).data).toHaveLength(1);
   });
 });
 
