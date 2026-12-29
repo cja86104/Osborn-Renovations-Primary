@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { data, Form, Link, redirect, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { JobSiteFields } from "~/components/command/JobSiteForm";
@@ -77,11 +77,6 @@ export default function NewProjects({ loaderData }: Route.ComponentProps) {
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
   const [creating, setCreating] = useState(result?.error !== undefined);
-  // New job opens the form only once React runs in the browser; until then a tap would be lost.
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    setReady(true);
-  }, []);
   const site = { address_line1: null, address_line2: null, city: null, region: null, postal_code: null, site_lat: null, site_lng: null };
 
   return (
@@ -93,7 +88,6 @@ export default function NewProjects({ loaderData }: Route.ComponentProps) {
           <Button
             type="button"
             className="ml-auto"
-            disabled={!ready}
             onClick={() => {
               setCreating(true);
             }}

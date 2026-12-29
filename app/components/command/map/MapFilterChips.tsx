@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { TapButton } from "~/components/ui/tap-button";
 import { MAP_FILTERS, type MapFilter } from "~/lib/map/job-filter";
 import { cn } from "~/lib/utils";
 
@@ -20,12 +21,11 @@ export function MapFilterChips({ value, counts, onChange }: MapFilterChipsProps)
       {MAP_FILTERS.map((filter, index) => {
         const checked = filter.key === value;
         return (
-          <button
+          <TapButton
             key={filter.key}
             ref={(element) => {
               buttons.current[index] = element;
             }}
-            type="button"
             role="radio"
             aria-checked={checked}
             tabIndex={checked ? 0 : -1}
@@ -47,7 +47,7 @@ export function MapFilterChips({ value, counts, onChange }: MapFilterChipsProps)
             )}
           >
             {filter.label} <span className="tabular">{counts[filter.key]}</span>
-          </button>
+          </TapButton>
         );
       })}
     </div>

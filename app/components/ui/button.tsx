@@ -1,6 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
 import type { ComponentProps } from "react";
+import { usePageRunning } from "~/lib/page-running";
 import { cn } from "~/lib/utils";
 
 export const buttonVariants = cva(
@@ -32,9 +33,12 @@ export type ButtonProps = ComponentProps<"button"> &
     asChild?: boolean;
   };
 
-export function Button({ className, variant, size, asChild = false, type, ...props }: ButtonProps) {
+/** One that posts a form works from the start; any other acts through the page's code, so it is off until that runs. */
+export function Button({ className, variant, size, asChild = false, type = "button", disabled, ...props }: ButtonProps) {
+  const running = usePageRunning();
+  const off = disabled === true || (type === "button" && !running);
   if (asChild) {
-    return <Slot.Root className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+    return <Slot.Root className={cn(buttonVariants({ variant, size }), className)} {...props} {...(disabled === undefined ? {} : { disabled })} />;
   }
-  return <button type={type ?? "button"} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+  return <button type={type} disabled={off} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
 }

@@ -57,6 +57,7 @@ import {
 import { ITEM_KINDS, UNIT_LABELS } from "~/lib/estimate-math";
 import { EstimateError, renameTemplate } from "~/lib/estimates.server";
 import { formatCents } from "~/lib/money";
+import { usePageRunning } from "~/lib/page-running";
 import { cn } from "~/lib/utils";
 import type { Route } from "./+types/office.library";
 
@@ -301,6 +302,8 @@ export default function CostLibrary({ loaderData }: Route.ComponentProps) {
   const submit = useSubmit();
   const busy = navigation.state !== "idle";
   const tradeStrip = useRef<HTMLElement>(null);
+  // The kind and Show archived load the list when changed, which only the page's code can do.
+  const running = usePageRunning();
   const [adding, setAdding] = useState(
     result?.target ===
       `add-${tab === "codes" ? "code" : tab === "assemblies" ? "assembly" : "item"}` &&
@@ -484,6 +487,7 @@ export default function CostLibrary({ loaderData }: Route.ComponentProps) {
                   id="library-kind"
                   name="kind"
                   defaultValue={params.kind ?? ""}
+                  disabled={!running}
                   onChange={(e) => {
                     e.currentTarget.form?.requestSubmit();
                   }}
@@ -554,6 +558,7 @@ export default function CostLibrary({ loaderData }: Route.ComponentProps) {
                 key={params.archived ? "archived" : "current"}
                 type="checkbox"
                 defaultChecked={params.archived}
+                disabled={!running}
                 onChange={(e) => {
                   void submit(
                     linkFor({ archived: e.target.checked }).replace(/^\?/, ""),

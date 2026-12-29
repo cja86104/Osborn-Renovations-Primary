@@ -1,14 +1,20 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { Dialog as SheetPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
+import { usePageRunning } from "~/lib/page-running";
 import { cn } from "~/lib/utils";
 import { IconClose } from "./icons";
 
 export const Sheet = SheetPrimitive.Root;
-export const SheetTrigger = SheetPrimitive.Trigger;
 export const SheetClose = SheetPrimitive.Close;
 export const SheetTitle = SheetPrimitive.Title;
 export const SheetDescription = SheetPrimitive.Description;
+
+/** Off until the page runs in the browser, so an early tap is never lost. */
+export function SheetTrigger({ disabled, className, ...props }: ComponentProps<typeof SheetPrimitive.Trigger>) {
+  const running = usePageRunning();
+  return <SheetPrimitive.Trigger {...props} disabled={disabled === true || !running} className={cn("disabled:opacity-50", className)} />;
+}
 
 const sheetVariants = cva("fixed z-50 flex flex-col gap-4 overflow-y-auto border-line bg-surface p-6 shadow-lg", {
   variants: {

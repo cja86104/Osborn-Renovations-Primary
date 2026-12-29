@@ -5,10 +5,12 @@ import { Button } from "~/components/ui/button";
 import { fieldClass, Input } from "~/components/ui/input";
 import { formatPhone, LEAD_SOURCES, type LeadSource } from "~/lib/leads";
 import type { CustomerMatch } from "~/lib/leads.server";
+import { usePageRunning } from "~/lib/page-running";
 import { cn } from "~/lib/utils";
 import type { loader as matchLoader } from "~/routes/api.leads.match";
 
 const LABEL = "hud text-[10px] text-ink-muted";
+const FIRST_SOURCE: LeadSource = "referral";
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
   return (
@@ -48,7 +50,15 @@ export function NewLeadForm({
   const [propertyId, setPropertyId] = useState<string | null>(null);
   const [referrer, setReferrer] = useState<{ id: string; name: string } | null>(null);
   const [referrerText, setReferrerText] = useState("");
-  const [source, setSource] = useState<LeadSource>("referral");
+  const [source, setSource] = useState<LeadSource>(FIRST_SOURCE);
+  const running = usePageRunning();
+  // A source chosen before the page ran raised no change event: the browser holds the choice, read once the page runs.
+  useEffect(() => {
+    if (form.current === null) return;
+    const chosen = new FormData(form.current).get("source");
+    const known = LEAD_SOURCES.find((s) => s.value === chosen);
+    if (known !== undefined) setSource(known.value);
+  }, []);
 
   const read = (name: string) => {
     const value = form.current?.elements.namedItem(name);
@@ -243,7 +253,7 @@ export function NewLeadForm({
                 type="radio"
                 name="source"
                 value={s.value}
-                checked={source === s.value}
+                defaultChecked={s.value === FIRST_SOURCE}
                 onChange={() => {
                   setSource(s.value);
                 }}
@@ -263,6 +273,7 @@ export function NewLeadForm({
                 id="referrer"
                 autoComplete="off"
                 maxLength={120}
+                disabled={!running}
                 value={referrerText}
                 onChange={(e) => {
                   setReferrerText(e.target.value);

@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useRef } from "react";
+import { TapButton } from "~/components/ui/tap-button";
 import { LIMITS } from "~/lib/estimate-math";
 import { formatWholeCents } from "~/lib/estimates";
 import { cn } from "~/lib/utils";
@@ -59,13 +60,12 @@ export function OptionTabs({ sectionName, idBase, options, active, recommended, 
         const selected = index === active;
         const price = option.priceCents === null ? "—" : formatWholeCents(option.priceCents);
         return (
-          <button
+          <TapButton
             key={index}
             ref={(el) => {
               refs.current[index] = el;
             }}
             id={optionTabId(idBase, index)}
-            type="button"
             role="tab"
             aria-selected={selected}
             aria-controls={optionPanelId(idBase)}
@@ -96,7 +96,7 @@ export function OptionTabs({ sectionName, idBase, options, active, recommended, 
               ·
             </span>
             <span className={cn("tabular font-hud text-[11px] lg:text-[13px]", selected && "text-accent lg:text-ink")}>{price}</span>
-          </button>
+          </TapButton>
         );
       })}
     </div>

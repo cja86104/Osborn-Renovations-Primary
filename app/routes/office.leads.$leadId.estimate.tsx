@@ -21,6 +21,7 @@ import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
+import { TapButton } from "~/components/ui/tap-button";
 import { Textarea } from "~/components/ui/textarea";
 import { requireArea } from "~/lib/auth/area-guard.server";
 import { roleLabel } from "~/lib/auth/roles";
@@ -51,6 +52,7 @@ import {
 } from "~/lib/estimates.server";
 import { normalizeId } from "~/lib/ids";
 import { formatLeadTime } from "~/lib/leads";
+import { usePageRunning } from "~/lib/page-running";
 import type { Route } from "./+types/office.leads.$leadId.estimate";
 
 /** Whether an action's answer says the database changed (a draft saved before a refusal): then the page reloads. */
@@ -449,6 +451,9 @@ function isDesktop(): boolean {
 function Builder() {
   const { loaded, versions, choices, codes, codeCodes, rateLabels, trades, draftEditedText } = useEstimateData();
   const { estimate, settings, readOnly } = loaded;
+  // The draft is held in React: anything typed before the page runs in the browser would be wiped.
+  const running = usePageRunning();
+  const fixed = readOnly || !running;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -663,8 +668,7 @@ function Builder() {
             ),
           )}
           {!readOnly && (
-            <button
-              type="button"
+            <TapButton
               onClick={() => {
                 const key = newClientKey();
                 setDraft((d) => ({
@@ -679,7 +683,7 @@ function Builder() {
               className="flex min-h-12 items-center justify-center gap-2 border border-dashed border-line-strong text-[15px] text-accent hover:border-accent"
             >
               Add section
-            </button>
+            </TapButton>
           )}
           <section aria-label="Estimate details" className="grid gap-3 lg:grid-cols-2">
             <div className="flex flex-col gap-1 lg:col-span-2">
@@ -689,7 +693,7 @@ function Builder() {
               <Input
                 id="estimate-title"
                 value={draft.title}
-                readOnly={readOnly}
+                readOnly={fixed}
                 onChange={(e) => {
                   setDraft((d) => ({ ...d, title: e.target.value }));
                 }}
@@ -703,7 +707,7 @@ function Builder() {
                 id="estimate-exclusions"
                 rows={3}
                 value={draft.exclusions ?? ""}
-                readOnly={readOnly}
+                readOnly={fixed}
                 onChange={(e) => {
                   setDraft((d) => ({ ...d, exclusions: e.target.value === "" ? null : e.target.value }));
                 }}
@@ -717,7 +721,7 @@ function Builder() {
                 id="estimate-notes"
                 rows={3}
                 value={draft.notes ?? ""}
-                readOnly={readOnly}
+                readOnly={fixed}
                 onChange={(e) => {
                   setDraft((d) => ({ ...d, notes: e.target.value === "" ? null : e.target.value }));
                 }}

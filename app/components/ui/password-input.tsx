@@ -1,6 +1,7 @@
 import { type ComponentProps, useState } from "react";
 import { LineIcon } from "~/components/shell/LineIcons";
 import { Input } from "~/components/ui/input";
+import { TapButton } from "~/components/ui/tap-button";
 import { cn } from "~/lib/utils";
 
 /**
@@ -12,8 +13,7 @@ export function PasswordInput({ className, id, ...props }: Omit<ComponentProps<"
   return (
     <div className="relative">
       <Input id={id} type={shown ? "text" : "password"} className={cn("pr-12", className)} {...props} />
-      <button
-        type="button"
+      <TapButton
         aria-controls={id}
         aria-pressed={shown}
         aria-label={shown ? "Hide password" : "Show password"}
@@ -23,7 +23,7 @@ export function PasswordInput({ className, id, ...props }: Omit<ComponentProps<"
         className="absolute inset-y-0 right-0 inline-flex w-12 items-center justify-center rounded-r-md text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
       >
         <LineIcon icon={shown ? "eye-off" : "eye"} className="size-5" />
-      </button>
+      </TapButton>
     </div>
   );
 }

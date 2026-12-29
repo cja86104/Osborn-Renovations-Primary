@@ -1,10 +1,16 @@
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
+import { usePageRunning } from "~/lib/page-running";
 import { cn } from "~/lib/utils";
 
 export const DropdownMenu = MenuPrimitive.Root;
-export const DropdownMenuTrigger = MenuPrimitive.Trigger;
 export const DropdownMenuGroup = MenuPrimitive.Group;
+
+/** Off until the page runs in the browser, so an early tap is never lost. */
+export function DropdownMenuTrigger({ disabled, className, ...props }: ComponentProps<typeof MenuPrimitive.Trigger>) {
+  const running = usePageRunning();
+  return <MenuPrimitive.Trigger {...props} disabled={disabled === true || !running} className={cn("disabled:opacity-50", className)} />;
+}
 
 export function DropdownMenuContent({
   className,

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { TapButton } from "~/components/ui/tap-button";
 import { LIMITS, linePriceCents, optionTotals } from "~/lib/estimate-math";
 import { blankLine, type DraftLine, type DraftSection, newClientKey, newOptionName } from "~/lib/estimates";
 import { formatCents } from "~/lib/money";
@@ -99,8 +100,7 @@ export function SectionCard({
 
   if (!open) {
     return (
-      <button
-        type="button"
+      <TapButton
         onClick={onExpand}
         aria-expanded={false}
         aria-label={`Open ${name}`}
@@ -110,7 +110,7 @@ export function SectionCard({
           {name} <span className="text-[13px] font-normal text-ink-muted">{foldedHint(section)}</span>
         </span>
         <span className="tabular font-hud text-[14px]">{priceText}</span>
-      </button>
+      </TapButton>
     );
   }
 
@@ -172,8 +172,7 @@ export function SectionCard({
         )}
         <div className="flex items-center gap-1.5">
           {!readOnly && (
-            <button
-              type="button"
+            <TapButton
               aria-label={`${name} settings`}
               aria-expanded={settings}
               aria-controls={`${idBase}-settings`}
@@ -186,11 +185,10 @@ export function SectionCard({
               )}
             >
               <span aria-hidden="true">⋯</span>
-            </button>
+            </TapButton>
           )}
           {canFold && (
-          <button
-            type="button"
+          <TapButton
             aria-label={`Fold ${name}`}
             onClick={onFold}
             disabled={editing}
@@ -199,7 +197,7 @@ export function SectionCard({
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <path d="m6 15 6-6 6 6" />
             </svg>
-          </button>
+          </TapButton>
           )}
         </div>
       </div>

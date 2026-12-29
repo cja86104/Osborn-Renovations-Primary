@@ -14,6 +14,7 @@ import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from "~/components/ui/dialog";
 import { fieldClass, Input } from "~/components/ui/input";
+import { TapButton } from "~/components/ui/tap-button";
 import { requireArea } from "~/lib/auth/area-guard.server";
 import { roleLabel } from "~/lib/auth/roles";
 import type { RequiredSession } from "~/lib/auth/session.server";
@@ -352,12 +353,8 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
   const busy = navigation.state !== "idle";
   const titleId = useId();
   const [editing, setEditing] = useState(false);
-  // Edit opens the form only once React runs in the browser (until then a tap would be lost), and never between a save
-  // and the reload after it: the form would open on the old job, and saving it wiped the pin just saved (26 Dec 2026).
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    setReady(true);
-  }, []);
+  // Edit never opens the form between a save and the reload after it: it would open on the old job, and saving it wiped
+  // the pin just saved (26 Dec 2026).
   const address = formatJobAddress(job.site);
   const hasPin = job.site.site_lat !== null && job.site.site_lng !== null;
 
@@ -405,7 +402,7 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={!ready || busy}
+                disabled={busy}
                 onClick={() => {
                   setEditing(true);
                 }}
@@ -468,16 +465,15 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
                     <span aria-hidden="true" className="text-ink-muted">
                       ·
                     </span>
-                    <button
-                      type="button"
-                      disabled={!ready || busy}
+                    <TapButton
+                      disabled={busy}
                       onClick={() => {
                         setEditing(true);
                       }}
                       className="min-h-9 cursor-pointer text-ink underline decoration-line-strong underline-offset-4 hover:decoration-accent"
                     >
                       {hasPin ? "Move pin" : "Put on the map"}
-                    </button>
+                    </TapButton>
                   </dd>
                 </div>
                 <SettingValue id="job-created" label="Created" value={createdLabel} />

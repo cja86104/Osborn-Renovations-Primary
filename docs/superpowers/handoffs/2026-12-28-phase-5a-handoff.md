@@ -28,11 +28,13 @@ far is a stand-in in a test.
 | 0049 | Payment settings and invoices | Applied |
 | 0050 | The payment ledger | Applied |
 | 0051 | Refunds, returns and disputes | Applied |
-| 0052 | Nothing more is due once a contract is cancelled | **To apply** |
+| 0052 | Nothing more is due once a contract is cancelled | Applied |
 
 Next migration: 0053.
 
 ## Chris's steps to sign off
+
+Steps 1 to 4 are done (Chris, 29 Dec 2026, 1d96063); step 5 is left.
 
 1. `npm run db:push:test` (applies 0052), then `npm run db:types`: expect no diff.
 2. `npm run db:test`: the permission proof has a new invoices and payments section.
