@@ -27,6 +27,8 @@ export type PaymentRow = {
   invoiceName: string;
   jobName: string;
   payerEmail: string | null;
+  /** A quick job's link key (0053): its customer pays from /pay, with no login. Null for a contract's invoice. */
+  payKey: string | null;
 };
 
 /** Money going back, as Stripe tells it. `refund` is this app's own refund, null for one made in Stripe. */
@@ -81,6 +83,12 @@ export function stripeState(session: Stripe.Checkout.Session): StripeState {
     }
   }
   throw new Error(`Stripe page ${session.id} is in a state this app doesn't know: ${String(session.status)}, ${session.payment_status}, ${intent?.status ?? "no payment"}`);
+}
+
+/** The page is still open and the last card tried on it was declined: the customer can use another there. */
+export function declinedOn(session: Stripe.Checkout.Session): boolean {
+  const intent = session.payment_intent;
+  return session.status === "open" && intent !== null && typeof intent === "object" && intent.last_payment_error !== null;
 }
 
 /** Stripe took another amount than the ledger asked for: nothing is recorded, and the log says so on every try. */
@@ -175,18 +183,20 @@ async function syncMoneyBack(ports: StripePorts, paymentId: string, intentId: st
   }
 }
 
-/** Asks Stripe where a payment stands, its refunds and disputes included, and records it. A payment this installation doesn't have is ignored. */
-export async function syncPayment(ports: StripePorts, paymentId: string, now: Date): Promise<void> {
+/** Asks Stripe where a payment stands, its refunds and disputes included, and records it. A payment this installation doesn't have is ignored. Answers whether a card was just declined on a page still open, which ends nothing. */
+export async function syncPayment(ports: StripePorts, paymentId: string, now: Date): Promise<{ declined: boolean }> {
   const row = await ports.payment(paymentId);
-  if (row === null || (row.method !== "bank" && row.method !== "card")) return;
+  if (row === null || (row.method !== "bank" && row.method !== "card")) return { declined: false };
   if (row.sessionId === null) {
     // Its page was never kept, so nobody has the address and nobody can pay it.
     if (row.status === "started" && now.getTime() - Date.parse(row.createdAt) > PAGE_OPEN_MS) await ports.record(row.id, EXPIRED);
-    return;
+    return { declined: false };
   }
-  const state = standing(row, await ports.retrieve(row.sessionId));
+  const session = await ports.retrieve(row.sessionId);
+  const state = standing(row, session);
   await ports.record(row.id, state);
   if (state.status === "succeeded" && state.intentId !== null) await syncMoneyBack(ports, row.id, state.intentId);
+  return { declined: declinedOn(session) };
 }
 
 /** Closes a payment's open page. When it was paid first, that is recorded instead and answered. */
@@ -221,23 +231,27 @@ const REFUSALS = {
   card_limit: "Cards aren't taken for this amount. Pay by bank transfer or check.",
   not_online: "This amount can't be paid online. Pay by check, or call the office.",
   too_many: "That's a lot of tries in a few minutes. Wait ten minutes, then try again.",
+  busy: "Someone else is paying this invoice right now. Reload the page.",
 } as const;
-export type StartAnswer = { ok: true; payment: string; sessionUrl: string | null } | { ok: false; close: string } | { ok: false; reason: keyof typeof REFUSALS };
+/** Every refusal in words; a quick job's customer has no invoice or portal to be told about. */
+export type PayWords = Record<keyof typeof REFUSALS, string>;
+export type StartAnswer = { ok: true; payment: string; sessionUrl: string | null } | { ok: false; close: string } | { ok: false; reason: Exclude<keyof typeof REFUSALS, "busy"> };
 
 /** Everything here comes from the payment's own row, so asking again for the same payment asks for the same page. */
 export function checkoutParams(row: PaymentRow, origin: string): Stripe.Checkout.SessionCreateParams {
-  const page = `${origin}/portal/invoices/${row.invoiceId}`;
+  const page = row.payKey === null ? `${origin}/portal/invoices/${row.invoiceId}` : `${origin}/pay/${row.payKey}`;
   const metadata = { payment_id: row.id };
   return {
     mode: "payment",
     submit_type: "pay",
     allowed_payment_method_types: [row.method === "card" ? "card" : "us_bank_account"],
     line_items: [
-      { quantity: 1, price_data: { currency: "usd", unit_amount: row.amountCents, product_data: { name: `Invoice ${String(row.invoiceNumber)}: ${row.invoiceName}`, description: row.jobName } } },
+      { quantity: 1, price_data: { currency: "usd", unit_amount: row.amountCents, product_data: row.payKey === null ? { name: `Invoice ${String(row.invoiceNumber)}: ${row.invoiceName}`, description: row.jobName } : { name: row.invoiceName } } },
     ],
-    ...(row.payerEmail === null ? {} : { customer_email: row.payerEmail }),
+    // Anyone holding a quick job's link can open its page, so the customer's email is never on it.
+    ...(row.payerEmail === null || row.payKey !== null ? {} : { customer_email: row.payerEmail }),
     success_url: `${page}?back=1`,
-    cancel_url: page,
+    cancel_url: row.payKey === null ? page : `${page}?left=1`,
     expires_at: Math.floor((Date.parse(row.createdAt) + PAGE_OPEN_MS) / 1000),
     // The invoice is in dollars and is paid in dollars.
     adaptive_pricing: { enabled: false },
@@ -250,14 +264,14 @@ export function checkoutParams(row: PaymentRow, origin: string): Stripe.Checkout
 const refusedByStripe = (error: unknown) => error instanceof Error && "type" in error && error.type === "StripeInvalidRequestError" && !("statusCode" in error && error.statusCode === 409);
 
 /** Opens Stripe's page for what `start` answers: the ledger's amount, one page per invoice. */
-export async function startOnlinePaymentWith(ports: StripePorts, start: () => Promise<StartAnswer>, origin: string, now: Date): Promise<{ url: string } | { refused: string }> {
+export async function startOnlinePaymentWith(ports: StripePorts, start: () => Promise<StartAnswer>, origin: string, now: Date, words: PayWords = REFUSALS): Promise<{ url: string } | { refused: string }> {
   // Closing another page, or one too old to open, is followed by a second try; more than that means someone else is tapping too.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     const answer = await start();
     if (!answer.ok) {
-      if ("reason" in answer) return { refused: REFUSALS[answer.reason] };
+      if ("reason" in answer) return { refused: words[answer.reason] };
       const closed = await closeCheckout(ports, answer.close);
-      if (closed !== "closed") return { refused: REFUSALS[closed] };
+      if (closed !== "closed") return { refused: words[closed] };
       continue;
     }
     if (answer.sessionUrl !== null) return { url: answer.sessionUrl };
@@ -286,7 +300,7 @@ export async function startOnlinePaymentWith(ports: StripePorts, start: () => Pr
     }
     return { url: session.url };
   }
-  return { refused: "Someone else is paying this invoice right now. Reload the page." };
+  return { refused: words.busy };
 }
 
 // ───────────────────────── With Stripe and the database ─────────────────────────
@@ -297,7 +311,7 @@ export function stripePorts(admin: AppSupabaseClient, client: Stripe): StripePor
     async payment(id) {
       const { data, error } = await admin
         .from("payments")
-        .select("id, status, method, stripe_session_id, created_at, amount_cents, paid_by, invoice:invoices!payments_invoice_id_fkey(id, number, name, revision_id, job:jobs!invoices_job_id_fkey(name))")
+        .select("id, status, method, stripe_session_id, created_at, amount_cents, paid_by, invoice:invoices!payments_invoice_id_fkey(id, number, name, revision_id, link_key, job:jobs!invoices_job_id_fkey(name))")
         .eq("id", id)
         .maybeSingle();
       if (error !== null) throw new Error(`read a payment: ${error.message}`);
@@ -326,6 +340,7 @@ export function stripePorts(admin: AppSupabaseClient, client: Stripe): StripePor
         invoiceName: data.invoice.name,
         jobName: data.invoice.job.name,
         payerEmail,
+        payKey: data.invoice.link_key,
       };
     },
     create: (params, idempotencyKey) => client.checkout.sessions.create(params, { idempotencyKey }),
@@ -387,11 +402,17 @@ export async function paymentOfIntent(admin: AppSupabaseClient, client: Stripe, 
 }
 
 const paymentStatus = z.enum(["started", "processing", "succeeded", "failed", "expired"]);
-const startAnswer = z.union([
+const startAnswerSchema = z.union([
   z.object({ ok: z.literal(true), payment: z.uuid(), session_url: z.string().nullable() }),
   z.object({ ok: z.literal(false), close: z.uuid() }),
   z.object({ ok: z.literal(false), reason: z.enum(["not_billable", "paid", "processing", "cards_off", "card_limit", "not_online", "too_many"]) }),
 ]);
+
+/** What `start_payment` and `start_quick_payment` answer. */
+export function startAnswer(raw: unknown): StartAnswer {
+  const a = startAnswerSchema.parse(raw);
+  return a.ok ? { ok: true, payment: a.payment, sessionUrl: a.session_url } : a;
+}
 
 /** Pay (a homeowner who signed): where to send them, or why not. */
 export async function startOnlinePayment(ctx: ServerCtx, invoiceId: string, method: "bank" | "card"): Promise<{ url: string } | { refused: string }> {
@@ -405,8 +426,7 @@ export async function startOnlinePayment(ctx: ServerCtx, invoiceId: string, meth
       const { data, error } = await ctx.supabase.rpc("start_payment", { p_invoice: id, p_method: method });
       if (error?.code === "42501") return { ok: false, reason: "not_billable" };
       if (error !== null) throw new Error(`start a payment: ${error.message}`);
-      const a = startAnswer.parse(data);
-      return a.ok ? { ok: true, payment: a.payment, sessionUrl: a.session_url } : a;
+      return startAnswer(data);
     },
     new URL(getServerEnv().PUBLIC_ORIGIN).origin,
     new Date(),

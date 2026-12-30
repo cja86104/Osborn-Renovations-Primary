@@ -194,7 +194,7 @@ function Money({ card, row, jobId, isOwner, busy, refusal }: { card: Card; row: 
           </summary>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {invoice.payments.map((p) => (
-              <Entry key={p.id} payment={p} isOwner={isOwner} busy={busy} refusal={refusal(p.id)} />
+              <PaymentEntry key={p.id} payment={p} isOwner={isOwner} busy={busy} refusal={refusal(p.id)} />
             ))}
           </ul>
         </details>
@@ -203,7 +203,8 @@ function Money({ card, row, jobId, isOwner, busy, refusal }: { card: Card; row: 
   );
 }
 
-function Entry({ payment, isOwner, busy, refusal }: { payment: StaffPayment; isOwner: boolean; busy: boolean; refusal: ReactNode }) {
+/** One payment under Details, with what can still be done about it; also on the Quick job card. */
+export function PaymentEntry({ payment, isOwner, busy, refusal, payer }: { payment: StaffPayment; isOwner: boolean; busy: boolean; refusal: ReactNode; payer?: string }) {
   const { title, lines } = paymentEntry(payment);
   const byHand = payment.method === "check" || payment.method === "cash" || payment.method === "other";
   const canTakeBack = byHand && payment.reversals.length === 0 && !payment.refunds.some((r) => r.status !== "failed");
@@ -226,7 +227,7 @@ function Entry({ payment, isOwner, busy, refusal }: { payment: StaffPayment; isO
       )}
       {(canRefund || canTakeBack) && (
         <div className="grid grid-cols-2 gap-2">
-          {canRefund && <RefundForm key={`refund-${String(payment.refunds.length)}`} payment={payment} busy={busy} refusal={refusal} />}
+          {canRefund && <RefundForm key={`refund-${String(payment.refunds.length)}`} payment={payment} busy={busy} refusal={refusal} {...(payer === undefined ? {} : { payer })} />}
           {canTakeBack && <TakeBackForm payment={payment} busy={busy} refusal={refusal} />}
         </div>
       )}

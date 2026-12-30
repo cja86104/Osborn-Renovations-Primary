@@ -223,3 +223,30 @@ html[data-page-surface="light"] body {
     width: 100%;
   }
 }
+
+/* A quick job's receipt on paper (Phase 5B): dark text on white, and the company's name instead of a logo drawn for navy. */
+@media print {
+  html[data-page-surface="dark"],
+  html[data-page-surface="dark"] body {
+    background: #ffffff;
+  }
+  .receipt[data-theme="command"] {
+    --color-ink: #111111;
+    --color-ink-muted: #444444;
+    --color-surface: #ffffff;
+    --color-line: #bbbbbb;
+    --color-line-strong: #888888;
+    --color-success: #111111;
+    --color-paper: #ffffff;
+    min-height: 0;
+    background: #ffffff;
+    color: #111111;
+    print-color-adjust: exact;
+  }
+  .receipt .receipt-mark {
+    display: none;
+  }
+  .receipt .receipt-name {
+    display: block;
+  }
+}

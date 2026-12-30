@@ -2,6 +2,7 @@
 // (spec 2026-12-29 §5–§9). Plan docs/superpowers/plans/2026-12-29-phase-5b-quick-jobs.md Task 2.
 import type { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { shapeQuickCard } from "~/lib/quick-jobs";
 import { contractSteps } from "./support/contracts";
 import { fixtures, sqlState } from "./support/fixtures";
 import { startIsolatedDatabase, type IsolatedDatabase } from "./support/postgres";
@@ -282,6 +283,7 @@ describe("who can do what", () => {
     const job = await make({ going: [crew, lead] });
     const empty = await p.one((await as(office)).query<{ r: Record<string, unknown> }>("select public.quick_job_card($1) as r", [job]));
     expect(empty.r).toMatchObject({ job_id: job, going: ["Ben Kowalski", "Marcus Tate"], called_off: null, customer_name: "Rosa Alvarez", total: null });
+    expect(shapeQuickCard(empty.r)).toMatchObject({ jobId: job, going: ["Ben Kowalski", "Marcus Tate"], total: null });
     await setTotal(crew, job, 18500);
     const s = await start((await take(crew, job)).total?.key);
     await record(s?.payment, "succeeded");
@@ -289,6 +291,8 @@ describe("who can do what", () => {
     expect(r.total).toMatchObject({ state: "paid", amount_cents: 18500, set_by: "Marcus Tate", live_payment: null, declined: false });
     expect(r.total.key).toMatch(/^[0-9a-f]{64}$/);
     expect(r.total.payments[0]?.fee_cents).toBe(567);
+    // The screen reads exactly what Postgres answers.
+    expect(shapeQuickCard(r).total).toMatchObject({ amountCents: 18500, balanceCents: 0, setBy: "Marcus Tate", state: "paid" });
   });
 });
 
@@ -315,6 +319,7 @@ describe("changing the time and calling it off", () => {
     expect(await take(crew, job)).toMatchObject({ called_off: true, total: null });
     const { r } = await p.one((await as(office)).query<{ r: unknown }>("select public.quick_job_card($1) as r", [job]));
     expect(r).toMatchObject({ called_off: { by: "Office", reason: "Rosa fixed it herself." }, total: null });
+    expect(shapeQuickCard(r).calledOff).toMatchObject({ by: "Office", reason: "Rosa fixed it herself." });
     expect(await setTotal(crew, job, 500)).toEqual({ ok: false, reason: "called_off" });
     await expect(off(office, job)).rejects.toThrow("This job was already called off.");
     await expect((await as(office)).query("select public.move_quick_job($1, now())", [job])).rejects.toThrow("This job was called off.");

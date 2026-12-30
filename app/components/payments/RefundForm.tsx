@@ -13,15 +13,15 @@ const SMALL = "w-full rounded-none text-[13px] font-normal";
 /** "check 2214", "bank transfer": which payment a pop-up is about. */
 const nameOf = (p: StaffPayment) => (p.method === "other" ? "payment" : p.method === "check" && p.reference !== null ? `check ${p.reference}` : p.method === "cash" ? "cash payment" : p.method === "card" ? "card payment" : METHOD_WORDS[p.method]);
 
-function whereItGoes(p: StaffPayment): string {
-  const whose = p.paidBy === null ? "the homeowner’s" : `${p.paidBy}’s`;
+function whereItGoes(p: StaffPayment, payer: string): string {
+  const whose = p.paidBy === null ? `${payer}’s` : `${p.paidBy}’s`;
   if (p.method === "bank") return `Goes back to ${whose} bank account through Stripe, usually within 3 business days. It can’t be undone, and it doesn’t make this amount due again.`;
   if (p.method === "card") return `Goes back to ${whose} card through Stripe, usually within 5 to 10 business days. It can’t be undone, and it doesn’t make this amount due again.`;
   return "Give the money back yourself, then record it here. It can’t be undone, and it doesn’t make this amount due again.";
 }
 
 /** Refund, for owners (locked mockup Forms): all or part of what one payment has left. */
-export function RefundForm({ payment, busy, refusal }: { payment: StaffPayment; busy: boolean; refusal: ReactNode }) {
+export function RefundForm({ payment, busy, refusal, payer = "the homeowner" }: { payment: StaffPayment; busy: boolean; refusal: ReactNode; /** Who paid, when no signed-in person did. */ payer?: string }) {
   const id = `refund-${payment.id}`;
   const byHand = payment.method !== "bank" && payment.method !== "card";
   const before = payment.refunds.reduce((sum, r) => sum + (r.status === "failed" ? 0 : r.amountCents), 0);
@@ -65,7 +65,7 @@ export function RefundForm({ payment, busy, refusal }: { payment: StaffPayment; 
             </label>
             <textarea id={`${id}-reason`} name="reason" rows={2} required className={cn(fieldClass, "resize-y py-2")} />
           </div>
-          <DialogDescription>{whereItGoes(payment)}</DialogDescription>
+          <DialogDescription>{whereItGoes(payment, payer)}</DialogDescription>
           {refusal}
           <DialogFooter>
             <DialogClose asChild>

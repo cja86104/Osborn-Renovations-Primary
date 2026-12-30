@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatClock, formatDate, formatDay, todayIn } from "~/lib/clock";
+import { formatClock, formatDate, formatDateTime, formatDay, todayIn } from "~/lib/clock";
 
 describe("formatClock", () => {
   it("shows 12-hour time, AM/PM and the short HUD date in the company time zone", () => {
@@ -56,5 +56,12 @@ describe("formatDate", () => {
     // 02:30 UTC on 5 Dec is still 4 Dec in New York.
     expect(formatDate(new Date("2026-12-05T02:30:00Z"), "America/New_York")).toBe("Dec 4, 2026");
     expect(formatDate(new Date("2026-12-05T02:30:00Z"), "UTC")).toBe("Dec 5, 2026");
+  });
+});
+
+describe("formatDateTime", () => {
+  it("writes the day and time in the company's time zone, with ordinary spaces only", () => {
+    expect(formatDateTime(new Date("2027-03-04T19:48:00Z"), "America/New_York")).toBe("Mar 4, 2027, 2:48 PM");
+    expect(formatDateTime(new Date("2027-03-05T03:05:00Z"), "America/New_York")).toBe("Mar 4, 2027, 10:05 PM");
   });
 });

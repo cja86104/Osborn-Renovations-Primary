@@ -4,7 +4,7 @@
 // and queued email about them). A lead's estimate versions can't be removed with the secret key (0035), so customers
 // go through delete_customer in a short-lived owner session made for the purpose and removed again. A job holds its
 // contract (0044), so the contracts of those jobs go first, with their invoices (0049) and payments (0050), signing requests, deliveries,
-// PDFs, notifications and queued email; then contract template versions the test users saved.
+// PDFs, notifications and queued email, and so does a quick job's total (0053); then contract template versions the test users saved.
 // Run it only while no test suite is running, or it removes that run's users mid-test.
 //   npm run test:clean-leftovers -- --dry-run   list what would be removed
 //   npm run test:clean-leftovers                remove it
@@ -65,8 +65,10 @@ const files = must("read files", await admin.from("files").select("id, bucket, p
 const memberships = must("read memberships", await admin.from("job_members").select("job_id, user_id")) ?? [];
 const leftover = new Set(users);
 const jobsTouched = new Set(memberships.filter((m) => leftover.has(m.user_id)).map((m) => m.job_id));
+// A quick job can have nobody on it: whoever made it says whose it is.
+const quickMade = (must("read quick jobs", await admin.from("quick_jobs").select("job_id").in("created_by", users)) ?? []).map((q) => q.job_id);
 const jobs = [
-  ...new Set([...[...jobsTouched].filter((job) => memberships.filter((m) => m.job_id === job).every((m) => leftover.has(m.user_id))), ...leadJobs]),
+  ...new Set([...[...jobsTouched, ...quickMade].filter((job) => memberships.filter((m) => m.job_id === job).every((m) => leftover.has(m.user_id))), ...leadJobs]),
 ];
 const logo = must("read logo", await admin.from("company_settings").select("logo_file_id").maybeSingle());
 const logoAffected = logo !== null && logo.logo_file_id !== null && files.some((f) => f.id === logo.logo_file_id);
@@ -77,7 +79,8 @@ const contracts = jobs.length === 0 ? [] : (must("read contracts", await admin.f
 const revisions =
   contracts.length === 0 ? [] : (must("read contract revisions", await admin.from("contract_revisions").select("id, sent_pdf_file_id, executed_pdf_file_id").in("contract_id", contracts)) ?? []);
 const revisionIds = revisions.map((r) => r.id);
-const invoices = contracts.length === 0 ? [] : (must("read invoices", await admin.from("invoices").select("id, pdf_file_id").in("contract_id", contracts)) ?? []);
+// Every invoice on those jobs: a contract's, and a quick job's total, which has no contract.
+const invoices = jobs.length === 0 ? [] : (must("read invoices", await admin.from("invoices").select("id, pdf_file_id").in("job_id", jobs)) ?? []);
 const contractPdfs = [...revisions.flatMap((r) => [r.sent_pdf_file_id, r.executed_pdf_file_id]), ...invoices.map((i) => i.pdf_file_id)].filter((id) => id !== null).filter((id) => !files.some((f) => f.id === id));
 if (contractPdfs.length > 0) files.push(...(must("read contract PDFs", await admin.from("files").select("id, bucket, path").in("id", contractPdfs)) ?? []));
 const templates = must("read contract templates", await admin.from("contract_template_versions").select("number").in("saved_by", users)) ?? [];
@@ -88,29 +91,37 @@ console.log(
 if (logoAffected) console.log("One of these files is the current company logo; removing it clears the logo.");
 if (dryRun) process.exit(0);
 
-if (contracts.length > 0) {
-  const requests = must("read signing requests", await admin.from("signing_requests").select("id").eq("document_kind", "contract").in("document_id", revisionIds)) ?? [];
-  const deliveries = must("read deliveries", await admin.from("document_deliveries").select("id").eq("document_kind", "contract").in("document_id", revisionIds)) ?? [];
-  for (const prefix of [...requests.map((r) => `contract:${r.id}:`), ...deliveries.map((d) => `contract_executed:${d.id}:`), ...invoices.map((i) => `invoice:${i.id}:`)]) {
-    must("delete contract emails", await admin.from("outbound_operations").delete().like("operation_key", `${prefix}%`));
-  }
-  // Contract and invoice events notify every active owner and office, real people included.
-  const told = must("read contract notifications", await admin.from("notifications").select("id").in("entity_id", [...contracts, ...invoices.map((i) => i.id)])) ?? [];
+// Contract and invoice events notify every active owner and office, real people included.
+const about = [...contracts, ...invoices.map((i) => i.id)];
+if (about.length > 0) {
+  const told = must("read contract and invoice notifications", await admin.from("notifications").select("id").in("entity_id", about)) ?? [];
   if (told.length > 0) {
-    must("delete emails about contracts", await admin.from("outbound_operations").delete().in("operation_key", told.map((n) => `notification:${n.id}`)));
-    must("delete contract notifications", await admin.from("notifications").delete().in("id", told.map((n) => n.id)));
+    must("delete emails about them", await admin.from("outbound_operations").delete().in("operation_key", told.map((n) => `notification:${n.id}`)));
+    must("delete the notifications", await admin.from("notifications").delete().in("id", told.map((n) => n.id)));
   }
-  must("delete deliveries", await admin.from("document_deliveries").delete().eq("document_kind", "contract").in("document_id", revisionIds));
-  must("delete signing requests", await admin.from("signing_requests").delete().eq("document_kind", "contract").in("document_id", revisionIds));
-  const refunded = must("read refunds", await admin.from("payments").select("refunds(id)").in("invoice_id", invoices.map((i) => i.id))) ?? [];
+}
+if (invoices.length > 0) {
+  const ids = invoices.map((i) => i.id);
+  for (const id of ids) must("delete invoice emails", await admin.from("outbound_operations").delete().like("operation_key", `invoice:${id}:%`));
+  const refunded = must("read refunds", await admin.from("payments").select("refunds(id)").in("invoice_id", ids)) ?? [];
   for (const { id } of refunded.flatMap((x) => x.refunds)) must("delete queued refund email", await admin.from("outbound_operations").delete().like("operation_key", `refund:${id}:%`));
-  const paid = must("delete payments", await admin.from("payments").delete().in("invoice_id", invoices.map((i) => i.id)).select("id")) ?? [];
+  const paid = must("delete payments", await admin.from("payments").delete().in("invoice_id", ids).select("id")) ?? [];
   for (const { id } of paid) {
     for (const template of ["payment_received", "payment_failed"]) must("delete queued payment email", await admin.from("outbound_operations").delete().like("operation_key", `${template}:${id}:%`));
   }
-  const billed = must("delete invoices", await admin.from("invoices").delete().in("contract_id", contracts).select("id")) ?? [];
+  // Read again by job: the cron may have billed one of them since. If one appears after this, the script stops with an
+  // error below; run it again.
+  const billed = must("delete invoices", await admin.from("invoices").delete().in("job_id", jobs).select("id")) ?? [];
   console.log(`Removed ${String(billed.length)} invoice(s) and ${String(paid.length)} payment(s).`);
-  // If the cron billed one of them just now, this stops with an error; run the script again.
+}
+if (contracts.length > 0) {
+  const requests = must("read signing requests", await admin.from("signing_requests").select("id").eq("document_kind", "contract").in("document_id", revisionIds)) ?? [];
+  const deliveries = must("read deliveries", await admin.from("document_deliveries").select("id").eq("document_kind", "contract").in("document_id", revisionIds)) ?? [];
+  for (const prefix of [...requests.map((r) => `contract:${r.id}:`), ...deliveries.map((d) => `contract_executed:${d.id}:`)]) {
+    must("delete contract emails", await admin.from("outbound_operations").delete().like("operation_key", `${prefix}%`));
+  }
+  must("delete deliveries", await admin.from("document_deliveries").delete().eq("document_kind", "contract").in("document_id", revisionIds));
+  must("delete signing requests", await admin.from("signing_requests").delete().eq("document_kind", "contract").in("document_id", revisionIds));
   const deleted = must("delete contracts", await admin.from("contracts").delete().in("id", contracts).select("id")) ?? [];
   console.log(`Removed ${String(deleted.length)} contract(s).`);
 }
@@ -132,6 +143,7 @@ if (files.length > 0) {
   console.log(`Removed ${String(deleted.length)} file record(s).`);
 }
 if (jobs.length > 0) {
+  must("delete quick jobs", await admin.from("quick_jobs").delete().in("job_id", jobs));
   const deleted = must("delete jobs", await admin.from("jobs").delete().in("id", jobs).select("id")) ?? [];
   console.log(`Removed ${String(deleted.length)} job(s).`);
 }

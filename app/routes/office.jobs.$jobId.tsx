@@ -7,6 +7,7 @@ import { JobTextFields, JobTextValues } from "~/components/command/JobTextFields
 import { Panel } from "~/components/command/Panel";
 import { StatusBadge } from "~/components/command/StatusBadge";
 import { ContractCard } from "~/components/contract/ContractCard";
+import { QuickJobCard } from "~/components/jobs/QuickJobCard";
 import { PaymentsCard } from "~/components/payments/PaymentsCard";
 import { JobEstimateCard } from "~/components/estimate/EstimateCard";
 import { SettingField, SettingValue } from "~/components/settings/SettingsParts";
@@ -67,6 +68,9 @@ import {
   removeMember,
   updateJob,
 } from "~/lib/jobs.server";
+import { instantToLocalInput } from "~/lib/leads";
+import { quickCardTexts } from "~/lib/quick-jobs";
+import { callOffQuickJob, moveQuickJob, payLink, quickJobCard, setQuickTotal, TOTAL_REFUSALS, totalText, whenInstant, whenSchema } from "~/lib/quick-jobs.server";
 import { cn } from "~/lib/utils";
 import { JobCustomerCard } from "~/components/jobs/JobCustomerCard";
 import type { Route } from "./+types/office.jobs.$jobId";
@@ -94,7 +98,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const jobId = jobIdParam.safeParse(params.jobId);
   if (!jobId.success) notFound();
   // Everything at once, so the panel waits for its longest chain of reads, not for all of them in turn (26 Dec 2026).
-  const [job, candidates, companyView, company, { estimate, accepted, savedByName }, contract, payments] = await Promise.all([
+  const [job, candidates, companyView, company, { estimate, accepted, savedByName }, contract, payments, quickRow] = await Promise.all([
     getJobDetail(session, jobId.data),
     memberCandidates(session, jobId.data),
     getMapView(session.supabase),
@@ -103,6 +107,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // Contracts are for jobs won from a lead (Phase 4 spec §7): null for any other.
     contractCardForJob(session, jobId.data),
     paymentsCardForJob(session, jobId.data),
+    // A quick job's card, in place of Contract and Payments (Phase 5B): null for any other job.
+    quickJobCard(session, jobId.data),
   ]);
   if (job === null) notFound();
   // Written on the server in the company's time zone, so the browser shows the same text.
@@ -115,6 +121,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const invoiceLinks = Object.fromEntries(
     (payments?.rows ?? []).flatMap((r) => (isOpen(r.invoice) ? [[r.invoice.id, invoiceAddress(r.invoice.id)]] : [])),
   );
+  const quick =
+    quickRow === null
+      ? null
+      : {
+          card: quickRow.card,
+          texts: quickCardTexts(quickRow.card, timeZone, quickRow.paidAt),
+          local: { day: instantToLocalInput(quickRow.card.scheduledAt, timeZone).slice(0, 10), time: instantToLocalInput(quickRow.card.scheduledAt, timeZone).slice(11, 16) },
+          link: quickRow.card.total === null ? null : payLink(quickRow.card.total.key),
+        };
   const contractNotice = contractNoticeSchema.safeParse(new URL(request.url).searchParams.get("contract"));
   const estimateSaved = latest === null ? null : savedText(latest.savedAt, savedByName, timeZone);
   // New projects sends `?pin=<reason>` when the new job was saved without a pin (spec 2026-12-10 §4).
@@ -135,6 +150,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       signLinks,
       payments,
       invoiceLinks,
+      quick,
       contractNotice: contractNotice.success ? CONTRACT_NOTICES[contractNotice.data] : null,
       isOwner: session.user.role === "owner",
     },
@@ -191,13 +207,16 @@ const intentSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("invoice-record"), invoiceId: z.uuid() }),
   z.object({ intent: z.literal("payment-take-back"), paymentId: z.uuid(), reason: z.string() }),
   z.object({ intent: z.literal("payment-refund"), paymentId: z.uuid() }),
+  z.object({ intent: z.literal("quick-total"), replaces: z.uuid() }),
+  z.object({ intent: z.literal("quick-move") }),
+  z.object({ intent: z.literal("quick-call-off"), reason: z.string() }),
 ]);
 
 type Result = {
   form: "details" | "people" | "delete" | "customer" | "contract" | "payments";
   ok?: string;
   error?: string;
-  /** What a refusal is about, so it shows in that pop-up only: a payment's place in the schedule, an invoice's id or a payment's. */
+  /** What a refusal is about, so it shows in that pop-up only: a payment's place in the schedule, an invoice's id, a payment's, or what a quick job's form does. */
   about?: string;
 };
 
@@ -223,7 +242,7 @@ function formFor(intent: FormDataEntryValue | null): Result["form"] {
   if (intent === "update") return "details";
   if (intent === "delete") return "delete";
   if (typeof intent === "string" && intent.startsWith("contract-")) return "contract";
-  if (typeof intent === "string" && (intent.startsWith("invoice-") || intent.startsWith("payment-"))) return "payments";
+  if (typeof intent === "string" && (intent.startsWith("invoice-") || intent.startsWith("payment-") || intent.startsWith("quick-"))) return "payments";
   if (typeof intent === "string" && CUSTOMER_INTENTS.has(intent)) return "customer";
   return "people";
 }
@@ -323,6 +342,22 @@ export async function action({ request, params }: Route.ActionArgs) {
         const outcome = await refundPayment(session, refund.data);
         return outcome === "refused" ? reply({ form: formName, error: REFUND_REFUSED }, 409) : reply({ form: formName, ok: REFUNDED[outcome] });
       }
+      case "quick-total": {
+        const total = totalText.safeParse(form.get("total"));
+        if (!total.success) return reply({ form: formName, about: input.intent, error: total.error.issues[0]?.message ?? "Check the total." }, 400);
+        const answer = await setQuickTotal(session, { jobId: jobId.data, totalCents: total.data, replaces: input.replaces });
+        return answer.ok ? reply({ form: formName, ok: "Total changed. The old link stopped working." }) : reply({ form: formName, error: TOTAL_REFUSALS[answer.reason] }, 409);
+      }
+      case "quick-move": {
+        const when = whenSchema.safeParse(Object.fromEntries(form));
+        if (!when.success) return reply({ form: formName, about: input.intent, error: when.error.issues[0]?.message ?? "Pick a day and time." }, 400);
+        const company = await getCompanyPublic(session.supabase);
+        await moveQuickJob(session, jobId.data, whenInstant(when.data, company?.timezone ?? "UTC"));
+        return reply({ form: formName, ok: "Time changed." });
+      }
+      case "quick-call-off":
+        await callOffQuickJob(session, jobId.data, input.reason);
+        return reply({ form: formName, ok: "Job called off." });
     }
   } catch (error) {
     if (error instanceof InvoiceError) {
@@ -330,7 +365,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return reply({ form: formName, error: error.message, ...(about === undefined ? {} : { about }) }, 409);
     }
     if (error instanceof ContractError) return reply({ form: formName, error: error.message }, 409);
-    if (error instanceof JobActionError) return reply({ form: formName, error: error.message }, error.kind === "not_found" ? 404 : 409);
+    if (error instanceof JobActionError) return reply({ form: formName, error: error.message, ...(input.intent.startsWith("quick-") ? { about: input.intent } : {}) }, error.kind === "not_found" ? 404 : 409);
     throw error;
   }
 }
@@ -347,7 +382,7 @@ export default function JobPanel({ loaderData }: Route.ComponentProps) {
 
 function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loaderData"] }) {
   const { job, candidates, companyView, createdLabel, pinNotice, estimate, estimateSaved, accepted, timeZone } = loaderData;
-  const { contract, signLinks, contractNotice, isOwner, payments, invoiceLinks } = loaderData;
+  const { contract, signLinks, contractNotice, isOwner, payments, invoiceLinks, quick } = loaderData;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -481,7 +516,8 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
               {message("details")}
             </div>
           )}
-          {job.canDelete && !editing && (
+          {/* Postgres refuses to delete a quick job: it is called off instead. */}
+          {job.canDelete && quick === null && !editing && (
             <div className="mt-5 border-t border-line pt-4">
               <Dialog>
                 <DialogTrigger asChild>
@@ -581,6 +617,17 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
           message={message("customer")}
           busy={busy}
         />
+        {quick !== null && (
+          <QuickJobCard
+            {...quick}
+            jobStatus={jobStatusLabel(job.status)}
+            complete={job.status === "complete"}
+            isOwner={isOwner}
+            busy={busy}
+            message={result?.about === undefined ? message("payments") : null}
+            refusal={(about) => (result?.form === "payments" && result.error !== undefined && result.about === about ? message("payments") : null)}
+          />
+        )}
         {contract !== null && (
           <ContractCard
             card={contract}

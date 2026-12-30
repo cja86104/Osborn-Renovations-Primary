@@ -85,15 +85,19 @@ export default function NewProjects({ loaderData }: Route.ComponentProps) {
         <h1 className="m-0 font-heading text-3xl font-normal italic lg:text-4xl">New projects</h1>
         <span className="hud text-[11px] text-ink-muted">{jobs.length === 1 ? "1 not started" : `${String(jobs.length)} not started`}</span>
         {!creating && (
-          <Button
-            type="button"
-            className="ml-auto"
-            onClick={() => {
-              setCreating(true);
-            }}
-          >
-            New job
-          </Button>
+          <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:w-auto">
+            <Button asChild variant="secondary">
+              <Link to="/office/projects/quick">New quick job</Link>
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setCreating(true);
+              }}
+            >
+              New job
+            </Button>
+          </div>
         )}
       </div>
 

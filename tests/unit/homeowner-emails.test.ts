@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderContractExecutedEmail, renderContractSigningEmail, renderProposalEmail, renderProposalNudgeEmail, renderVisitConfirmationEmail, renderVisitReminderEmail } from "~/lib/email/templates";
-import { HOMEOWNER_TEMPLATES, renderQueuedEmail } from "~/lib/outbound/queue.server";
+import { HOMEOWNER_TEMPLATES, payKeyFor, renderQueuedEmail } from "~/lib/outbound/queue.server";
+import { fakeSupabase } from "./support/supabase-http";
 
 const visit = {
   companyName: "Osborn Renovations",
@@ -166,6 +167,25 @@ describe("receipts and failed payments (Phase 5A spec §6)", () => {
     const text = renderQueuedEmail("payment_received", { ...base, method: "other", amountCents: 100000, balanceCents: 582667 }, origin).text;
     expect(text).toContain("We received $1,000.00 on March 9, 2027");
     expect(text).toContain("$5,826.67 is still to pay on it.");
+  });
+
+  it("a quick job's receipt and refund open its own page, and the key comes from the database, never the queue", async () => {
+    const key = "a1".repeat(32);
+    const quick = { ...base, name: "Leaking kitchen sink", jobName: "Leaking kitchen sink", method: "card", number: 1012, amountCents: 18500 };
+    const receipt = renderQueuedEmail("payment_received", quick, origin, key);
+    expect(receipt.text).toContain("We received $185.00 by card on March 9, 2027 for Leaking kitchen sink. It is paid in full.");
+    expect(receipt.text).toContain(`https://app.example.com/pay/${key}`);
+    expect(receipt.text).not.toMatch(/portal|invoice/i);
+    expect(renderQueuedEmail("payment_received", { ...quick, balanceCents: 500 }, origin, key).text).toContain("$5.00 is still to pay.");
+    const refund: Record<string, unknown> = { ...quick };
+    delete refund.balanceCents;
+    const back = renderQueuedEmail("refund", refund, origin, key);
+    expect(back.text).toContain("We refunded $185.00 of your payment for Leaking kitchen sink to the card it came from.");
+    expect(back.text).toContain(`/pay/${key}`);
+    const db = fakeSupabase({ tables: { invoices: [{ id: invoice, link_key: key }] }, rpc: {}, storage: {} });
+    expect(await payKeyFor(db, "payment_received", { ...quick, key: "b2".repeat(32) })).toBe(key);
+    expect(await payKeyFor(db, "refund", { ...refund, invoice: "3f1e2d3c-4b5a-4968-8778-695a4b3c2d1e" })).toBeNull();
+    expect(await payKeyFor(db, "invoice", quick)).toBeNull();
   });
 
   it("a failed payment says nothing was taken and how to go on", () => {

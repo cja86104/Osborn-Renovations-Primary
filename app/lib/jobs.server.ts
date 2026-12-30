@@ -86,8 +86,8 @@ export const jobCustomerSchema = z
   );
 export type JobCustomerInput = z.infer<typeof jobCustomerSchema>;
 
-/** The customer's arguments for create_job and set_job_customer. */
-function customerArgs(c: JobCustomerInput) {
+/** The customer's arguments for create_job, create_quick_job and set_job_customer. */
+export function customerArgs(c: JobCustomerInput) {
   return {
     p_customer: c.customerId ?? undefined,
     p_customer_name: c.name ?? undefined,

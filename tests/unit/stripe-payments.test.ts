@@ -42,6 +42,17 @@ describe("the page Stripe is asked for", () => {
     expect(p.cancel_url).toBe(`${ORIGIN}/portal/invoices/${ATTACHED.invoiceId}`);
     expect(p.expires_at).toBe(Date.parse(ATTACHED.createdAt) / 1000 + 3600);
     expect(p.adaptive_pricing).toEqual({ enabled: false });
+    expect(p.customer_email).toBe("dana@example.test");
+  });
+
+  it("for a quick job: back to its own page, and never the customer's email, which anyone with the link would see", () => {
+    const key = "a1".repeat(32);
+    const p = checkoutParams({ ...ATTACHED, method: "card", invoiceName: "Leaking kitchen sink", jobName: "Leaking kitchen sink", payKey: key }, ORIGIN);
+    expect(p.success_url).toBe(`${ORIGIN}/pay/${key}?back=1`);
+    expect(p.cancel_url).toBe(`${ORIGIN}/pay/${key}?left=1`);
+    expect(p).not.toHaveProperty("customer_email");
+    expect(p.line_items).toEqual([{ quantity: 1, price_data: { currency: "usd", unit_amount: 682667, product_data: { name: "Leaking kitchen sink" } } }]);
+    expect(p.metadata).toEqual({ payment_id: PAYMENT });
   });
 });
 

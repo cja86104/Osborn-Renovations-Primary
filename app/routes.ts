@@ -26,6 +26,7 @@ export default [
     route("leads/:leadId/estimate", "routes/office.leads.$leadId.estimate.tsx"),
     route("site-visits", "routes/office.site-visits.tsx"),
     route("projects", "routes/office.projects.tsx"),
+    route("projects/quick", "routes/office.projects.quick.tsx"),
     route("trade-partners", "routes/office.trade-partners.tsx"),
     route("people", "routes/office.people.tsx"),
     route("library", "routes/office.library.tsx"),
@@ -67,6 +68,8 @@ export default [
   route("auth/sign-out", "routes/auth.sign-out.tsx"),
   route("invite/:token", "routes/invite.$token.tsx"),
   route("proposal/:key", "routes/proposal.$key.tsx"),
+  // A quick job's payment page, for whoever holds its link: no login (Phase 5B).
+  route("pay/:key", "routes/pay.$key.tsx"),
   route("sign/:key", "routes/sign.$key.tsx"),
   route("manifest.webmanifest", "routes/manifest[.]webmanifest.ts"),
   route("icons/:file", "routes/icons.$file.ts"),

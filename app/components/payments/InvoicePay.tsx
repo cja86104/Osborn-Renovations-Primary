@@ -1,5 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from "react";
-import { Form, useRevalidator } from "react-router";
+import { Form } from "react-router";
 import { FaceTag } from "~/components/payments/FaceTag";
 import { FormMessage } from "~/components/shell/AuthFrame";
 import { Button } from "~/components/ui/button";
@@ -7,33 +7,11 @@ import { contractDay } from "~/lib/contracts";
 import { canPayOnline, lastPayment, type HomeownerInvoice, type InvoiceFace } from "~/lib/homeowner-payments";
 import { formatCents } from "~/lib/money";
 import { methodName } from "~/lib/payments";
+import { useWatch } from "~/lib/use-watch";
 import { cn } from "~/lib/utils";
 
-const POLL_MS = 3_000;
-const POLLS = 20;
 const TEXT = "m-0 text-[15px] leading-normal text-ink";
 const MUTED = "m-0 text-sm leading-normal text-ink-muted";
-
-/**
- * Reloads the page's data every 3 seconds for up to a minute after the way back from Stripe, whose message can take a
- * moment. True once the minute has passed.
- */
-function useWatch(active: boolean): boolean {
-  const { revalidate } = useRevalidator();
-  const [polls, setPolls] = useState(0);
-  const over = polls >= POLLS;
-  useEffect(() => {
-    if (!active || over) return;
-    const timer = window.setTimeout(() => {
-      setPolls((n) => n + 1);
-      void revalidate();
-    }, POLL_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [active, over, polls, revalidate]);
-  return active && over;
-}
 
 /**
  * The invoice's amount, where it stands, and the ways to pay it (Phase 5A spec §6; locked mockups Main, PortalDesktop

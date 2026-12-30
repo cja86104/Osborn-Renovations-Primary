@@ -216,7 +216,8 @@ function shapeStaffPayment(raw: unknown, path: string): StaffPayment {
   };
 }
 
-function shapeInvoiceRow(raw: unknown, path: string): InvoiceRow {
+/** One invoice with its payments, as owner and office see it: a contract's, or a quick job's total (0054). */
+export function shapeInvoiceRow(raw: unknown, path: string): InvoiceRow {
   const o = obj(raw, path);
   return {
     id: str(o, "id", path),
@@ -280,7 +281,7 @@ function cameBack(invoice: InvoiceRow): { payment: StaffPayment; kind: "returned
   return payment !== undefined && last !== undefined && (last.kind === "returned" || last.kind === "disputed") ? { payment, kind: last.kind, on: last.on } : null;
 }
 
-function stateOf(invoice: InvoiceRow | null): PaymentState {
+export function stateOf(invoice: InvoiceRow | null): PaymentState {
   if (invoice === null) return "unbilled";
   // Part of it given back: still a paid invoice.
   if (invoice.state === "refunded" && invoice.refundedCents < invoice.paidCents) return "paid";

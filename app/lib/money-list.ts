@@ -6,7 +6,7 @@ import { nameList } from "~/lib/contracts";
 import { INVOICE_STATES, shortDay, STATE_TAGS, type FaceTone } from "~/lib/payments";
 import { ProposalShapeError, shapeParts } from "~/lib/proposals";
 
-const { obj, arr, str, strOrNull, int, oneOf } = shapeParts;
+const { obj, arr, str, strOrNull, int, oneOf, bool } = shapeParts;
 
 export const MONEY_SHOWS = ["review", "open", "overdue", "processing", "paid"] as const;
 export type MoneyShow = (typeof MONEY_SHOWS)[number];
@@ -18,6 +18,7 @@ export const PAID_PAGE = 50;
 type MoneyInvoice = {
   id: string;
   number: number;
+  /** What it bills; "Quick job" for a quick job, whose name is the job's. */
   name: string;
   jobId: string;
   jobName: string;
@@ -67,7 +68,7 @@ export function shapeMoneyList(raw: unknown): { today: string; invoices: MoneyIn
       return {
         id: str(r, "id", path),
         number: int(r, "number", path),
-        name: str(r, "name", path),
+        name: bool(r, "quick", path) ? "Quick job" : str(r, "name", path),
         jobId: str(r, "job_id", path),
         jobName: str(r, "job_name", path),
         homeowners: nameList(

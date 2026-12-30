@@ -374,22 +374,34 @@ export type PaymentEmailData = {
   /** What is still to pay on the invoice after it. */
   balanceCents: number;
   invoiceId: string;
+  /** A quick job's link key (0053), read when the email is sent; null for a contract's invoice. */
+  payKey: string | null;
 };
+
+/** What a payment was for and where to see it: a contract's invoice in the portal, or a quick job's own page. */
+function paymentOf(data: Omit<PaymentEmailData, "balanceCents">, publicOrigin: string) {
+  const { origin } = new URL(publicOrigin);
+  return data.payKey === null
+    ? { what: `invoice ${String(data.number)}, ${data.name}, on ${data.jobName}`, button: "View your invoice", url: `${origin}/portal/invoices/${data.invoiceId}` }
+    : { what: data.name, button: "View your receipt", url: `${origin}/pay/${data.payKey}` };
+}
 
 const PAID_HOW = { bank: " by bank transfer", card: " by card", check: " by check", cash: " in cash", other: "" } as const;
 
 /** `receivedOn` is a company date, YYYY-MM-DD. */
 export function renderPaymentReceivedEmail(data: PaymentEmailData & { receivedOn: string }, publicOrigin: string): RenderedEmail {
   const amount = formatCents(data.amountCents);
-  const left = data.balanceCents === 0 ? "The invoice is paid." : `${formatCents(data.balanceCents)} is still to pay on it.`;
+  const { what, button, url } = paymentOf(data, publicOrigin);
+  const quick = data.payKey !== null;
+  const left = data.balanceCents === 0 ? (quick ? "It is paid in full." : "The invoice is paid.") : `${formatCents(data.balanceCents)} is still to pay${quick ? "" : " on it"}.`;
   return buttonMessage({
     subject: `${data.companyName}: payment received, ${amount}`,
     companyName: data.companyName,
     recipientName: data.signerName,
-    paragraph: `We received ${amount}${PAID_HOW[data.method]} on ${formatCompanyDate(data.receivedOn)} for invoice ${String(data.number)}, ${data.name}, on ${data.jobName}. ${left}`,
-    button: "View your invoice",
-    url: `${new URL(publicOrigin).origin}/portal/invoices/${data.invoiceId}`,
-    note: "Keep this email as your receipt. The payment also shows in your portal.",
+    paragraph: `We received ${amount}${PAID_HOW[data.method]} on ${formatCompanyDate(data.receivedOn)} for ${what}. ${left}`,
+    button,
+    url,
+    note: quick ? "Keep this email as your receipt." : "Keep this email as your receipt. The payment also shows in your portal.",
   });
 }
 
@@ -419,13 +431,14 @@ const REFUNDED_HOW = {
 /** A refund that has gone out (Phase 5A Task 7). */
 export function renderRefundEmail(data: RefundEmailData, publicOrigin: string): RenderedEmail {
   const amount = formatCents(data.amountCents);
+  const { what, button, url } = paymentOf(data, publicOrigin);
   return buttonMessage({
     subject: `${data.companyName}: refund of ${amount}`,
     companyName: data.companyName,
     recipientName: data.signerName,
-    paragraph: `We refunded ${amount} of your payment for invoice ${String(data.number)}, ${data.name}, on ${data.jobName}${REFUNDED_HOW[data.method]}`,
-    button: "View your invoice",
-    url: `${new URL(publicOrigin).origin}/portal/invoices/${data.invoiceId}`,
+    paragraph: `We refunded ${amount} of your payment for ${what}${REFUNDED_HOW[data.method]}`,
+    button,
+    url,
     note: "It doesn't make this amount due again. Call the office if you didn't expect it.",
   });
 }

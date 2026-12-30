@@ -25,3 +25,14 @@ export async function action({ request }: Route.ActionArgs) {
   if (!body.success) return data({ error: body.error.issues[0]?.message ?? "Check the address." }, { status: 400, headers: session.headers });
   return data(await geocodeAddress(body.data), { headers: session.headers });
 }
+
+/** With no signal this reads as a lookup that didn't answer: thrown, it would replace the page and what was typed in it. */
+export async function clientAction({ serverAction }: Route.ClientActionArgs) {
+  try {
+    return await serverAction();
+  } catch (error) {
+    // A redirect to sign in still goes there.
+    if (error instanceof Response) throw error;
+    return { status: "unavailable" as const };
+  }
+}

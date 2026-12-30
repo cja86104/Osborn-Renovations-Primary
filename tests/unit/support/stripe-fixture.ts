@@ -4,10 +4,10 @@ import type { PaymentRow, StripeDispute, StripePorts, StripeRefund } from "~/lib
 export const PAYMENT = "2f1e2d3c-4b5a-4968-8778-695a4b3c2d1e";
 export const ATTACHED: PaymentRow = {
   id: PAYMENT, status: "started", method: "bank", sessionId: "cs_1", createdAt: "2027-03-04T15:00:00.000Z",
-  amountCents: 682667, invoiceId: "0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e", invoiceNumber: 1004, invoiceName: "Cabinets installed", jobName: "Kitchen remodel", payerEmail: "dana@example.test",
+  amountCents: 682667, invoiceId: "0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e", invoiceNumber: 1004, invoiceName: "Cabinets installed", jobName: "Kitchen remodel", payerEmail: "dana@example.test", payKey: null,
 };
 
-type Intent = { status: string; next?: string | null; fee?: number | null; charge?: string | null };
+type Intent = { status: string; next?: string | null; fee?: number | null; charge?: string | null; error?: string };
 /** A Checkout session as Stripe answers it, with only what this app reads. */
 export function session(status: "open" | "complete" | "expired", paid: boolean, intent: Intent | null = null, id = "cs_1"): Stripe.Checkout.Session {
   return {
@@ -25,6 +25,7 @@ export function session(status: "open" | "complete" | "expired", paid: boolean, 
         : {
             id: "pi_1",
             status: intent.status,
+            last_payment_error: intent.error === undefined ? null : { type: "card_error", code: intent.error },
             next_action: intent.next === undefined || intent.next === null ? null : { type: intent.next },
             latest_charge: intent.charge === null ? null : { id: intent.charge ?? "ch_1", balance_transaction: intent.fee === undefined || intent.fee === null ? null : { fee: intent.fee } },
           },

@@ -199,6 +199,32 @@ export async function signInByEmailLink(client: TestClient, identity: TestIdenti
   if (verified.error !== null) fail(`verify email link for ${identity.role}`, verified.error);
 }
 
+/**
+ * Quick jobs (0053): a job can't go while it holds its total, so the payments, the totals (no contract), their queued
+ * receipts and the notifications about them go first. A contract's invoices are disposeLeads' to remove.
+ */
+async function removeQuickJobs(jobIds: string[]): Promise<void> {
+  const admin = adminClient();
+  const totals = await admin.from("invoices").select("id, payments(id, refunds(id))").in("job_id", jobIds).is("contract_id", null);
+  if (totals.error !== null) fail("disposeIdentities quick job totals", totals.error);
+  if (totals.data.length > 0) {
+    const payments = totals.data.flatMap((i) => i.payments);
+    const keys = payments.flatMap((p) => [`payment_received:${p.id}:`, `payment_failed:${p.id}:`, ...p.refunds.map((r) => `refund:${r.id}:`)]);
+    for (const key of keys) {
+      const queued = await admin.from("outbound_operations").delete().like("operation_key", `${key}%`);
+      if (queued.error !== null) fail("disposeIdentities quick job emails", queued.error);
+    }
+    const ids = totals.data.map((i) => i.id);
+    await removeNotificationsAbout(ids);
+    const paid = await admin.from("payments").delete().in("invoice_id", ids);
+    if (paid.error !== null) fail("disposeIdentities quick job payments", paid.error);
+    const billed = await admin.from("invoices").delete().in("id", ids);
+    if (billed.error !== null) fail("disposeIdentities quick job totals", billed.error);
+  }
+  const quick = await admin.from("quick_jobs").delete().in("job_id", jobIds);
+  if (quick.error !== null) fail("disposeIdentities quick jobs", quick.error);
+}
+
 /** Deletes every user and sub company this process created (profiles cascade from auth users). */
 export async function disposeIdentities(): Promise<void> {
   sessions.clear();
@@ -212,6 +238,7 @@ export async function disposeIdentities(): Promise<void> {
   await removeNotificationsAbout([...createdJobs, ...createdSubCompanies, ...createdUsers]);
   if (createdJobs.length > 0) {
     const ids = createdJobs.splice(0);
+    await removeQuickJobs(ids);
     // Their properties (0024) go too, unless another job still points to one.
     const owned = await admin.from("jobs").select("property_id").in("id", ids).not("property_id", "is", null);
     if (owned.error !== null) fail("disposeIdentities job properties", owned.error);

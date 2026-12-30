@@ -37,3 +37,9 @@ export function formatDay(now: Date, timeZone: string): string {
 export function formatDate(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", year: "numeric" }).format(at);
 }
+
+/** "Mar 4, 2027, 2:48 PM" in the company's time zone. Put together from parts: browsers and the server space it differently. */
+export function formatDateTime(at: Date, timeZone: string): string {
+  const { time, meridiem } = formatClock(at, timeZone);
+  return `${formatDate(at, timeZone)}, ${time} ${meridiem}`;
+}

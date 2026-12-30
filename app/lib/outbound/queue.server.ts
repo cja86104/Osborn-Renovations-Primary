@@ -152,8 +152,20 @@ export async function enqueueEmail(
   return { id: existing.data.id, created: false };
 }
 
-/** Renders a queued email. Links are built here from the sending server's own origin. */
-export function renderQueuedEmail(template: string, payload: unknown, publicOrigin: string): RenderedEmail {
+/**
+ * The key of a quick job's pay page for a receipt or refund email, null for a contract's invoice and any other email.
+ * Read from the invoice when the email is sent: whoever holds the key can open the page, so it is never queued.
+ */
+export async function payKeyFor(admin: AppSupabaseClient, template: string, payload: unknown): Promise<string | null> {
+  if (template !== "payment_received" && template !== "refund") return null;
+  const { invoice } = z.object({ invoice: z.uuid() }).parse(payload);
+  const { data, error } = await admin.from("invoices").select("link_key").eq("id", invoice).maybeSingle();
+  if (error !== null) throw new Error(`read an invoice's link: ${error.message}`);
+  return data?.link_key ?? null;
+}
+
+/** Renders a queued email. Links are built here from the sending server's own origin; `payKey` is payKeyFor's answer. */
+export function renderQueuedEmail(template: string, payload: unknown, publicOrigin: string, payKey: string | null = null): RenderedEmail {
   if (template === "notification") {
     const n = notificationPayload.parse(payload);
     return renderNotificationEmail({
@@ -184,15 +196,15 @@ export function renderQueuedEmail(template: string, payload: unknown, publicOrig
   }
   if (template === "payment_received") {
     const { invoice, ...p } = receiptPayload.parse(payload);
-    return renderPaymentReceivedEmail({ ...p, invoiceId: invoice }, publicOrigin);
+    return renderPaymentReceivedEmail({ ...p, invoiceId: invoice, payKey }, publicOrigin);
   }
   if (template === "payment_failed") {
     const { invoice, ...p } = paymentPayload.parse(payload);
-    return renderPaymentFailedEmail({ ...p, invoiceId: invoice }, publicOrigin);
+    return renderPaymentFailedEmail({ ...p, invoiceId: invoice, payKey: null }, publicOrigin);
   }
   if (template === "refund") {
     const { invoice, ...p } = refundPayload.parse(payload);
-    return renderRefundEmail({ ...p, invoiceId: invoice }, publicOrigin);
+    return renderRefundEmail({ ...p, invoiceId: invoice, payKey }, publicOrigin);
   }
   if (template !== "invitation") throw new Error(`Unknown template: ${template}`);
   const parsed = invitationPayload.parse(payload);
@@ -279,7 +291,7 @@ export async function deliverDue(
       const message =
         op.template === "contract_executed"
           ? await renderExecutedContract(admin, op.payload, opts.publicOrigin)
-          : renderQueuedEmail(op.template, op.payload, opts.publicOrigin);
+          : renderQueuedEmail(op.template, op.payload, opts.publicOrigin, await payKeyFor(admin, op.template, op.payload));
       const { providerId } = await transport.send({ ...message, to: op.recipient, idempotencyKey: op.operation_key });
       // The delivery first: if the queue row then can't be written, the retry is withdrawn instead of sent again.
       let delivered = true;

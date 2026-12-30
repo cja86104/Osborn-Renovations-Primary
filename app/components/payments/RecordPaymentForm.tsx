@@ -20,15 +20,15 @@ type Method = (typeof METHODS)[number][0];
  * goes straight to storage first. While a payment is on its way online there is only an explanation, so nobody pays
  * twice.
  */
-export function RecordPaymentForm({ invoice, jobId, today, busy, refusal }: { invoice: InvoiceRow; jobId: string; today: string; busy: boolean; refusal: ReactNode }) {
+export function RecordPaymentForm({ invoice, jobId, today, busy, refusal, label = "Record a payment" }: { invoice: InvoiceRow; jobId: string; today: string; busy: boolean; refusal: ReactNode; label?: string }) {
   const id = `record-${invoice.id}`;
   const number = String(invoice.number);
   const moving = invoice.payments.find((p) => p.status === "processing");
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button type="button" variant="secondary" disabled={busy} className="w-full rounded-none text-[13px] font-normal" aria-label={`Record a payment on invoice ${number}`}>
-          Record a payment
+        <Button type="button" variant="secondary" disabled={busy} className="w-full rounded-none text-[13px] font-normal" aria-label={`${label} on invoice ${number}`}>
+          {label}
         </Button>
       </DialogTrigger>
       <DialogContent>

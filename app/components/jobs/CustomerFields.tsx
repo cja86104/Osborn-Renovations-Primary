@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { Input } from "~/components/ui/input";
 import { formatPhone } from "~/lib/leads";
+import { usePageRunning } from "~/lib/page-running";
 import type { CustomerMatch } from "~/lib/leads.server";
 import { cn } from "~/lib/utils";
-import type { loader as matchLoader } from "~/routes/api.leads.match";
+import type { clientLoader as matchLoader } from "~/routes/api.leads.match";
 
 const LABEL = "hud text-[10px] text-ink-muted";
 const CHOICE = "flex min-h-11 items-center gap-2 border px-3 text-[14px]";
@@ -25,7 +26,9 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor: string; c
  * an existing customer found by name, phone or email (archived ones are not offered), or a new one. The form posts
  * customerMode, customerId, customerName, customerPhone, customerEmail and invite (jobCustomerSchema).
  */
-export function CustomerFields({ idPrefix, showInvite = true }: { idPrefix: string; showInvite?: boolean }) {
+export function CustomerFields({ idPrefix, showInvite = true, quick = false }: { idPrefix: string; showInvite?: boolean; /** New quick job's wording and order (locked mockup NewQuickJob, 29 Dec 2026). */ quick?: boolean }) {
+  // New quick job opens with this showing: a choice made before the page runs would be put back.
+  const running = usePageRunning();
   const [mode, setMode] = useState<"existing" | "new">("new");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<CustomerMatch | null>(null);
@@ -43,10 +46,11 @@ export function CustomerFields({ idPrefix, showInvite = true }: { idPrefix: stri
   }, [mode, picked, query, load]);
   const results = mode === "existing" && picked === null && query.trim().length >= 2 ? (match.data?.customers ?? []) : [];
   const id = (name: string) => `${idPrefix}-${name}`;
+  const box = quick ? "rounded-none bg-paper" : undefined;
 
   return (
-    <fieldset className="panel-cut m-0 flex flex-col gap-3 border border-accent bg-surface p-4">
-      <legend className={cn(LABEL, "px-1.5 text-accent")}>Customer · required</legend>
+    <fieldset className={cn("panel-cut m-0 flex min-w-0 flex-col gap-3 border bg-surface p-4", quick ? "border-line-strong" : "border-accent")}>
+      <legend className={cn(LABEL, "px-1.5 text-accent")}>{quick ? "Customer" : "Customer · required"}</legend>
       <input type="hidden" name="customerMode" value={mode} />
       <input type="hidden" name="customerId" value={picked?.id ?? ""} />
       <div className="grid grid-cols-2 gap-1.5">
@@ -56,12 +60,13 @@ export function CustomerFields({ idPrefix, showInvite = true }: { idPrefix: stri
               type="radio"
               name={`${idPrefix}-mode`}
               checked={mode === m}
+              disabled={!running}
               onChange={() => {
                 setMode(m);
               }}
               className="accent-(--color-accent)"
             />
-            {m === "existing" ? "Existing" : "New customer"}
+            {m === "new" ? "New customer" : quick ? "On file" : "Existing"}
           </label>
         ))}
       </div>
@@ -69,15 +74,22 @@ export function CustomerFields({ idPrefix, showInvite = true }: { idPrefix: stri
       {mode === "new" ? (
         <>
           <Field label="Name" htmlFor={id("name")}>
-            <Input id={id("name")} name="customerName" autoComplete="off" maxLength={120} />
+            <Input className={box} id={id("name")} name="customerName" autoComplete="off" maxLength={120} />
           </Field>
-          <Field label="Email" htmlFor={id("email")}>
-            <Input id={id("email")} name="customerEmail" type="email" autoComplete="off" maxLength={254} />
-          </Field>
+          {!quick && (
+            <Field label="Email" htmlFor={id("email")}>
+              <Input className={box} id={id("email")} name="customerEmail" type="email" autoComplete="off" maxLength={254} />
+            </Field>
+          )}
           <Field label="Phone" htmlFor={id("phone")}>
-            <Input id={id("phone")} name="customerPhone" type="tel" inputMode="tel" autoComplete="off" maxLength={40} />
+            <Input className={box} id={id("phone")} name="customerPhone" type="tel" inputMode="tel" autoComplete="off" maxLength={40} />
           </Field>
-          <p className="m-0 text-[12px] text-ink-muted">A phone or an email is needed, or both.</p>
+          {quick && (
+            <Field label="Email (optional)" htmlFor={id("email")}>
+              <Input className={box} id={id("email")} name="customerEmail" type="email" autoComplete="off" maxLength={254} />
+            </Field>
+          )}
+          <p className="m-0 text-[12px] text-ink-muted">{quick ? "For an emailed receipt. They get one on their phone either way." : "A phone or an email is needed, or both."}</p>
         </>
       ) : picked === null ? (
         <div className="flex flex-col gap-2">
@@ -85,6 +97,7 @@ export function CustomerFields({ idPrefix, showInvite = true }: { idPrefix: stri
             Find a customer
           </label>
           <Input
+            className={box}
             id={id("find")}
             value={query}
             placeholder="Name, phone or email"
@@ -113,7 +126,9 @@ export function CustomerFields({ idPrefix, showInvite = true }: { idPrefix: stri
               ))}
             </ul>
           )}
-          <p className="m-0 text-[12px] text-ink-muted">Archived customers aren&apos;t listed.</p>
+          <p role="status" className="m-0 text-[12px] text-ink-muted">
+            {match.data?.unanswered === true && query.trim().length >= 2 ? "The search didn’t answer. Check your signal, then type again." : "Archived customers aren’t listed."}
+          </p>
         </div>
       ) : (
         <div className="flex items-center justify-between gap-3 border border-accent bg-(--cc-raised) px-3 py-2">

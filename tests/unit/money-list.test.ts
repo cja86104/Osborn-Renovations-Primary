@@ -8,7 +8,7 @@ function raw(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: `i${String(next)}`, number: next, name: "Deposit", amount_cents: 100000, state: "sent", due_on: "2027-03-04", sent_on: "2027-03-04", voided_on: null, paid_cents: 0,
     processing_cents: 0, balance_cents: 100000, overpaid_cents: 0, refunded_cents: 0, void_reason: null, send_when_ready: false, email_held: false,
-    job_id: `j${String(next)}`, job_name: "Kitchen remodel", homeowners: ["Dana Miller", "Sam Miller"], last_received_on: null, ...over,
+    job_id: `j${String(next)}`, job_name: "Kitchen remodel", homeowners: ["Dana Miller", "Sam Miller"], last_received_on: null, quick: false, ...over,
   };
 }
 const list = (...invoices: Record<string, unknown>[]) => shapeMoneyList({ today: "2027-03-04", invoices });
@@ -38,6 +38,15 @@ describe("the Money screen", () => {
     expect(page.counts).toEqual({ review: 1, open: 1, overdue: 1, processing: 1, paid: 1 });
     expect(moneyLines(page)).toEqual({ owed: "2 invoices sent and unpaid", overdue: "1 of them, 8 days late", processing: "1 payment clearing", review: "1 invoice waiting for you" });
     expect(page.rows[1]?.homeowners).toBe("Dana Miller and Sam Miller");
+  });
+
+  it("a quick job is owed the day it is set and overdue the next, and says what it is", () => {
+    const quick = raw({ number: 1012, quick: true, name: "Leaking kitchen sink", job_name: "Leaking kitchen sink", homeowners: ["Rosa Alvarez"], balance_cents: 18500 });
+    const today = moneyPage(list(quick), "open", 1);
+    expect(today.rows).toMatchObject([{ jobName: "Leaking kitchen sink", name: "Quick job", homeowners: "Rosa Alvarez", tag: { label: "Due today" } }]);
+    expect(today.owed.cents).toBe(18500);
+    const late = moneyPage(list({ ...quick, state: "overdue", due_on: "2027-03-03" }), "overdue", 1);
+    expect(late.rows[0]?.tag.label).toBe("Overdue 1 day");
   });
 
   it("totals match the rows, whatever is shown", () => {

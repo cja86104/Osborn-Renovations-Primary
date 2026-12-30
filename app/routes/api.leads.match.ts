@@ -34,3 +34,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   session.headers.set("Cache-Control", "private, no-store");
   return data({ customers, property }, { headers: session.headers });
 }
+
+/** With no signal the form says so and stays: thrown, it would replace the page and what was typed in it. */
+export async function clientLoader({ serverLoader }: Route.ClientLoaderArgs) {
+  try {
+    return { ...(await serverLoader()), unanswered: false };
+  } catch (error) {
+    // A redirect to sign in still goes there.
+    if (error instanceof Response) throw error;
+    return { customers: [], property: null, unanswered: true };
+  }
+}
