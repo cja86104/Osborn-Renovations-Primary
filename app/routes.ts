@@ -19,6 +19,8 @@ export default [
     // Pages of their own rather than panels over the map: the contract form and the owner's countersign (Phase 4).
     route("jobs/:jobId/contract", "routes/office.jobs.$jobId.contract.tsx"),
     route("jobs/:jobId/countersign", "routes/office.jobs.$jobId.countersign.tsx"),
+    // Take payment for a quick job, as crew see it (Phase 5B).
+    route("jobs/:jobId/pay", "routes/office.jobs.$jobId.pay.tsx"),
     route("money", "routes/office.money.tsx"),
     route("leads", "routes/office.leads.tsx"),
     route("leads/new", "routes/office.leads.new.tsx"),
@@ -62,7 +64,7 @@ export default [
   // Preview and View PDF on the Payments card (Phase 5A).
   route("office/invoices/:invoiceId/pdf", "routes/office.invoices.$invoiceId.pdf.ts"),
   route("sub", "routes/sub.tsx", [index("routes/sub._index.tsx"), ...areaPages("sub")]),
-  route("field", "routes/field.tsx", [index("routes/field._index.tsx"), ...areaPages("field")]),
+  route("field", "routes/field.tsx", [index("routes/field._index.tsx"), route("jobs/:jobId/pay", "routes/field.jobs.$jobId.pay.tsx"), ...areaPages("field")]),
   route("auth/sign-in", "routes/auth.sign-in.tsx"),
   route("auth/callback", "routes/auth.callback.tsx"),
   route("auth/sign-out", "routes/auth.sign-out.tsx"),
@@ -79,6 +81,8 @@ export default [
   route("api/files/:id/ready", "routes/api.files.$id.ready.ts"),
   route("api/geocode", "routes/api.geocode.ts"),
   route("api/leads/match", "routes/api.leads.match.ts"),
+  // What Take payment asks every few seconds, and where it sends a total.
+  route("api/quick-jobs/:jobId", "routes/api.quick-jobs.$jobId.ts"),
   route("api/cron/outbound", "routes/api.cron.outbound.ts"),
   // Stripe's messages about online payments (Phase 5A); the address is set in Stripe's dashboard.
   route("api/stripe/webhook", "routes/api.stripe.webhook.ts"),

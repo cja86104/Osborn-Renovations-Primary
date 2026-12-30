@@ -7,6 +7,7 @@ import { cn } from "~/lib/utils";
 export function CopyLink({
   url,
   label,
+  text = "Copy link",
   accessibleName,
   variant,
   className,
@@ -15,6 +16,8 @@ export function CopyLink({
   url: string;
   /** Names the address when it has to be copied by hand. */
   label: string;
+  /** What the button says. */
+  text?: string;
   /** The button's name for a screen reader, where several are on one page ("Copy Dana Miller's link"). */
   accessibleName?: string;
   variant: ButtonProps["variant"];
@@ -44,7 +47,7 @@ export function CopyLink({
           <rect x="8" y="8" width="12" height="12" />
           <path d="M4 16V4h12" />
         </svg>
-        {state === "copied" ? "Link copied" : "Copy link"}
+        {state === "copied" ? "Link copied" : text}
       </Button>
       {state === "manual" && (
         <Input

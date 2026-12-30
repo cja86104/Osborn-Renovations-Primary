@@ -3,7 +3,8 @@
  * stands, for the customer's page and for whoever is going. Every amount is Postgres's; a field that isn't listed
  * here is refused, so a fee, a name or an email can't slip onto a screen that mustn't show it.
  */
-import { formatClock } from "~/lib/clock";
+import { formatClock, todayIn } from "~/lib/clock";
+import { parseDollarsToCents } from "~/lib/cost-library";
 import { formatCents } from "~/lib/money";
 import { METHOD_WORDS, METHODS, shapeInvoiceRow, shortDay, STATE_TAGS, stateOf, type FaceTone, type InvoiceRow, type PaymentMethod } from "~/lib/payments";
 import { ProposalShapeError, shapeParts } from "~/lib/proposals";
@@ -143,6 +144,93 @@ export function quickFace(take: QuickTake, { online }: { online: boolean }): Qui
   return online ? "code" : "cards_off";
 }
 
+// ───────────────────────── Take payment (whoever is going, and the office) ─────────────────────────
+
+export const TOTAL_WORDS = "Enter a total between $0.50 and $999,999.99, such as $185.00.";
+/** A typed total in cents, within Stripe's limits; null when it isn't one. */
+export function readTotal(text: string): number | null {
+  const cents = parseDollarsToCents(text, 99_999_999);
+  return cents !== null && cents >= 50 ? cents : null;
+}
+
+export type PayCode = { link: string; /** Squares across, blank edge included. */ size: number; path: string };
+/** What Take payment is sent: where the job's payment stands, and the code while it can be paid. */
+export type TakeScreen = {
+  /** When the server read it (milliseconds), so an answer that arrives late never replaces a newer one. */
+  readAt: number;
+  jobId: string;
+  name: string;
+  customerName: string | null;
+  face: QuickFace;
+  total: { invoice: string; amountCents: number; balanceCents: number } | null;
+  code: PayCode | null;
+  /** "2:48 PM · card"; null until it is paid. */
+  paid: string | null;
+  paidByCard: boolean;
+};
+
+function paidWords(total: QuickTotal, timeZone: string, now: Date): string {
+  const by = total.method === null ? [] : [METHOD_WORDS[total.method]];
+  return [total.paidAt === null ? shortDay(total.paidOn) : todayWhen(total.paidAt, timeZone, now), ...by].filter((w) => w !== "").join(" · ");
+}
+
+export function takeScreen(take: QuickTake, o: { online: boolean; timeZone: string; now: Date; code: (key: string) => PayCode }): TakeScreen {
+  const face = quickFace(take, o);
+  const { total } = take;
+  return {
+    readAt: o.now.getTime(),
+    jobId: take.jobId,
+    name: take.name,
+    customerName: take.customerName,
+    face,
+    total: total === null ? null : { invoice: total.invoice, amountCents: total.amountCents, balanceCents: total.balanceCents },
+    code: total !== null && total.key !== null && (face === "code" || face === "paying" || face === "declined") ? o.code(total.key) : null,
+    paid: total !== null && face === "paid" ? paidWords(total, o.timeZone, o.now) : null,
+    paidByCard: total?.method === "card",
+  };
+}
+
+/** What `/api/quick-jobs/:jobId` answers. `gone`: this person may not take this job's payment, or no longer. */
+export type TakeAnswer = { kind: "gone" } | { kind: "screen"; screen: TakeScreen; /** Why a total wasn't set. */ refused: string | null };
+
+const FACES: readonly string[] = ["total", "code", "paying", "declined", "paid", "called_off", "cards_off"] satisfies QuickFace[];
+function isScreen(v: unknown): v is TakeScreen {
+  return typeof v === "object" && v !== null && "readAt" in v && typeof v.readAt === "number" && "face" in v && typeof v.face === "string" && FACES.includes(v.face) && "total" in v && "code" in v;
+}
+/** Reads an answer in the browser; null for anything else (an error page, a sign-in page). */
+export function takeAnswer(body: unknown): TakeAnswer | null {
+  if (typeof body !== "object" || body === null || !("kind" in body)) return null;
+  if (body.kind === "gone") return { kind: "gone" };
+  if (body.kind !== "screen" || !("screen" in body) || !isScreen(body.screen)) return null;
+  return { kind: "screen", screen: body.screen, refused: "refused" in body && typeof body.refused === "string" ? body.refused : null };
+}
+
+/** Whether the last answer still counts: current, being asked again, or no answer to go by. */
+export type Signal = "current" | "checking" | "unknown";
+/** What the person has open over the payment itself. */
+export type TakeStep =
+  | { at: "main" }
+  /** A typed total, to be checked before it is set. */
+  | { at: "check"; cents: number }
+  /** The code shown again, until the payment moves on from `face`. */
+  | { at: "code"; face: QuickFace }
+  | { at: "change"; invoice: string; cents: number }
+  | { at: "not-card" };
+export type TakePanel = Exclude<QuickFace, "total"> | "type" | "check" | "confirm" | "change" | "not-card" | "unknown";
+
+/** Which panel shows. `shown`: the total this person has already said yes to. */
+export function takePanel(screen: TakeScreen, signal: Signal, step: TakeStep, shown: string | null): TakePanel {
+  const { face, total } = screen;
+  if (face === "called_off" || face === "paid") return face;
+  if (total === null) return step.at === "check" ? "check" : "type";
+  if (face === "cards_off") return face;
+  if (step.at === "change" || step.at === "not-card") return step.at;
+  if (signal === "unknown") return "unknown";
+  if (step.at === "code" && step.face === face) return "code";
+  if (face === "code" || face === "total") return shown === total.invoice ? "code" : "confirm";
+  return face;
+}
+
 const LONG_DAY = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" });
 /** "Thursday, March 4, 2027", for a company calendar date. */
 export const longDay = (day: string) => LONG_DAY.format(new Date(`${day}T12:00:00Z`));
@@ -191,6 +279,12 @@ export function shapeQuickCard(raw: unknown): QuickCard {
             declined: bool(total, "declined", C),
           },
   };
+}
+
+/** "1:30 PM" today, "Fri, Mar 5, 1:30 PM" on any other day, in the company's time zone. */
+export function todayWhen(at: string, timeZone: string, now: Date): string {
+  const words = whenText(at, timeZone);
+  return todayIn(new Date(at), timeZone) === todayIn(now, timeZone) ? words.replace(/^.*, /, "") : words;
 }
 
 /** "Thu, Mar 4, 1:30 PM" in the company's time zone. */

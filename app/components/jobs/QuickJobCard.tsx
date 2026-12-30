@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Form } from "react-router";
+import { Form, Link } from "react-router";
 import { Panel } from "~/components/command/Panel";
 import { DayAndTime } from "~/components/jobs/QuickJobForm";
 import { FaceTag } from "~/components/payments/FaceTag";
@@ -72,6 +72,7 @@ export function QuickJobCard({
       <>
         <Amount label="Total" amount="Not set" under={who === "" ? "Whoever goes types it at the house" : `${who} ${card.going.length > 1 ? "type" : "types"} it at the house`} />
         {facts}
+        <TakePaymentLink jobId={card.jobId}>Take payment</TakePaymentLink>
         <div className="grid grid-cols-2 gap-2">
           {move}
           {callOff}
@@ -88,6 +89,15 @@ export function QuickJobCard({
         {body}
       </div>
     </Panel>
+  );
+}
+
+/** On to the screen crew use: type the total, or show the code (Task 5). */
+function TakePaymentLink({ jobId, children }: { jobId: string; children: ReactNode }) {
+  return (
+    <Button asChild variant="accent" className="panel-cut h-auto min-h-12 w-full rounded-none py-2 font-semibold whitespace-normal">
+      <Link to={`/office/jobs/${jobId}/pay`}>{children}</Link>
+    </Button>
   );
 }
 
@@ -163,7 +173,7 @@ function WithTotal({
 
   const late = state === "overdue" || state === "returned";
   const copy = link !== null && (
-    <CopyLink url={link} label="The customer’s payment link" variant={late ? "accent" : "secondary"} buttonClassName={cn(WIDE, late && "panel-cut min-h-12 font-semibold")} />
+    <CopyLink url={link} label="The customer’s payment link" variant={late ? "accent" : "secondary"} buttonClassName={cn(WIDE, "min-h-12", late && "panel-cut font-semibold")} />
   );
   const record = (
     <RecordPaymentForm
@@ -190,7 +200,14 @@ function WithTotal({
       {!late && facts}
       {state !== "processing" && (
         <>
-          {copy}
+          {late ? (
+            copy
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <TakePaymentLink jobId={card.jobId}>Show the code</TakePaymentLink>
+              {copy}
+            </div>
+          )}
           {record}
           {untouched && (
             <div className="grid grid-cols-2 gap-2">

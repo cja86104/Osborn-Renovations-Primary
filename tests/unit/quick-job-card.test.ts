@@ -76,6 +76,17 @@ describe("what the card says", () => {
   });
 });
 
+describe("the way to Take payment", () => {
+  const link = (page: string) => /<a [^>]*href="\/office\/jobs\/3f1e2d3c-4b5a-4968-8778-695a4b3c2d1e\/pay"[^>]*>([^<]+)</.exec(page)?.[1];
+  it("types the total or shows the code, and isn't there once nobody is standing in front of the customer", () => {
+    expect(link(html({ total: null }))).toBe("Take payment");
+    expect(link(html({}))).toBe("Show the code");
+    expect(link(html({ today: "2027-03-05", total: rawCardTotal({ state: "overdue" }) }))).toBeUndefined();
+    expect(link(html(paid(card1), { complete: true }))).toBeUndefined();
+    expect(link(html({ called_off: { at: "2027-03-04T15:00:00+00:00", by: null, reason: "No answer" }, total: null }))).toBeUndefined();
+  });
+});
+
 describe("what can be done on the card", () => {
   const intents = (page: string) => [...page.matchAll(/name="intent" value="([^"]+)"/g)].map((m) => m[1]);
   it("before a total: change the time or call it off", () => {

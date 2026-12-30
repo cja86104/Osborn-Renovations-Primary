@@ -1,4 +1,5 @@
 import { data } from "react-router";
+import { QuickJobToday, type TodayQuickJob } from "~/components/field/QuickJobToday";
 import { JobTextBlock } from "~/components/jobs/JobTextBlock";
 import { jobCardId, useOpenedJob } from "~/components/shell/useOpenedJob";
 import { requireArea } from "~/lib/auth/area-guard.server";
@@ -7,6 +8,8 @@ import { getBrand } from "~/lib/brand.server";
 import { formatDay } from "~/lib/clock";
 import { jobStatusLabel } from "~/lib/jobs";
 import { myCrewNotes } from "~/lib/jobs.server";
+import { todayWhen } from "~/lib/quick-jobs";
+import { myQuickJobs, quickJobToday } from "~/lib/quick-jobs.server";
 import { jobParam } from "~/lib/search-params";
 import { cn } from "~/lib/utils";
 import type { Route } from "./+types/field._index";
@@ -37,18 +40,35 @@ async function crewLeadOf(session: RequiredSession, jobId: string): Promise<Crew
 
 export async function loader({ request }: Route.LoaderArgs) {
   const session = await requireArea(request, "field");
+  // ?job=<id> from a "You were added to …" notification: that job's card is brought into view and marked.
+  const opened = jobParam(new URL(request.url));
   // RLS limits jobs to the ones this person is on.
-  const [jobs, brand] = await Promise.all([
+  const [toDo, jobs, brand] = await Promise.all([
+    myQuickJobs(session),
     session.supabase.from("jobs").select("id, name, status, work_details").order("created_at", { ascending: false }),
     getBrand(session.supabase),
   ]);
   if (jobs.error !== null) throw jobs.error;
   if (brand === null) throw data("The company isn't set up yet.", { status: 503, headers: session.headers });
+  // A finished job is off Today, or every small call ever done would stay there. One a notification opens still shows,
+  // so "Called off, don't go" has something to open.
+  const finished = jobs.data.find((job) => job.id === opened && job.status === "complete");
+  const openedQuick = finished === undefined ? null : await quickJobToday(session, finished.id);
+  const quick = openedQuick === null ? toDo : [openedQuick, ...toDo];
+  const quickIds = new Set(quick.map((take) => take.jobId));
+  const others = jobs.data.filter((job) => !quickIds.has(job.id) && (job.status !== "complete" || job.id === opened));
   const [notes, leads] = await Promise.all([
     myCrewNotes(session),
-    Promise.all(jobs.data.map((job) => crewLeadOf(session, job.id))),
+    Promise.all(others.map((job) => crewLeadOf(session, job.id))),
   ]);
-  const cards = jobs.data.map((job, i) => ({
+  const now = new Date();
+  const quickJobs: TodayQuickJob[] = quick.map((take) => ({
+    take,
+    when: todayWhen(take.scheduledAt, brand.timeZone, now),
+    workDetails: jobs.data.find((job) => job.id === take.jobId)?.work_details ?? null,
+    crewNotes: notes.get(take.jobId) ?? null,
+  }));
+  const cards = others.map((job, i) => ({
     id: job.id,
     name: job.name,
     status: job.status,
@@ -56,17 +76,16 @@ export async function loader({ request }: Route.LoaderArgs) {
     workDetails: job.work_details,
     crewNotes: notes.get(job.id) ?? null,
   }));
-  // ?job=<id> from a "You were added to …" notification: that job's card is brought into view and marked.
-  const opened = jobParam(new URL(request.url));
-  return data({ day: formatDay(new Date(), brand.timeZone), cards, opened }, { headers: session.headers });
+  return data({ day: formatDay(now, brand.timeZone), quickJobs, cards, opened }, { headers: session.headers });
 }
 
 /**
- * The crew "Today" screen (locked crew mockup). Phase 1 shows the date and the jobs this person is on; the clock,
+ * The crew "Today" screen (locked crew mockup). Phase 1 shows the date and the jobs this person is on, with quick jobs
+ * first, soonest first (Phase 5B); the clock,
  * tasks, photos, voice notes, crew on site and daily log arrive with Phase 8.
  */
 export default function FieldToday({ loaderData }: Route.ComponentProps) {
-  const { day, cards, opened } = loaderData;
+  const { day, quickJobs, cards, opened } = loaderData;
   useOpenedJob(opened);
   return (
     <div className="flex flex-col gap-5">
@@ -74,7 +93,10 @@ export default function FieldToday({ loaderData }: Route.ComponentProps) {
         <h1 className="m-0 font-heading text-5xl leading-none font-bold text-ink">Today</h1>
         <p className="m-0 text-lg text-ink">{day}</p>
       </div>
-      {cards.length === 0 ? (
+      {quickJobs.map((job) => (
+        <QuickJobToday key={job.take.jobId} job={job} opened={job.take.jobId === opened} />
+      ))}
+      {cards.length === 0 && quickJobs.length === 0 ? (
         <p className="m-0 text-lg text-ink-muted">No jobs yet. The office will add you to a job here.</p>
       ) : (
         cards.map((card) => (

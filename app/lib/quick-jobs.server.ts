@@ -5,12 +5,13 @@
 import { z } from "zod";
 import type { ServerCtx } from "~/lib/auth/session.server";
 import { getServerEnv } from "~/lib/env.server";
+import { getCompanyPublic } from "~/lib/company.server";
 import { charCount } from "~/lib/jobs";
 import { customerArgs, JobActionError, jobActionErrorFor, type JobCustomerInput, type SavedJobSite } from "~/lib/jobs.server";
 import { localInputToInstant } from "~/lib/leads";
-import { parseDollarsToCents } from "~/lib/cost-library";
-import { shapeQuickCard, shapeQuickPay, type QuickCard, type QuickPayPage } from "~/lib/quick-jobs";
-import { stripeSettings } from "~/lib/stripe/client.server";
+import { qrCode } from "~/lib/qr.server";
+import { readTotal, shapeQuickCard, shapeQuickPay, shapeQuickTake, takeScreen, TOTAL_WORDS, type PayCode, type QuickCard, type QuickPayPage, type QuickTake, type TakeAnswer, type TakeScreen } from "~/lib/quick-jobs";
+import { stripeSettings, stripeStatus } from "~/lib/stripe/client.server";
 import { closeCheckout, startAnswer, startOnlinePaymentWith, stripePorts, syncPayment, type PayWords, type StripePorts } from "~/lib/stripe/payments.server";
 import { createSupabaseAdminClient, type AppSupabaseClient } from "~/lib/supabase/server.server";
 
@@ -221,12 +222,11 @@ export async function callOffQuickJob(ctx: ServerCtx, jobId: string, reason: str
 
 // ───────────────────────── Making one, moving it, the office's card ─────────────────────────
 
-const TOTAL = "Enter a total between $0.50 and $999,999.99, such as $185.00.";
 /** A typed total in cents, within Stripe's limits. */
-export const totalText = z.string({ error: TOTAL }).transform((text, ctx) => {
-  const cents = parseDollarsToCents(text, 99_999_999);
-  if (cents !== null && cents >= 50) return cents;
-  ctx.addIssue({ code: "custom", message: TOTAL });
+export const totalText = z.string({ error: TOTAL_WORDS }).transform((text, ctx) => {
+  const cents = readTotal(text);
+  if (cents !== null) return cents;
+  ctx.addIssue({ code: "custom", message: TOTAL_WORDS });
   return z.NEVER;
 });
 
@@ -303,3 +303,85 @@ export const TOTAL_REFUSALS: Record<Extract<SetTotalAnswer, { ok: false }>["reas
   paying: "The customer has the payment page open, and it couldn't be closed. Try again in a moment.",
   called_off: "This job was called off.",
 };
+
+// ───────────────────────── Take payment and Today ─────────────────────────
+
+const payCode = (key: string): PayCode => {
+  const link = payLink(key);
+  return { link, ...qrCode(link) };
+};
+
+/** Null when this person may not take this job's payment. While a page is open it asks Stripe, then reads again. */
+export async function takeScreenWith(
+  ports: { read(): Promise<unknown>; check: ((payment: string) => Promise<boolean>) | null },
+  o: { online: boolean; timeZone(): Promise<string>; code(key: string): PayCode },
+): Promise<TakeScreen | null> {
+  // The time belongs to the read, so a slow answer is never taken for a newer one.
+  const read = async () => {
+    const now = new Date();
+    const raw = await ports.read();
+    return raw === null || raw === undefined ? null : { now, take: shapeQuickTake(raw) };
+  };
+  let got = await read();
+  const payment = got?.take.total?.livePayment ?? null;
+  if (payment !== null && ports.check !== null && (await ports.check(payment))) got = await read();
+  if (got === null) return null;
+  // Only a paid job's words need the company's time zone; the screen asks every few seconds until then.
+  const timeZone = got.take.total?.state === "paid" ? await o.timeZone() : "UTC";
+  return takeScreen(got.take, { online: o.online, timeZone, now: got.now, code: (key) => o.code(key) });
+}
+
+/** What `quick_job_for_taker` answers, null for anyone who may not take this job's payment. */
+async function readTake(ctx: ServerCtx, jobId: string): Promise<unknown> {
+  if (!z.uuid().safeParse(jobId).success) return null;
+  const { data, error } = await ctx.supabase.rpc("quick_job_for_taker", { p_job: jobId });
+  if (error?.code === "42501") return null;
+  if (error !== null) throw new Error(`read a quick job to take its payment: ${error.message}`);
+  return data;
+}
+
+export function takePaymentScreen(ctx: ServerCtx, jobId: string): Promise<TakeScreen | null> {
+  return takeScreenWith(
+    { read: () => readTake(ctx, jobId), check: paymentCheck() },
+    { online: stripeStatus().state === "on", timeZone: async () => (await getCompanyPublic(ctx.supabase))?.timezone ?? "UTC", code: payCode },
+  );
+}
+
+/** The page: its first screen, and the office's phone (none set: nothing offers to call). */
+export async function takePaymentPage(ctx: ServerCtx, jobId: string): Promise<{ screen: TakeScreen; phone: string | null } | null> {
+  const [screen, company] = await Promise.all([takePaymentScreen(ctx, jobId), getCompanyPublic(ctx.supabase)]);
+  if (screen === null) return null;
+  const phone = company?.phone?.trim() ?? "";
+  return { screen, phone: phone === "" ? null : phone };
+}
+
+/** A total from Take payment. `replaces`: the invoice on the screen it was typed on, null when there was none. */
+export const takeTotalSchema = z.object({ cents: z.int().min(50).max(99_999_999), replaces: z.uuid().nullable() });
+
+/** Sets the total and answers with the screen as it now stands, so a refusal shows what is true instead. */
+export async function takePaymentTotal(ctx: ServerCtx, jobId: string, input: z.infer<typeof takeTotalSchema>): Promise<TakeAnswer> {
+  let refused: string | null = null;
+  try {
+    const answer = await setQuickTotal(ctx, { jobId, totalCents: input.cents, replaces: input.replaces });
+    if (!answer.ok) refused = TOTAL_REFUSALS[answer.reason];
+  } catch (error) {
+    // Taken off the job meanwhile: the read below answers nothing, and the screen leaves.
+    if (!(error instanceof JobActionError)) throw error;
+    refused = error.message;
+  }
+  const screen = await takePaymentScreen(ctx, jobId);
+  return screen === null ? { kind: "gone" } : { kind: "screen", screen, refused };
+}
+
+/** Today's quick jobs still to do, soonest first; for crew only. */
+export async function myQuickJobs(ctx: ServerCtx): Promise<QuickTake[]> {
+  const { data, error } = await ctx.supabase.rpc("my_quick_jobs");
+  if (error !== null) throw new Error(`list quick jobs: ${error.message}`);
+  return z.array(z.unknown()).parse(data).map(shapeQuickTake);
+}
+
+/** One quick job for Today, also once it is finished or called off; null for any other job. */
+export async function quickJobToday(ctx: ServerCtx, jobId: string): Promise<QuickTake | null> {
+  const raw = await readTake(ctx, jobId);
+  return raw === null ? null : shapeQuickTake(raw);
+}
