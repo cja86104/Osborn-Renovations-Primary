@@ -115,6 +115,9 @@ export function useTakeWatch(first: TakeScreen) {
     if (document.visibilityState === "visible") {
       answered();
       timer = window.setTimeout(() => void check(), POLL_MS);
+    } else {
+      // Opened behind another tab: by the time it is looked at, this answer is old.
+      setSignal("checking");
     }
     document.addEventListener("visibilitychange", looked);
     window.addEventListener("online", online);

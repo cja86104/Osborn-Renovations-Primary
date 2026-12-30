@@ -174,6 +174,23 @@ test("no signal says it can't check, then shows Paid", async ({ page, context })
   await expect(page.getByRole("heading", { level: 1, name: "Paid" })).toBeVisible(FOLLOWS);
 });
 
+test("opened behind another tab, it checks before it says anything", async ({ page }) => {
+  const job = await quickJob("Behind", { totalCents: 18500 });
+  await startQuickPayment((await liveTotal(job.id))?.link_key);
+  await signIn(page, crew);
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+  });
+  await takePayment(page, job.id);
+  await expect(main(page).getByRole("status")).toHaveText("Checking…");
+  await expect(main(page)).not.toContainText("is paying now");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(main(page).getByRole("status")).toHaveText("Rosa is paying now", FOLLOWS);
+});
+
 test("with no signal a typed total stays in its box", async ({ page, context }) => {
   const job = await quickJob("Typed offline");
   await signIn(page, crew);

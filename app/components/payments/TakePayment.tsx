@@ -12,6 +12,7 @@ import { cn } from "~/lib/utils";
 const TEXT = "m-0 text-[17px] leading-[1.45] text-ink";
 const BIG = "h-auto min-h-[60px] w-full rounded-none px-3 py-2 text-[17px] font-semibold whitespace-normal in-data-[theme=daylight]:h-auto";
 const PLAIN = "h-auto min-h-[54px] w-full rounded-none bg-transparent px-3 py-2 text-[17px] font-semibold whitespace-normal in-data-[theme=daylight]:h-auto";
+const CHECKING = "Checking…";
 const TITLE = "m-0 font-heading text-[29px] leading-[1.15] font-bold text-ink [overflow-wrap:anywhere]";
 
 export type TakeViewProps = {
@@ -142,6 +143,19 @@ export function TakePaymentView(props: TakeViewProps) {
     </p>
   );
 
+  const standing = face === "declined" ? `${Who}’s card was declined` : face === "paying" ? `${Who} is paying now` : "Waiting for them to scan";
+  // Always on the page, so a screen reader hears it change; a line that arrives with its panel often goes unsaid.
+  const said =
+    panel === "paid"
+      ? `Paid ${total === null ? "" : formatCents(total.amountCents)}`
+      : panel === "unknown"
+        ? "Can’t check right now"
+        : panel === "code" || panel === "paying" || panel === "declined"
+          ? signal === "current"
+            ? standing
+            : CHECKING
+          : "";
+
   let body: ReactNode;
   switch (panel) {
     case "type": {
@@ -217,7 +231,7 @@ export function TakePaymentView(props: TakeViewProps) {
             </section>
           )}
           <Strip signal={signal} tone={face === "declined" ? "bad" : face === "paying" ? "busy" : "wait"}>
-            {face === "declined" ? `${Who}’s card was declined` : face === "paying" ? `${Who} is paying now` : "Waiting for them to scan"}
+            {standing}
           </Strip>
           {code !== null && <CopyLink url={code.link} label="The customer’s payment link" text="Copy link to text it" variant={main} buttonClassName={BIG} />}
           <div className={cn("grid gap-2.5", changeable && "grid-cols-2")}>
@@ -235,7 +249,7 @@ export function TakePaymentView(props: TakeViewProps) {
       body = (
         <>
           {amount}
-          <Strip signal={signal} tone="busy">{Who} is paying now</Strip>
+          <Strip signal={signal} tone="busy">{standing}</Strip>
           <p className={TEXT}>Wait for this screen to say Paid before you leave.</p>
           {showAgain("secondary")}
         </>
@@ -245,7 +259,7 @@ export function TakePaymentView(props: TakeViewProps) {
       body = (
         <>
           {amount}
-          <Strip signal={signal} tone="bad">{Who}’s card was declined</Strip>
+          <Strip signal={signal} tone="bad">{standing}</Strip>
           <p className={TEXT}>They can try another card on their own phone. Nothing was charged.</p>
           {showAgain(main)}
           {notByCard}
@@ -268,7 +282,7 @@ export function TakePaymentView(props: TakeViewProps) {
     case "paid":
       body = (
         <>
-          <div role="status" className="flex min-h-[300px] flex-col items-center justify-center gap-2.5 bg-success p-5 text-center text-paper">
+          <div className="flex min-h-[300px] flex-col items-center justify-center gap-2.5 bg-success p-5 text-center text-paper">
             <svg width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4.5 12.5l5 5 10-11" />
             </svg>
@@ -356,6 +370,9 @@ export function TakePaymentView(props: TakeViewProps) {
       <div key={panel} className="flex flex-col gap-4">
         {body}
       </div>
+      <p role="status" className="sr-only">
+        {said}
+      </p>
     </div>
   );
 }
@@ -379,9 +396,9 @@ function Strip({ signal, tone, children }: { signal: Signal; tone: keyof typeof 
   const checking = signal !== "current";
   const [frame, dot] = TONES[checking ? "wait" : tone];
   return (
-    <div role="status" className={cn("flex min-h-14 items-center gap-3 border px-4 py-2 text-lg leading-snug font-semibold", frame)}>
+    <div className={cn("flex min-h-14 items-center gap-3 border px-4 py-2 text-lg leading-snug font-semibold", frame)}>
       {dot !== null && <span aria-hidden="true" className={cn("size-3.5 shrink-0 rounded-full", dot)} />}
-      <span className="min-w-0 [overflow-wrap:anywhere]">{checking ? "Checking…" : children}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{checking ? CHECKING : children}</span>
     </div>
   );
 }

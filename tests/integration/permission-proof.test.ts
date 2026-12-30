@@ -1,5 +1,5 @@
 /**
- * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos, staff pay (0037), proposals (0038), contracts (0042–0047), and invoices and payments (0049–0051). Fresh identities for every role sign in and query tables and storage
+ * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos, staff pay (0037), proposals (0038), contracts (0042–0047), invoices and payments (0049–0051), and quick jobs (0053–0054). Fresh identities for every role sign in and query tables and storage
  * directly. Every refusal is paired with a control that shows the same query returning data for someone who
  * should see it, so a refusal can't pass because the query itself was broken.
  */
@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AppRole } from "~/lib/auth/roles";
 import { createInvitationToken } from "~/lib/auth/tokens.server";
 import { getFileUrl, uploadFile } from "~/lib/files/upload.server";
-import { adminClient } from "./support/clients";
+import { adminClient, anonClient, type TestClient } from "./support/clients";
 import {
   countersignFixture,
   createContractTemplateFixture,
@@ -41,6 +41,7 @@ import {
   createSubCompany,
   disposeIdentities,
   signInAs,
+  trackJob,
   type TestIdentity,
 } from "./support/identities";
 
@@ -1062,6 +1063,185 @@ describe("invoices and payments are owner and office, or the signers through the
     const online = await adminClient().from("payments").select("status").eq("invoice_id", invoice).in("method", ["bank", "card"]);
     expect(online.data).toEqual([{ status: "succeeded" }]);
     expect((await adminClient().from("invoices").select("id").eq("contract_id", paid.contractId).eq("sort", 1)).data).toHaveLength(1);
+  });
+});
+
+describe("quick jobs are owner and office, and whoever is going for that job only (0053–0054; spec 2026-12-29 §9)", () => {
+  const RUN5B = crypto.randomUUID().slice(0, 8);
+  const TOTAL = 18500;
+  const NOT_THEIRS = "42501";
+  /** Crew and the crew lead go; a trade partner and a homeowner are on it too, which gives them nothing. */
+  let job = "";
+  /** Nobody in this proof goes to it. Its total is what is refused elsewhere. */
+  let otherJob = "";
+  let invoice = "";
+  let key = "";
+  let payment = "";
+
+  const ok = <T,>(what: string, r: { data: T; error: { message: string } | null }): T => {
+    if (r.error !== null) throw new Error(`${what}: ${r.error.message}`);
+    return r.data;
+  };
+  const must = <T,>(what: string, r: { data: T; error: { message: string } | null }): NonNullable<T> => {
+    const data = ok(what, r);
+    if (data === null || data === undefined) throw new Error(`${what}: no data returned`);
+    return data;
+  };
+  const make = (client: TestClient, name: string, going: string[]) =>
+    client.rpc("create_quick_job", {
+      p_name: `${name} ${RUN5B}`,
+      p_site: { address_line1: "12 Test Lane", address_line2: null, city: "Carlisle", region: "PA", postal_code: "17013", site_lat: null, site_lng: null, site_pin_source: null },
+      p_scheduled_at: new Date().toISOString(),
+      p_going: going,
+      p_total_cents: TOTAL,
+      p_customer_name: `Proof Rosa ${RUN5B}`,
+      p_phone: "7175550148",
+    });
+  const total = async (jobId: string) => must("total", await adminClient().from("invoices").select("id, amount_cents, link_key").eq("job_id", jobId).neq("status", "void").single());
+  /** Every field name in an answer, at any depth. */
+  const fields = (value: unknown): string[] =>
+    Array.isArray(value) ? value.flatMap(fields) : value === null || typeof value !== "object" ? [] : Object.entries(value).flatMap(([k, v]) => [k, ...fields(v)]);
+  const refused = async (who: string, calls: Record<string, () => PromiseLike<{ error: { code: string } | null }>>) => {
+    for (const [name, call] of Object.entries(calls)) expect((await call()).error?.code, `${who} ${name}`).toBe(NOT_THEIRS);
+  };
+  /** What whoever is going may do. */
+  const taking = (client: TestClient, jobId: string) => ({
+    quick_job_for_taker: () => client.rpc("quick_job_for_taker", { p_job: jobId }),
+    set_quick_total: () => client.rpc("set_quick_total", { p_job: jobId, p_total_cents: 5000 }),
+    quick_live_payment: () => client.rpc("quick_live_payment", { p_job: jobId }),
+  });
+  /** What only owner and office may do. */
+  const running = (client: TestClient, jobId: string) => ({
+    create_quick_job: () => make(client, "Refused", []),
+    move_quick_job: () => client.rpc("move_quick_job", { p_job: jobId, p_scheduled_at: "2027-01-05T15:00:00Z" }),
+    call_off_quick_job: () => client.rpc("call_off_quick_job", { p_job: jobId, p_reason: "Refused" }),
+    quick_job_card: () => client.rpc("quick_job_card", { p_job: jobId }),
+    record_offline_payment: () => client.rpc("record_offline_payment", { p_invoice: invoice, p_method: "cash", p_amount_cents: 1000, p_received_on: "2026-12-29" }),
+    take_back_payment: () => client.rpc("take_back_payment", { p_payment: payment, p_reason: "Refused" }),
+    start_refund: () => client.rpc("start_refund", { p_payment: payment, p_amount_cents: 100, p_reason: "Refused", p_reference: "Refused" }),
+    money_list: () => client.rpc("money_list"),
+  });
+
+  beforeAll(async () => {
+    const client = await signInAs(office);
+    job = must("quick job", await make(client, "Proof sink", [crewLead.id, crew.id]));
+    trackJob(job);
+    otherJob = must("other quick job", await make(client, "Proof door", []));
+    trackJob(otherJob);
+    for (const person of [sub1, homeowner]) await addMemberAsFixture(job, person.id);
+    const live = await total(job);
+    invoice = live.id;
+    key = live.link_key ?? "";
+    // Part of the other one paid by check, so there is a payment to take back and refund.
+    payment = must("check", await client.rpc("record_offline_payment", { p_invoice: (await total(otherJob)).id, p_method: "check", p_amount_cents: 5000, p_received_on: new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }), p_reference: "PROOF-QUICK" }));
+  }, 60_000);
+
+  it("control: owner and office read quick_jobs, the card and the total with its link", async () => {
+    for (const person of [owner, office]) {
+      const client = await signInAs(person);
+      expect((await client.from("quick_jobs").select("*").eq("job_id", job)).data, person.role).toHaveLength(1);
+      expect(ok("card", await client.rpc("quick_job_card", { p_job: job })), person.role).toMatchObject({ job_id: job, total: { key, amount_cents: TOTAL } });
+      expect(ok("take", await client.rpc("quick_job_for_taker", { p_job: job })), person.role).toMatchObject({ job_id: job, total: { invoice, key } });
+      const quick = (ok("money", await client.rpc("money_list")) as { invoices: { id: string; quick: boolean }[] }).invoices.find((i) => i.id === invoice);
+      expect(quick, person.role).toMatchObject({ quick: true });
+    }
+  });
+
+  it("control: whoever is going sees where to go, who to call and that job's total, and no fee, refund, reference, reason or email", async () => {
+    for (const person of [crewLead, crew]) {
+      const client = await signInAs(person);
+      const take = ok("take", await client.rpc("quick_job_for_taker", { p_job: job }));
+      expect(take, person.role).toMatchObject({ job_id: job, customer_phone: "7175550148", address: { line1: "12 Test Lane" }, total: { invoice, key, amount_cents: TOTAL, state: "open" } });
+      const today = ok("today", await client.rpc("my_quick_jobs")) as { job_id: string }[];
+      expect(today.map((t) => t.job_id), person.role).toContain(job);
+      expect(today.map((t) => t.job_id), person.role).not.toContain(otherJob);
+      // Today's list never carries a link.
+      expect(fields(today), person.role).not.toContain("key");
+      expect(fields([take, today]).filter((f) => /fee|refund|reference|reason|email|stripe|recorded/.test(f)), person.role).toEqual([]);
+      expect(ok("live", await client.rpc("quick_live_payment", { p_job: job })), person.role).toBeNull();
+    }
+  });
+
+  it("whoever is going can do nothing else to it, and nothing at all to another quick job", async () => {
+    for (const person of [crewLead, crew]) {
+      const client = await signInAs(person);
+      await refused(person.role, running(client, job));
+      await refused(`${person.role} other job`, taking(client, otherJob));
+    }
+  });
+
+  it("other crew, trade partners and homeowners, on the job or not, are refused by every function", async () => {
+    for (const person of [unassignedCrew, sub1, sub2, homeowner]) {
+      const client = await signInAs(person);
+      await refused(person.role, { ...taking(client, job), ...running(client, job) });
+    }
+    for (const person of [sub1, homeowner, owner, office]) await refused(person.role, { my_quick_jobs: async () => (await signInAs(person)).rpc("my_quick_jobs") });
+    expect(ok("today", await (await signInAs(unassignedCrew)).rpc("my_quick_jobs"))).toEqual([]);
+  });
+
+  it("office can't refund a quick job either; an owner can", async () => {
+    await refused("office", { start_refund: async () => (await signInAs(office)).rpc("start_refund", { p_payment: payment, p_amount_cents: 100, p_reason: "Refused", p_reference: "Refused" }) });
+    ok("owner refund", await (await signInAs(owner)).rpc("start_refund", { p_payment: payment, p_amount_cents: 100, p_reason: "Proof", p_reference: "PROOF-QUICK" }));
+  });
+
+  it("only owner and office read the tables; nobody signed in writes them, or reads a link's key or the checks with Stripe", async () => {
+    for (const person of [crewLead, crew, unassignedCrew, sub1, homeowner]) {
+      const client = await signInAs(person);
+      for (const [table, found] of Object.entries({
+        quick_jobs: await client.from("quick_jobs").select("job_id").limit(1),
+        invoices: await client.from("invoices").select("id").eq("id", invoice),
+        payments: await client.from("payments").select("id").eq("id", payment),
+      })) {
+        expect(found.error, `${person.role} ${table}`).toBeNull();
+        expect(found.data, `${person.role} ${table}`).toHaveLength(0);
+      }
+    }
+    for (const person of [owner, office, crewLead, crew, sub1, homeowner]) {
+      const client = await signInAs(person);
+      await refused(person.role, {
+        "select link_key": () => client.from("invoices").select("link_key").eq("id", invoice),
+        "select quick_payment_checks": () => client.from("quick_payment_checks").select("*").limit(1),
+        "insert quick_jobs": () => client.from("quick_jobs").insert({ job_id: jobC, scheduled_at: new Date().toISOString() }),
+        "update quick_jobs": () => client.from("quick_jobs").update({ scheduled_at: new Date().toISOString() }).eq("job_id", job),
+        "delete quick_jobs": () => client.from("quick_jobs").delete().eq("job_id", job),
+      });
+    }
+    // The secret key can't rewrite one either.
+    await refused("secret key", { "update quick_jobs": () => adminClient().from("quick_jobs").update({ scheduled_at: new Date().toISOString() }).eq("job_id", job) });
+  });
+
+  it("the link's functions and the checks with Stripe answer only the server: not a visitor holding the key, nor anyone signed in", async () => {
+    const people: [string, TestClient][] = [["visitor", anonClient()]];
+    for (const person of [owner, office, crew, homeowner]) people.push([person.role, await signInAs(person)]);
+    for (const [who, client] of people) {
+      await refused(who, {
+        quick_pay_view: () => client.rpc("quick_pay_view", { p_key: key }),
+        start_quick_payment: () => client.rpc("start_quick_payment", { p_key: key }),
+        claim_payment_check: () => client.rpc("claim_payment_check", { p_payment: payment }),
+        note_payment_declined: () => client.rpc("note_payment_declined", { p_payment: payment, p_declined: true }),
+      });
+    }
+    const visitor = anonClient();
+    await refused("visitor", { ...taking(visitor, job), ...running(visitor, job), my_quick_jobs: () => visitor.rpc("my_quick_jobs"), quick_jobs: () => visitor.from("quick_jobs").select("job_id").limit(1) });
+    // Control: the server reads the page behind the key, and it names nobody.
+    const page = ok("page", await adminClient().rpc("quick_pay_view", { p_key: key }));
+    expect(page).toMatchObject({ state: "open", amount_cents: TOTAL });
+    expect(JSON.stringify(page)).not.toMatch(/Proof Rosa|12 Test Lane|7175550148/);
+  });
+
+  it("someone taken off the job loses it at once, and nothing refused above changed anything", async () => {
+    const client = await signInAs(crewLead);
+    ok("control", await client.rpc("quick_job_for_taker", { p_job: job }));
+    ok("remove", await (await signInAs(office)).rpc("remove_job_member", { p_job: job, p_user: crewLead.id }));
+    await refused("crew_lead removed", taking(client, job));
+    const kept = await total(job);
+    expect(kept).toEqual({ id: invoice, amount_cents: TOTAL, link_key: key });
+    expect((await adminClient().from("payments").select("id").eq("invoice_id", invoice)).data).toEqual([]);
+    expect((await adminClient().from("quick_jobs").select("called_off_at").eq("job_id", job).single()).data).toEqual({ called_off_at: null });
+    // Control: whoever is still going changes the total, and the old link stops being the job's.
+    expect(ok("set", await (await signInAs(crew)).rpc("set_quick_total", { p_job: job, p_total_cents: 22000, p_replaces: invoice }))).toMatchObject({ ok: true });
+    expect((await total(job)).amount_cents).toBe(22000);
+    expect(ok("old page", await adminClient().rpc("quick_pay_view", { p_key: key }))).toMatchObject({ state: "replaced" });
   });
 });
 

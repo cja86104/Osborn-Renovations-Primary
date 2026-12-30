@@ -357,6 +357,8 @@ The app owns jobs, estimates and invoices. Stripe collects the money and QuickBo
 - One flat total typed per quick job, no stored or sample prices. The customer pays by card at the time of the job, not billed later: a Stripe pay link or QR code the customer opens on their own phone (card or Apple Pay). A browser app cannot use Stripe Tap to Pay; a Stripe smart reader can be added later if the company wants one.
 - Otherwise a normal job: map, photos, crew notes, and later the time clock and job costing.
 
+**Status (29 Dec 2026):** built as Phase 5B (spec `docs/superpowers/specs/2026-12-29-phase-5b-quick-jobs-design.md`, migrations 0053 and 0054, handoff `docs/superpowers/handoffs/2026-12-29-phase-5b-handoff.md`). Not signed off: Chris's full browser run and the two-phone card test with John are left.
+
 ### QuickBooks Online sync
 
 - Connected by the owner with OAuth 2.0; refresh tokens are encrypted and refreshed before they expire.
@@ -666,8 +668,8 @@ This is a fresh repo with its own new schema. Before any SQL is written, the sch
 | CRM | customers, properties, leads, lead_activities, site_visits, lead_sources |
 | Estimating | cost_items, cost_codes, assemblies, assembly_items, estimate_templates, estimates, estimate_versions, estimate_sections, estimate_options, estimate_lines |
 | Contracts | contracts, contract_revisions, contract_payment_items, contract_template_versions, signing_requests, signatures, document_deliveries |
-| Money | company_payment_settings, invoices (one per contract_payment_items row), payments, payment_reversals, refunds, stripe_events, qbo_connections, qbo_sync_map, qbo_sync_log |
-| Jobs | jobs (with work_details, 0033), job_crew_notes, job_phases, job_tasks, phase_dependencies, crews, crew_members, schedule_entries |
+| Money | company_payment_settings, invoices (one per contract_payment_items row, or a quick job's total with no contract, 0053), quick_payment_checks (0054), payments, payment_reversals, refunds, stripe_events, qbo_connections, qbo_sync_map, qbo_sync_log |
+| Jobs | jobs (with work_details, 0033), job_crew_notes, quick_jobs (0053), job_phases, job_tasks, phase_dependencies, crews, crew_members, schedule_entries |
 | Field | time_entries, daily_logs, daily_log_entries, photos, punch_items, voice_notes, offline_sync_queue |
 | Changes | change_orders, change_order_lines, selections, selection_options, allowances |
 | Costing | budgets, budget_lines, vendors, purchase_orders, po_lines, sub_agreements, bills, bill_lines, receipts |
@@ -872,6 +874,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 28 Dec 2026 | Once a contract is cancelled, a part-paid invoice asks for nothing more; the settlement is whatever the cancellation says | Ruled in the 5A review, reported to Chris 28 Dec | Phase 5 · Payments |
 | 29 Dec 2026 | Phase 5B design approved (spec `docs/superpowers/specs/2026-12-29-phase-5b-quick-jobs-design.md`): a quick job is an ordinary job with one flat total and no contract, in the same ledger as contract payments; whoever goes, crew included, types the total and takes a card payment by code or link with no login for the customer; checks and cash are recorded by office; John's card limit doesn't apply | Chris | Phase 5 · Quick jobs; Data model |
 | 29 Dec 2026 | Phase 5B mockups locked (`docs/design/2026-12-29-phase-5b-mockups/`): New quick job, the Today card, Take payment and its states, the customer's page and receipt, the job panel's Quick job card, Money with quick jobs. Whoever is going is told when the time changes or the job is called off; the paid page has Print or save | Chris | Phase 5 · Quick jobs; Locked decisions (Visual system) |
+| 29 Dec 2026 | Phase 5B built (handoff `docs/superpowers/handoffs/2026-12-29-phase-5b-handoff.md`). Complete jobs of every kind leave the crew's Today screen, since every finished small call would otherwise stay there; a notification still opens one. The two-phone card test joins the held run with John and comes before sign-off | Ruled in the build, reported to Chris 29 Dec | Phase 5 · Quick jobs; Phase 8 · Field app |
 
 ## Optional client work after the core
 

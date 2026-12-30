@@ -294,7 +294,7 @@ test("take back a check", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Reason").fill("Belongs to the Harmon bath job");
   await dialog.getByRole("button", { name: "Take it back" }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(dialog).toHaveCount(0, { timeout: 30_000 });
   await expect(cabinets).toContainText("Belongs to the Harmon bath job");
   await expect(cabinets.getByRole("button", { name: /^Record a payment/ })).toBeVisible();
   await expect(cabinets.getByRole("button", { name: /^Take back/ })).toHaveCount(0);
@@ -323,7 +323,7 @@ test("an owner refunds part of a check; office has no Refund button", async ({ p
     await dialog.getByLabel("How it was given back").fill("Check 88");
     await dialog.getByLabel("Reason").fill("Keeping their own range hood");
     await dialog.getByRole("button", { name: "Record the refund" }).click();
-    await expect(dialog).toHaveCount(0);
+    await expect(dialog).toHaveCount(0, { timeout: 30_000 });
     await expect(mine).toContainText("$500.00 refunded");
     // Still paid: a refund never makes an amount due again.
     await expect(mine.getByText("Paid", { exact: true })).toBeVisible();

@@ -169,6 +169,25 @@ test("with no signal, the map lookup and the customer search leave what was type
   await expect(page.getByLabel("In a few words")).toHaveValue("Typed in a basement");
 });
 
+test("creating it with no signal says so and keeps everything typed", async ({ page, context }) => {
+  const name = `No bars ${RUN}`;
+  await signIn(page, office);
+  await openForm(page);
+  await page.getByLabel("In a few words").fill(name);
+  await group(page, "Customer").getByLabel("Name", { exact: true }).fill(`Rosa Offline ${RUN}`);
+  await group(page, "Customer").getByLabel("Phone").fill("717-555-0148");
+  await fillHouse(page);
+  await page.getByLabel("Time").fill("13:30");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Create quick job" }).click();
+  await expect(page.getByText("No answer came back.")).toBeVisible();
+  await expect(page.getByLabel("In a few words")).toHaveValue(name);
+  await expect(page.getByLabel("Street address")).toHaveValue(HOUSE.address_line1);
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Create quick job" }).click();
+  await opened(page, name);
+});
+
 test("change the time", async ({ page }) => {
   const job = await quickJob("Move it");
   await signIn(page, office);

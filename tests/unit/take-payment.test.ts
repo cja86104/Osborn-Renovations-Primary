@@ -143,7 +143,7 @@ describe("the words", () => {
     expect(text(view(screen({ ...paid, method: "check", paid_at: null })))).not.toContain("receipt");
   });
   it("only a paid job says Paid as its answer", () => {
-    for (const s of [screen(null), screen(), screen(live), screen({ ...live, declined: true })]) expect(view(s, { shown: INVOICE })).not.toMatch(/>Paid</);
+    for (const s of [screen(null), screen(), screen(live), screen({ ...live, declined: true })]) expect(view(s, { shown: INVOICE })).not.toMatch(/>Paid[ <]/);
   });
   it("no signal: can't tell, ask to see their phone, call the office", () => {
     const page = view(screen(live), { signal: "unknown" });
@@ -167,6 +167,15 @@ describe("the words", () => {
     const step = { at: "change", invoice: INVOICE, cents: 18500 } as const;
     expect(text(view(screen(), { step, typed: "220" }))).toContain("New total The code for $185.00 stops working. Rosa scans a new one. Change to $220.00 Keep $185.00");
     expect(text(view(screen(), { step, typed: "lots" }))).toContain("Change total Keep $185.00");
+  });
+  it("one line that is always there says where it stands, so a screen reader hears it change", () => {
+    const said = (page: string) => [...page.matchAll(/role="status"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(said(view(screen(), { shown: INVOICE }))).toEqual(["Waiting for them to scan"]);
+    expect(said(view(screen(live)))).toEqual(["Rosa is paying now"]);
+    expect(said(view(screen(live), { signal: "checking" }))).toEqual(["Checking…"]);
+    expect(said(view(screen(live), { signal: "unknown" }))).toEqual(["Can’t check right now"]);
+    expect(said(view(screen(paid)))).toEqual(["Paid $185.00"]);
+    expect(said(view(screen()))).toEqual([""]);
   });
   it("called off and without Stripe", () => {
     expect(text(view(screen({}, { take: { called_off: true } })))).toContain("This job was called off Don’t take a payment for it. Back to Today");

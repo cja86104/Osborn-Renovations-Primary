@@ -60,6 +60,20 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
+/**
+ * With no signal the form says so and stays. The error status keeps the router from reloading the page behind it, which
+ * would fail too and take everything typed with it. The job may have been made and only the answer lost.
+ */
+export async function clientAction({ serverAction }: Route.ClientActionArgs) {
+  try {
+    return await serverAction();
+  } catch (error) {
+    // On to the new job, or to sign in.
+    if (error instanceof Response) throw error;
+    return data({ message: "No answer came back. Check your signal, and look for the job on the job map before you try again, so it isn’t made twice.", field: null }, { status: 503 });
+  }
+}
+
 export default function NewQuickJob({ loaderData }: Route.ComponentProps) {
   const refusal = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";

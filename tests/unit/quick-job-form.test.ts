@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JobActionError } from "~/lib/jobs.server";
 import type * as QuickServer from "~/lib/quick-jobs.server";
-import { action } from "~/routes/office.projects.quick";
+import { action, clientAction } from "~/routes/office.projects.quick";
 import { clientAction as geocode } from "~/routes/api.geocode";
 import { clientLoader as match } from "~/routes/api.leads.match";
 
@@ -70,5 +70,20 @@ describe("with no signal", () => {
   it("a person who was signed out still goes to sign in", async () => {
     await expect(geocode({ serverAction: redirected } as unknown as Parameters<typeof geocode>[0])).rejects.toBe(signIn);
     await expect(match({ serverLoader: redirected } as unknown as Parameters<typeof match>[0])).rejects.toBe(signIn);
+  });
+});
+
+describe("creating it with no signal", () => {
+  const args = (serverAction: () => Promise<unknown>) => ({ serverAction }) as unknown as Parameters<typeof clientAction>[0];
+  it("answers in the form with an error status, so the router leaves the page and what was typed alone", async () => {
+    const answer = await clientAction(args(() => Promise.reject(new TypeError("Failed to fetch"))));
+    expect(answer).toMatchObject({ data: { field: null }, init: { status: 503 } });
+    expect(JSON.stringify(answer)).toContain("No answer came back.");
+  });
+  it("a refusal and a redirect pass through as they are", async () => {
+    const refusal = { message: "Pick a day and time.", field: "when" };
+    expect(await clientAction(args(() => Promise.resolve(refusal)))).toEqual(refusal);
+    const away = new Response(null, { status: 302 });
+    await expect(clientAction(args(vi.fn().mockRejectedValue(away)))).rejects.toBe(away);
   });
 });
