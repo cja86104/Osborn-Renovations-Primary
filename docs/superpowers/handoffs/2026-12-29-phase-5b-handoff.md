@@ -5,7 +5,7 @@ Spec `docs/superpowers/specs/2026-12-29-phase-5b-quick-jobs-design.md`, locked m
 natively, task by task, with no subagents (Chris). The standing rules are in `CLAUDE.md`: "Quick jobs in the ledger",
 "Quick job functions", "The quick job pay page", "Quick jobs in the office" and "Take payment".
 
-**Not signed off yet.** Built and waiting for the steps below. Nobody has paid on Stripe's page yet: every Stripe answer so
+**Not signed off yet.** Steps 1 to 3 below are done (Chris, 30 Dec 2026: both test runs green, committed as f6990f4); step 4 waits for John. Nobody has paid on Stripe's page yet: every Stripe answer so
 far is a stand-in in a test.
 
 ## What is built
@@ -72,9 +72,9 @@ Review Focus item has a test. It found three things, all fixed:
 - **Not explained yet:** once, on 29 Dec, Send on a contract invoice answered "The invoice couldn't be sent" after 2 seconds on
   Osborn Testing. It passed on the rerun. The reason is only in the server's log ("Invoice <id> couldn't be sent."); it wasn't
   kept. Look there first if it happens again.
-- **Osborn Testing is sometimes very slow** (a job page took 16 s on 29 Dec and 31.7 s on 28 Dec). Cause not found. Two of
-  the slow or failed moments on 29 Dec came just after a five-minute mark, when the deployed site's cron runs; that may be chance.
+- **Osborn Testing is sometimes very slow** (a job page took 16 s on 29 Dec and 31.7 s on 28 Dec). Chris
+  puts it down to other work running on his laptop during the tests (30 Dec); a run with the laptop left alone was green.
 
 ## Next
 
-5C, QuickBooks Online, after sign-off. It needs from John: his QuickBooks Online account and accountant.
+Phase 6, messaging first (Chris, 30 Dec 2026). 5C, QuickBooks Online, is parked until Chris meets with John. It needs from John: his QuickBooks Online account and accountant.

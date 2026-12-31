@@ -138,3 +138,5 @@ The form matches `NewQuickJob`, with `CustomerFields` without the invite. When t
 - [ ] **Step 4:** Chris: `npm run db:test`, the full `npm run test:e2e`, then spec §11's acceptance on two phones with a test card, one declined card first (Stripe's test card for it) and one payment each with Apple Pay on an iPhone and Google Pay on an Android phone, in the held run with John. The handoff's go-live list names the five Stripe settings.
 
 **Written 29 Dec 2026.** The self-review found three things, each fixed: Take payment opened behind another tab could show its first answer as current until the next one came; New quick job sent with no signal replaced the page and everything typed; "Paid" and the other states arrived with their panel, so a screen reader could miss them. The first and last were checked in a real browser against a stand-in server; the browser specs cover all but the last on Osborn Testing.
+
+**30 Dec 2026:** Step 4's `npm run db:test` and `npm run test:e2e` are green (Chris). The two-phone acceptance is left, held for the meeting with John.

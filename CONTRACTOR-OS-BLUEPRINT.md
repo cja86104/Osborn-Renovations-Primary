@@ -357,7 +357,7 @@ The app owns jobs, estimates and invoices. Stripe collects the money and QuickBo
 - One flat total typed per quick job, no stored or sample prices. The customer pays by card at the time of the job, not billed later: a Stripe pay link or QR code the customer opens on their own phone (card or Apple Pay). A browser app cannot use Stripe Tap to Pay; a Stripe smart reader can be added later if the company wants one.
 - Otherwise a normal job: map, photos, crew notes, and later the time clock and job costing.
 
-**Status (29 Dec 2026):** built as Phase 5B (spec `docs/superpowers/specs/2026-12-29-phase-5b-quick-jobs-design.md`, migrations 0053 and 0054, handoff `docs/superpowers/handoffs/2026-12-29-phase-5b-handoff.md`). Not signed off: Chris's full browser run and the two-phone card test with John are left.
+**Status (29 Dec 2026):** built as Phase 5B (spec `docs/superpowers/specs/2026-12-29-phase-5b-quick-jobs-design.md`, migrations 0053 and 0054, handoff `docs/superpowers/handoffs/2026-12-29-phase-5b-handoff.md`). Tests green (Chris, 30 Dec 2026). Not signed off: the two-phone card test with John is left.
 
 ### QuickBooks Online sync
 
@@ -384,7 +384,7 @@ The homeowner opens one link and always knows three things: what's happening, wh
 - Photos: progress photos the crew marks as shareable. Internal photos stay internal.
 - Approvals: proposal options, change orders and selections, each signed with the same e-sign record as the contract.
 - Payments: pay any open invoice by card or ACH and see full payment history.
-- Messages: one thread per job with the office, with email and SMS alerts. Messages are kept on the job record. Built on the shared messaging system below.
+- Messages: one thread per job with the office, with email alerts (no texts for now). Messages are kept on the job record. Built on the shared messaging system below.
 - Weekly update: a summary of the week's progress with photos, drafted by AI from the daily logs and approved by office before sending (Phase 13).
 - Warranty requests after closeout (Phase 12).
 - Works fully on an iPhone in Safari, can be added to the home screen, and needs no password (magic link with a long-lived session).
@@ -393,7 +393,7 @@ The homeowner opens one link and always knows three things: what's happening, wh
 
 A simple in-app chat so anyone on a job can reach the office or the owner without texts or personal phone numbers. Modelled on the messaging in Auntie's Tykes, which works well in daily use (reference only; no code is copied).
 
-- **Office inbox.** Messages "to the office" land in one shared inbox that owner and office both see; any of them can answer, and each reply shows who sent it. The owner can also be messaged directly.
+- **Office inbox.** Messages "to the office" land in one shared inbox that owner and office both see; any of them can answer, and each reply shows who sent it. The owner can also be messaged directly; that message lands in the office inbox too, so owner and office both see it (Chris, 30 Dec 2026).
 - **Threads, by audience:**
   - Job team thread: office, crew lead and crew on that job.
   - Sub thread: one per sub company per job, between that sub and the office, so trades never read each other's messages or pricing.
@@ -402,9 +402,8 @@ A simple in-app chat so anyone on a job can reach the office or the owner withou
   - Private channels: created by the owner, visible only to the members the owner invites, whatever their role or job (for example an owner-only channel for notes, plans and drafts, or a small leadership channel). Membership in the wider team or a job never grants access.
   Homeowners never see team or sub threads. Membership follows job membership: removing someone from a job removes them from its threads.
 - **Messages:** text plus photos and PDFs through the file storage, readable only by that thread's audience. A sender can edit or unsend a message for 1 minute after sending; after that it is part of the record and cannot be changed or deleted. Edits and unsends are audited.
-- **Live and unread:** new messages appear without refreshing; "new" markers are per account, so reading on a phone clears them on the laptop. Every new message raises an in-app notification; if it is still unread after 10 minutes, an email or text alert goes out according to each person's notification preferences.
+- **Live and unread:** new messages appear without refreshing; "new" markers are per account, so reading on a phone clears them on the laptop. Every new message raises an in-app notification; if it is still unread after 10 minutes, an email alert goes out according to each person's notification preferences (email only for now, no texts: Chris, 30 Dec 2026).
 - **Phone first:** works in Safari on iPhone for every role; the field app (Phase 8) adds sending while offline and voice notes into a thread.
-- Detail to settle at the Phase 6 design: the owner's direct line versus the shared inbox.
 
 **Phase acceptance.** a homeowner can follow the emailed link, review the sent proposal, sign the contract, pay an eligible deposit, read the receipt and message office on an iPhone. A crew member, a crew lead and a sub can each message the office from an iPhone, the office answers from the shared inbox, and none of them can read a thread outside their audience. Add selection and change-order acceptance in Phase 9 and warranty intake in Phase 12.
 
@@ -875,6 +874,8 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 29 Dec 2026 | Phase 5B design approved (spec `docs/superpowers/specs/2026-12-29-phase-5b-quick-jobs-design.md`): a quick job is an ordinary job with one flat total and no contract, in the same ledger as contract payments; whoever goes, crew included, types the total and takes a card payment by code or link with no login for the customer; checks and cash are recorded by office; John's card limit doesn't apply | Chris | Phase 5 · Quick jobs; Data model |
 | 29 Dec 2026 | Phase 5B mockups locked (`docs/design/2026-12-29-phase-5b-mockups/`): New quick job, the Today card, Take payment and its states, the customer's page and receipt, the job panel's Quick job card, Money with quick jobs. Whoever is going is told when the time changes or the job is called off; the paid page has Print or save | Chris | Phase 5 · Quick jobs; Locked decisions (Visual system) |
 | 29 Dec 2026 | Phase 5B built (handoff `docs/superpowers/handoffs/2026-12-29-phase-5b-handoff.md`). Complete jobs of every kind leave the crew's Today screen, since every finished small call would otherwise stay there; a notification still opens one. The two-phone card test joins the held run with John and comes before sign-off | Ruled in the build, reported to Chris 29 Dec | Phase 5 · Quick jobs; Phase 8 · Field app |
+| 30 Dec 2026 | 5C (QuickBooks Online) is parked, and 5A and 5B stay unsigned, until Chris meets with John. Phase 6 goes ahead first, starting with messaging | Chris | Phase 5 · Payments and QuickBooks Online; Phase 6 · Homeowner portal |
+| 30 Dec 2026 | A message sent directly to the owner also lands in the shared office inbox, so owner and office both see it. Message alerts go by email only for now, no texts | Chris | Phase 6 · Messaging |
 
 ## Optional client work after the core
 
