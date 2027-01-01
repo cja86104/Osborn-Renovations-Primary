@@ -391,6 +391,8 @@ The homeowner opens one link and always knows three things: what's happening, wh
 
 ### Messaging (every role)
 
+**Status (1 Jan 2027):** Phase 6A, not built yet. Design approved and mockups locked (`docs/design/2027-01-01-phase-6a-mockups/`) by Chris; plan `docs/superpowers/plans/2027-01-01-phase-6a-messaging.md` approved by Chris (1 Jan 2027), being built. Design: `docs/superpowers/specs/2027-01-01-phase-6a-messaging-design.md`.
+
 A simple in-app chat so anyone on a job can reach the office or the owner without texts or personal phone numbers. Modelled on the messaging in Auntie's Tykes, which works well in daily use (reference only; no code is copied).
 
 - **Office inbox.** Messages "to the office" land in one shared inbox that owner and office both see; any of them can answer, and each reply shows who sent it. The owner can also be messaged directly; that message lands in the office inbox too, so owner and office both see it (Chris, 30 Dec 2026).
@@ -876,6 +878,7 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 29 Dec 2026 | Phase 5B built (handoff `docs/superpowers/handoffs/2026-12-29-phase-5b-handoff.md`). Complete jobs of every kind leave the crew's Today screen, since every finished small call would otherwise stay there; a notification still opens one. The two-phone card test joins the held run with John and comes before sign-off | Ruled in the build, reported to Chris 29 Dec | Phase 5 · Quick jobs; Phase 8 · Field app |
 | 30 Dec 2026 | 5C (QuickBooks Online) is parked, and 5A and 5B stay unsigned, until Chris meets with John. Phase 6 goes ahead first, starting with messaging | Chris | Phase 5 · Payments and QuickBooks Online; Phase 6 · Homeowner portal |
 | 30 Dec 2026 | A message sent directly to the owner also lands in the shared office inbox, so owner and office both see it. Message alerts go by email only for now, no texts | Chris | Phase 6 · Messaging |
+| 1 Jan 2027 | Messages to the office that nobody reads are emailed to office staff only; John is emailed only for ones marked For John, or for all of them when there are no office staff. Phase 6A (messaging) design approved (spec `docs/superpowers/specs/2027-01-01-phase-6a-messaging-design.md`) | Chris | Phase 6 · Messaging |
 
 ## Optional client work after the core
 

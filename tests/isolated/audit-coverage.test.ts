@@ -15,6 +15,9 @@ const NOT_AUDITED: Record<string, string> = {
   estimate_version_sections: "immutable copies; the version row records who and when",
   estimate_version_options: "immutable copies; the version row records who and when",
   estimate_version_lines: "immutable copies; the version row records who and when",
+  conversation_members: "its rows are kept and say who let whom in and when; every owner reads the log, and a private channel is for the people in it",
+  conversation_reads: "how far each person has read; not a change to anything",
+  message_files: "file names, which every owner would read in the log; the message's own entry says it was sent",
   quick_payment_checks: "when Stripe was last asked about an open page and whether a card was declined on it; the payment is the record",
   stripe_events: "message ids for handling each once; what a message changed is audited on the payment",
 };
@@ -27,6 +30,12 @@ const NOT_CAPTURED: Record<string, string> = {
   "signatures.drawing": "a drawn signature's stroke data (up to 20,000 characters); the executed PDF keeps it",
   "invoices.link_key": "a quick job's payment address: whoever has it can open the page",
   "payments.stripe_session_url": "the payment page's address: whoever has it can open the homeowner's page",
+  "conversations.kind": "would tell every owner that a private channel exists",
+  "conversations.name": "a private channel's name, for the people in it",
+  "conversations.version": "a counter for open screens",
+  "conversations.last_seq": "a counter; each message is its own entry",
+  "conversations.cleared_seq": "No reply needed; tidies the inbox and changes no message",
+  "messages.body": "the message's words, for the people in the conversation; every owner reads the log",
   "payments.checked_at": "when the cron last asked Stripe; not a change to the payment",
 };
 

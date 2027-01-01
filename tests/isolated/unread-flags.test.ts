@@ -25,40 +25,46 @@ async function notice(recipient: string, kind: string, read = false): Promise<vo
   ]);
 }
 
-async function flags(userId: string): Promise<{ any_unread: boolean; lead_unread: boolean } | undefined> {
-  const { rows } = await (await fx.as(userId)).query<{ any_unread: boolean; lead_unread: boolean }>("select * from public.my_unread_flags()");
+async function flags(userId: string): Promise<{ any_unread: boolean; lead_unread: boolean; message_unread: boolean } | undefined> {
+  const { rows } = await (await fx.as(userId)).query<{ any_unread: boolean; lead_unread: boolean; message_unread: boolean }>("select * from public.my_unread_flags()");
   return rows[0];
 }
 
-describe("my_unread_flags (0030)", () => {
+describe("my_unread_flags (0030, 0057)", () => {
   it("nothing unread", async () => {
     const me = await fx.person("office");
     await notice(me, "lead_created", true);
-    expect(await flags(me)).toEqual({ any_unread: false, lead_unread: false });
+    expect(await flags(me)).toEqual({ any_unread: false, lead_unread: false, message_unread: false });
   });
 
   it("something unread that isn't about leads", async () => {
     const me = await fx.person("office");
     await notice(me, "job_created");
-    expect(await flags(me)).toEqual({ any_unread: true, lead_unread: false });
+    expect(await flags(me)).toEqual({ any_unread: true, lead_unread: false, message_unread: false });
   });
 
   it("unread lead news", async () => {
     const me = await fx.person("office");
     await notice(me, "lead_assigned");
-    expect(await flags(me)).toEqual({ any_unread: true, lead_unread: true });
+    expect(await flags(me)).toEqual({ any_unread: true, lead_unread: true, message_unread: false });
   });
 
   it("only the person's own notifications count", async () => {
     const me = await fx.person("office");
     const other = await fx.person("office");
     await notice(other, "lead_created");
-    expect(await flags(me)).toEqual({ any_unread: false, lead_unread: false });
+    expect(await flags(me)).toEqual({ any_unread: false, lead_unread: false, message_unread: false });
   });
 
   it("a kind that only starts like 'lead' is not lead news", async () => {
     const me = await fx.person("office");
     await notice(me, "leadership_note");
-    expect(await flags(me)).toEqual({ any_unread: true, lead_unread: false });
+    expect(await flags(me)).toEqual({ any_unread: true, lead_unread: false, message_unread: false });
+  });
+
+  it("a disabled person gets nothing", async () => {
+    const me = await fx.person("office", { status: "disabled" });
+    await notice(me, "lead_created");
+    expect(await flags(me)).toEqual({ any_unread: false, lead_unread: false, message_unread: false });
   });
 });

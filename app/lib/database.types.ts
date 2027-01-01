@@ -277,6 +277,90 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"conversation_members": {
+                  Row: {
+                    "added_at": string,"added_by": string | null,"conversation_id": string,"id": string,"removed_at": string | null,"removed_by": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_at"?: string,"added_by"?: string | null,"conversation_id": string,"id"?: string,"removed_at"?: string | null,"removed_by"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "added_at"?: string,"added_by"?: string | null,"conversation_id"?: string,"id"?: string,"removed_at"?: string | null,"removed_by"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "conversation_members_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversation_members_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"conversation_reads": {
+                  Row: {
+                    "alerted_seq": number,"conversation_id": string,"read_seq": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "alerted_seq"?: number,"conversation_id": string,"read_seq"?: number,"user_id": string
+                  }
+                  Update: {
+                    "alerted_seq"?: number,"conversation_id"?: string,"read_seq"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "conversation_reads_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversation_reads_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"conversations": {
+                  Row: {
+                    "cleared_seq": number,"closed_at": string | null,"closed_by": string | null,"created_at": string,"created_by": string | null,"id": string,"job_id": string | null,"kind": string,"last_seq": number,"name": string | null,"person_id": string | null,"sub_company_id": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cleared_seq"?: number,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"job_id"?: string | null,"kind": string,"last_seq"?: number,"name"?: string | null,"person_id"?: string | null,"sub_company_id"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "cleared_seq"?: number,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"job_id"?: string | null,"kind"?: string,"last_seq"?: number,"name"?: string | null,"person_id"?: string | null,"sub_company_id"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "conversations_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversations_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversations_sub_company_id_fkey"
+      columns: ["sub_company_id"]
+isOneToOne: false
+      referencedRelation: "sub_companies"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"cost_codes": {
                   Row: {
                     "archived_at": string | null,"code": string,"created_at": string,"created_by": string | null,"description": string | null,"id": string,"name": string
@@ -877,6 +961,70 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"message_files": {
+                  Row: {
+                    "file_id": string,"message_id": string | null,"name": string,"place": number | null,"uploaded_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "file_id": string,"message_id"?: string | null,"name": string,"place"?: number | null,"uploaded_by"?: string | null
+                  }
+                  Update: {
+                    "file_id"?: string,"message_id"?: string | null,"name"?: string,"place"?: number | null,"uploaded_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "message_files_file_id_fkey"
+      columns: ["file_id"]
+isOneToOne: true
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "message_files_message_id_fkey"
+      columns: ["message_id"]
+isOneToOne: false
+      referencedRelation: "messages"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "message_files_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"messages": {
+                  Row: {
+                    "author_id": string | null,"author_name": string,"body": string | null,"conversation_id": string,"edited_at": string | null,"for_owner": string | null,"from_office": boolean,"id": string,"sent_at": string,"seq": number,"unsent_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string | null,"author_name": string,"body"?: string | null,"conversation_id": string,"edited_at"?: string | null,"for_owner"?: string | null,"from_office": boolean,"id": string,"sent_at"?: string,"seq": number,"unsent_at"?: string | null
+                  }
+                  Update: {
+                    "author_id"?: string | null,"author_name"?: string,"body"?: string | null,"conversation_id"?: string,"edited_at"?: string | null,"for_owner"?: string | null,"from_office"?: boolean,"id"?: string,"sent_at"?: string,"seq"?: number,"unsent_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "messages_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "messages_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "messages_for_owner_fkey"
+      columns: ["for_owner"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"notification_prefs": {
                   Row: {
                     "email": boolean,"in_app": boolean,"kind": string,"sms": boolean,"updated_at": string,"user_id": string
@@ -1385,6 +1533,9 @@ isOneToOne: false
 "add_staff_member":
 { Args: { "p_amount_cents"?: number,"p_display_name": string,"p_email": string,"p_job"?: string,"p_pay_type"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_user": string }; Returns: undefined
                            },
+"add_to_channel":
+{ Args: { "p_conversation": string,"p_user": string }; Returns: undefined
+                           },
 "address_key":
 { Args: { "p_city": string,"p_line1": string,"p_postal": string,"p_region": string }; Returns: string
                            },
@@ -1427,6 +1578,9 @@ isOneToOne: false
 "can_discard_object":
 { Args: { "p_bucket": string,"p_name": string }; Returns: boolean
                            },
+"can_read_conversation":
+{ Args: { "p_conversation": string }; Returns: boolean
+                           },
 "can_read_file":
 { Args: { "p_file": string }; Returns: boolean
                            },
@@ -1441,6 +1595,9 @@ isOneToOne: false
                            },
 "cancel_contract":
 { Args: { "p_agreed_by": string,"p_contract": string,"p_reason": string,"p_settlement"?: string }; Returns: undefined
+                           },
+"channel_people":
+{ Args: { "p_conversation": string }; Returns: Json
                            },
 "check_pay":
 { Args: { "p_amount_cents": number,"p_type": string }; Returns: undefined
@@ -1472,6 +1629,12 @@ isOneToOne: false
 "claim_payment_check":
 { Args: { "p_payment": string }; Returns: boolean
                            },
+"clear_needs_answer":
+{ Args: { "p_conversation": string,"p_seq": number }; Returns: undefined
+                           },
+"close_channel":
+{ Args: { "p_conversation": string }; Returns: undefined
+                           },
 "company_local_label":
 { Args: { "p_at": string }; Returns: string
                            },
@@ -1499,8 +1662,48 @@ isOneToOne: false
 "contracts_awaiting_execution":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
+"conversation_answered_to":
+{ Args: { "p_conversation": string }; Returns: number
+                           },
+"conversation_candidates":
+{ Args: { "p_user": string }; Returns: {
+              "conversation_id": string
+            }[]
+                           },
+"conversation_closed":
+{ Args: { "p_conversation": string }; Returns: boolean
+                           },
+"conversation_for":
+{ Args: { "p_to": Json }; Returns: Json
+                           },
+"conversation_head":
+{ Args: { "p_company": string,"p_conversation": string,"p_job": string,"p_kind": string,"p_person": string }; Returns: Json
+                           },
+"conversation_needs_answer":
+{ Args: { "p_conversation": string }; Returns: boolean
+                           },
+"conversation_page":
+{ Args: { "p_before"?: number,"p_conversation": string,"p_known"?: number }; Returns: Json
+                           },
+"conversation_reader":
+{ Args: { "p_conversation": string,"p_user": string }; Returns: boolean
+                           },
+"conversation_readers":
+{ Args: { "p_company": string,"p_conversation": string,"p_job": string,"p_kind": string,"p_person": string }; Returns: {
+              "is_office": boolean,"user_id": string
+            }[]
+                           },
+"conversation_rights":
+{ Args: { "p_closed": boolean,"p_has_people": boolean,"p_kind": string,"p_staff": boolean }; Returns: Json
+                           },
+"conversation_row":
+{ Args: { "p_conversation": string }; Returns: Json
+                           },
 "copy_version_to_draft":
 { Args: { "p_expected": string,"p_version": string }; Returns: string
+                           },
+"create_channel":
+{ Args: { "p_name": string,"p_people": (string)[] }; Returns: string
                            },
 "create_invitation":
 { Args: { "p_display_name": string,"p_email": string,"p_expires_at": string,"p_job"?: string,"p_role": Database["public"]['Enums']["app_role"],"p_sub_company"?: string,"p_token_hash": string }; Returns: string
@@ -1546,6 +1749,9 @@ isOneToOne: false
                            },
 "discard_proposal":
 { Args: { "p_proposal": string }; Returns: undefined
+                           },
+"edit_message":
+{ Args: { "p_body": string,"p_id": string }; Returns: Json
                            },
 "estimate_body_line":
 { Args: { "p_line": Json }; Returns: Json
@@ -1646,6 +1852,9 @@ isOneToOne: false
 "homeowner_message_still_due":
 { Args: { "p_key": string }; Returns: boolean
                            },
+"inbox_list":
+{ Args: { "p_before"?: string,"p_find"?: string }; Returns: Json
+                           },
 "invite_job_customer":
 { Args: { "p_job": string,"p_token": string }; Returns: undefined
                            },
@@ -1699,6 +1908,9 @@ isOneToOne: false
 { Args: { "p_job": string }; Returns: {
               "display_name": string,"job_role": Database["public"]['Enums']["job_role"],"phone": string,"user_id": string
             }[]
+                           },
+"job_conversations":
+{ Args: { "p_job": string }; Returns: Json
                            },
 "job_customer":
 { Args: { "p_customer": string,"p_email": string,"p_name": string,"p_phone": string }; Returns: string
@@ -1794,6 +2006,26 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"lock_my_message":
+{ Args: { "p_id": string }; Returns: {
+              "author_id": string | null,
+"author_name": string,
+"body": string | null,
+"conversation_id": string,
+"edited_at": string | null,
+"for_owner": string | null,
+"from_office": boolean,
+"id": string,
+"sent_at": string,
+"seq": number,
+"unsent_at": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "messages"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "lock_open_lead":
 { Args: { "p_lead": string }; Returns: {
               "created_at": string,
@@ -1885,6 +2117,15 @@ isOneToOne: false
 "lost_reason_label":
 { Args: { "p_reason": string }; Returns: string
                            },
+"mark_conversation_read":
+{ Args: { "p_conversation": string,"p_seq": number }; Returns: undefined
+                           },
+"message_body":
+{ Args: { "p_body": string,"p_has_files": boolean }; Returns: string
+                           },
+"message_targets":
+{ Args: { "p_job": string }; Returns: Json
+                           },
 "money_list":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1900,6 +2141,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "contract_id": string,"request_id": string,"request_status": string,"revision": number,"sent_at": string,"signed_at": string,"status": string,"title": string
             }[]
+                           },
+"my_conversations":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "my_notification_prefs":
 { Args: { "p_kinds": (string)[] }; Returns: {
@@ -1953,7 +2197,7 @@ isOneToOne: false
                            },
 "my_unread_flags":
 { Args: Record<PropertyKey, never>; Returns: {
-              "any_unread": boolean,"lead_unread": boolean
+              "any_unread": boolean,"lead_unread": boolean,"message_unread": boolean
             }[]
                            },
 "note_payment_declined":
@@ -2153,6 +2397,9 @@ isOneToOne: false
 "release_held_invite":
 { Args: { "p_lead": string,"p_token": string }; Returns: string
                            },
+"remove_from_channel":
+{ Args: { "p_conversation": string,"p_user": string }; Returns: undefined
+                           },
 "remove_job_member":
 { Args: { "p_job": string,"p_user": string }; Returns: undefined
                            },
@@ -2162,6 +2409,28 @@ isOneToOne: false
 "require_billing_actor":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"require_channel_owner":
+{ Args: { "p_conversation": string }; Returns: {
+              "cleared_seq": number,
+"closed_at": string | null,
+"closed_by": string | null,
+"created_at": string,
+"created_by": string | null,
+"id": string,
+"job_id": string | null,
+"kind": string,
+"last_seq": number,
+"name": string | null,
+"person_id": string | null,
+"sub_company_id": string | null,
+"version": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "conversations"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "require_company_trade":
 { Args: { "p_current": string,"p_trade": string }; Returns: undefined
                            },
@@ -2237,6 +2506,9 @@ isOneToOne: false
 "send_job_invite":
 { Args: { "p_job": string,"p_token": string }; Returns: string
                            },
+"send_message":
+{ Args: { "p_body"?: string,"p_files"?: (string)[],"p_for_owner"?: string,"p_id": string,"p_to": Json }; Returns: Json
+                           },
 "send_proposal_email":
 { Args: { "p_proposal": string }; Returns: undefined
                            },
@@ -2299,6 +2571,9 @@ isOneToOne: false
 "start_estimate":
 { Args: { "p_lead": string,"p_template"?: string }; Returns: string
                            },
+"start_message_upload":
+{ Args: { "p_bytes": number,"p_file": string,"p_mime": string,"p_name": string,"p_sha256": string }; Returns: string
+                           },
 "start_payment":
 { Args: { "p_invoice": string,"p_method": string }; Returns: Json
                            },
@@ -2319,6 +2594,12 @@ isOneToOne: false
                            },
 "trim_whitespace":
 { Args: { "p": string }; Returns: string
+                           },
+"unread_messages":
+{ Args: { "p_conversation": string,"p_user": string }; Returns: number
+                           },
+"unsend_message":
+{ Args: { "p_id": string }; Returns: Json
                            },
 "update_site_visit":
 { Args: { "p_notes"?: string,"p_starts_at"?: string,"p_status": string,"p_visit": string }; Returns: undefined
@@ -2346,7 +2627,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "owner"|"office"|"crew_lead"|"crew"|"sub"|"homeowner","document_kind": "contract"|"estimate"|"change_order"|"invoice"|"bid","file_audience": "staff"|"job_team"|"job_shared_homeowner"|"named_users"|"office","job_role": "crew_lead"|"crew"|"sub"|"homeowner","user_status": "active"|"disabled"
+            "app_role": "owner"|"office"|"crew_lead"|"crew"|"sub"|"homeowner","document_kind": "contract"|"estimate"|"change_order"|"invoice"|"bid","file_audience": "staff"|"job_team"|"job_shared_homeowner"|"named_users"|"office"|"message","job_role": "crew_lead"|"crew"|"sub"|"homeowner","user_status": "active"|"disabled"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -2462,7 +2743,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["owner", "office", "crew_lead", "crew", "sub", "homeowner"],"document_kind": ["contract", "estimate", "change_order", "invoice", "bid"],"file_audience": ["staff", "job_team", "job_shared_homeowner", "named_users", "office"],"job_role": ["crew_lead", "crew", "sub", "homeowner"],"user_status": ["active", "disabled"]
+            "app_role": ["owner", "office", "crew_lead", "crew", "sub", "homeowner"],"document_kind": ["contract", "estimate", "change_order", "invoice", "bid"],"file_audience": ["staff", "job_team", "job_shared_homeowner", "named_users", "office", "message"],"job_role": ["crew_lead", "crew", "sub", "homeowner"],"user_status": ["active", "disabled"]
           }
         }
 } as const
