@@ -1,7 +1,8 @@
 import type { AppRole } from "./auth/roles";
 
-/** Every notification kind the database can raise (0018 adds the org-staff job and trade partner kinds, 0025–0027 the lead kinds, 0035 the estimate kinds, 0037 staff_added, 0038 the proposal kinds, 0044 the contract kinds, 0049 the invoice kinds, 0050 and 0051 the payment kinds, 0053 and 0054 the quick job kinds), with who can receive it. The homeowner's invoice_sent (0049) and payment_confirmed (0050) aren't here: they always show, and their email is the invoice email or the receipt, so a switch would do nothing. */
+/** Every notification kind the database can raise (0018 adds the org-staff job and trade partner kinds, 0025–0027 the lead kinds, 0035 the estimate kinds, 0037 staff_added, 0038 the proposal kinds, 0044 the contract kinds, 0049 the invoice kinds, 0050 and 0051 the payment kinds, 0053 and 0054 the quick job kinds, 0058 message), with who can receive it. The homeowner's invoice_sent (0049) and payment_confirmed (0050) aren't here: they always show, and their email is the invoice email or the receipt, so a switch would do nothing. */
 export const NOTIFICATION_KINDS = [
+  { kind: "message", label: "When I get a message", roles: ["owner", "office", "crew_lead", "crew", "sub", "homeowner"] },
   { kind: "job_assigned", label: "When I'm added to a job", roles: ["crew_lead", "crew", "sub", "homeowner"] },
   { kind: "quick_job_moved", label: "When a quick job I'm going to changes time", roles: ["crew_lead", "crew"] },
   { kind: "quick_job_called_off", label: "When a quick job I'm going to is called off", roles: ["crew_lead", "crew"] },

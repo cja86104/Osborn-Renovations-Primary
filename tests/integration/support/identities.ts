@@ -4,6 +4,7 @@ import type { AppRole } from "~/lib/auth/roles";
 import type { Database } from "~/lib/database.types";
 import { adminClient, type TestClient } from "./clients";
 import { getTestEnv } from "./env";
+import { removeConversationsOf } from "./messages";
 
 export type TestIdentity = { id: string; email: string; password: string; role: AppRole };
 
@@ -235,6 +236,8 @@ export async function disposeIdentities(): Promise<void> {
     const { error } = await admin.from("outbound_operations").delete().in("recipient", emails);
     if (error !== null) fail("disposeIdentities queued emails", error);
   }
+  // Before the jobs and people they are about: both are kept while a conversation holds them (0056).
+  await removeConversationsOf({ jobs: createdJobs, people: createdUsers });
   await removeNotificationsAbout([...createdJobs, ...createdSubCompanies, ...createdUsers]);
   if (createdJobs.length > 0) {
     const ids = createdJobs.splice(0);

@@ -170,6 +170,7 @@ describe("notificationDefaultsSchema", () => {
       job_assigned: { inApp: true, email: false },
       invitation_accepted: { inApp: true, email: true },
       // Kinds left unticked on the form are saved as off, like any unticked box.
+      message: { inApp: false, email: false },
       job_created: { inApp: false, email: false },
       trade_partner_added: { inApp: false, email: false },
       trade_partner_removed: { inApp: false, email: false },

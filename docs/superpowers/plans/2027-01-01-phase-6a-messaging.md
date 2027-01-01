@@ -103,8 +103,17 @@
 - `message_alert_still_due(p_key text) returns boolean` (service role), asked by `deliverDue` just before sending; no longer due is withdrawn, as homeowner messages are. `renderMessageAlertEmail(...)`: the mockup's two emails.
 - The cron runs `queue_message_alerts` as its own `step` before `deliverDue`.
 
-- [ ] **Step 1: Failing tests.** Isolated: one test per row of spec §9's table, and `read by John, the office isn't emailed`, `For John: read by the office but not answered, John still is`, `no active office person, or none taking these emails: the owners`, `nothing before 10 minutes`, `one email until they read it, then one again`, `switching homeowner emails on sends nothing old`, `unsent, read or off the job before it leaves: withdrawn`, `ten messages are one notification, and its count is right`, `the queue holds no words, file name or channel name` (searched in the stored JSON for the test's own unique words). Unit: `the email says who and which job and never the words`, `a private channel's email names nobody and nothing`, `the link is built from PUBLIC_ORIGIN`.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** with Tasks 1 and 2 → PASS; checks → exit 0. Stop for Chris: apply, `db:types`, `db:test`.
+- [x] **Step 1: Failing tests.** Isolated: one test per row of spec §9's table, and `read by John, the office isn't emailed`, `For John: read by the office but not answered, John still is`, `no active office person, or none taking these emails: the owners`, `nothing before 10 minutes`, `one email until they read it, then one again`, `switching homeowner emails on sends nothing old`, `unsent, read or off the job before it leaves: withdrawn`, `ten messages are one notification, and its count is right`, `the queue holds no words, file name or channel name` (searched in the stored JSON for the test's own unique words). Unit: `the email says who and which job and never the words`, `a private channel's email names nobody and nothing`, `the link is built from PUBLIC_ORIGIN`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** with Tasks 1 and 2 → PASS; checks → exit 0. Stop for Chris: apply, `db:types`, `db:test`.
+
+**Built 1 Jan 2027, as the plan has it, with these details:**
+- The cron looks at each message once, when it is 10 minutes old (`conversations.considered_seq`). That is why nothing missed while homeowner emails are off goes out later.
+- Who was emailed about what is in `message_alerts`, which nobody signed in can read; `conversation_reads.alerted_seq` is dropped. The queue's key is `message:<alert id>`, and a private channel's email has no writer, no job and a link to the list, since every owner can read the queue. An owner could still see that someone was emailed about a message, and when.
+- An earlier email holds back the next only while it went out (or is about to) and something in it is still unread (`message_alert_stands`). One withdrawn, or whose message was unsent, doesn't.
+- For the office, someone there reading or answering settles it, so an office person who never opens a conversation a colleague handles is still emailed about the next message.
+- Nobody is emailed about what was said before they were put on the job or in the channel.
+- Notifications follow the messages by trigger (`message_news`), so `send_message` didn't change. The office sees a trade partner's by company name. Writing in a conversation marks its notification read.
+- `message_alert_due` answers one line (newest, how many, since when, who) rather than only the newest.
 
 ### Task 4: The server side and uploads
 
@@ -118,8 +127,15 @@
 - `unsendMessage(ctx, id)` then removes the stored files; what it can't remove the cron does. `sweepUnsentMessageFiles(admin, now)`: `message` files in no message for over 24 hours, objects first, then rows.
 - Test clean-up: conversations, their messages, files, notifications and queued emails go before the job and its people, in `disposeIdentities` and `test:clean-leftovers`.
 
-- [ ] **Step 1: Failing tests.** Unit: `a page with an unknown field is refused`, `a photo alone previews as "2 photos", a PDF by "PDF", never its name in a notification`, `bytes that don't match are refused and removed`, `a PDF named .jpg is refused`, `a failure part-way leaves nothing ready`, `the sweep takes unsent files over a day old and never one in a message`. Integration: `a homeowner and a trade partner upload, send and open a photo`, `office can't open a private channel's photo by its link`.
-- [ ] **Step 2: Run** the unit tests → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; checks → exit 0. Stop for Chris: `npm run db:test`.
+- [x] **Step 1: Failing tests.** Unit: `a page with an unknown field is refused`, `a photo alone previews as "2 photos", a PDF by "PDF", never its name in a notification`, `bytes that don't match are refused and removed`, `a PDF named .jpg is refused`, `a failure part-way leaves nothing ready`, `the sweep takes unsent files over a day old and never one in a message`. Integration: `a homeowner and a trade partner upload, send and open a photo`, `office can't open a private channel's photo by its link`.
+- [x] **Step 2: Run** the unit tests → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; checks → exit 0. Stop for Chris: `npm run db:test`.
+
+**Built 1 Jan 2027, as the plan has it, with these details:**
+- A PDF's size (`MessageFile.bytes`, drawn in the locked `Partner` mockup) isn't in `conversation_page`; the server reads it from `files` as the person looking.
+- `POST /api/messages/files` also takes `{ remove: fileId }`, for a file taken off before sending (`discardMessageUpload`): Postgres counts up to 60 waiting files a person and tells them to take some off.
+- Removing files lets go of them first (`removeMessageFiles`), so the clean-up and a send at the same moment can't leave a message without its file's record.
+- `answerInJson` (`app/lib/message-answers.server.ts`) is every address's way out: signed out is a 401 `{ signedOut: true }`, never a sign-in page; a failure is logged by its kind only.
+- `titleOf(conversation, viewer)` and `peopleLine(conversation, viewer)` take who is looking; the office sees people, everyone else their job.
 
 ### Task 5: The conversation, for crew, trade partners and homeowners
 

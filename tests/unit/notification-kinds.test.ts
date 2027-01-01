@@ -5,6 +5,7 @@ describe("notification kinds", () => {
   it("lists every kind the database raises, with who receives it", () => {
     const byKind = Object.fromEntries(NOTIFICATION_KINDS.map((k) => [k.kind, [...k.roles]]));
     expect(byKind).toMatchObject({
+      message: ["owner", "office", "crew_lead", "crew", "sub", "homeowner"],
       job_assigned: ["crew_lead", "crew", "sub", "homeowner"],
       quick_job_moved: ["crew_lead", "crew"],
       quick_job_called_off: ["crew_lead", "crew"],
@@ -47,6 +48,7 @@ describe("notification kinds", () => {
 
   it("labels the estimate kinds for the notification settings", () => {
     const labels = Object.fromEntries(NOTIFICATION_KINDS.map((k) => [k.kind, k.label]));
+    expect(labels.message).toBe("When I get a message");
     expect(labels.estimate_started).toBe("When an estimate is started");
     expect(labels.estimate_version_saved).toBe("When someone saves a version of my lead's estimate");
     expect(labels.staff_added).toBe("When staff are added");

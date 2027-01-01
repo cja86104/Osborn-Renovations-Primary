@@ -2,6 +2,7 @@ import { data } from "react-router";
 import { executeWaitingContracts, sweepUnsentContractPdfs } from "~/lib/contracts.server";
 import { getServerEnv } from "~/lib/env.server";
 import { sweepAbandonedLeadUploads } from "~/lib/files/direct-upload.server";
+import { sweepUnsentMessageFiles } from "~/lib/files/message-upload.server";
 import { raiseDueInvoices, raiseOverdueInvoices, sendWaitingInvoices, sweepUnsentInvoicePdfs } from "~/lib/invoices.server";
 import { sweepUnsentProposals } from "~/lib/proposals.server";
 import { deliverDue } from "~/lib/outbound/queue.server";
@@ -24,9 +25,9 @@ async function step<T>(what: string, run: () => Promise<T>): Promise<T | { error
 
 /**
  * Vercel Cron (every 5 minutes): raises lead reminders and queues due homeowner messages (0027), removes lead photo
- * uploads abandoned for more than a day (deep review), proposal and contract PDFs that never went out and pay left on
+ * uploads abandoned for more than a day (deep review), message files never sent in a day (0056), proposal and contract PDFs that never went out and pay left on
  * expired invitations (0037), finishes contracts whose last signature is in (0044), asks Stripe about payments past
- * their time (0050), makes the invoices that are due, sends the automatic ones and reports the overdue ones (0049), then sends queued email. Requires Authorization: Bearer
+ * their time (0050), makes the invoices that are due, sends the automatic ones and reports the overdue ones (0049), queues alerts about messages nobody has read (0058), then sends queued email. Requires Authorization: Bearer
  * CRON_SECRET. A failed sweep is reported and never holds up delivery.
  */
 export async function loader({ request }: Route.LoaderArgs) {
@@ -80,6 +81,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     overdue: await step("Reporting overdue invoices", () => raiseOverdueInvoices(admin)),
     unsentPdfsRemoved: await step("Unsent invoice PDF sweep", () => sweepUnsentInvoicePdfs(admin, new Date())),
   };
+  const messageAlerts = await step("Queueing message alerts", async () => {
+    const queued = await admin.rpc("queue_message_alerts");
+    if (queued.error !== null) throw new Error(queued.error.message);
+    return { queued: queued.data };
+  });
+  const unsentMessageFiles = await step("Unsent message file sweep", async () => ({ removed: await sweepUnsentMessageFiles(admin, new Date()) }));
   const summary = await deliverDue(admin, { limit: 50, leaseSeconds: 120, publicOrigin: env.PUBLIC_ORIGIN }, resendTransportFromEnv());
   return data(
     {
@@ -92,6 +99,8 @@ export async function loader({ request }: Route.LoaderArgs) {
       unsentContractPdfs,
       payments,
       invoices,
+      messageAlerts,
+      unsentMessageFiles,
       expiredInvitationPay: expiredPay.error === null ? expiredPay.data : { error: expiredPay.error.message },
     },
     { headers: { "Cache-Control": "no-store" } },

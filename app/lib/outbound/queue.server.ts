@@ -9,6 +9,7 @@ import {
   renderInvoiceEmail,
   renderPaymentFailedEmail,
   renderPaymentReceivedEmail,
+  renderMessageAlertEmail,
   renderRefundEmail,
   renderNotificationEmail,
   renderProposalEmail,
@@ -120,6 +121,18 @@ const paymentPayload = z.object({
 const refundPayload = paymentPayload.omit({ balanceCents: true });
 const receiptPayload = paymentPayload.extend({ receivedOn: z.iso.date() });
 
+/** An alert about messages (0058): who and how many, a path, and never the words. Strict, so a field that held them is refused. */
+const messageAlertPayload = z.strictObject({
+  companyName: z.string().min(1),
+  recipientName: z.string().min(1),
+  author: z.string().nullable(),
+  jobName: z.string().nullable(),
+  count: z.int().positive(),
+  since: z.iso.datetime({ offset: true }),
+  timezone: z.string().min(1),
+  linkPath: z.string(),
+});
+
 /** The full link for a notification path on this installation (unsafe or missing paths go home). */
 export function notificationLink(publicOrigin: string, linkPath: string | null): string {
   return `${new URL(publicOrigin).origin}${safeRedirectPath(linkPath, NOTIFICATION_HOME)}`;
@@ -175,6 +188,10 @@ export function renderQueuedEmail(template: string, payload: unknown, publicOrig
       body: n.body,
       url: notificationLink(publicOrigin, n.linkPath),
     });
+  }
+  if (template === "message_alert") {
+    const { since, linkPath, ...a } = messageAlertPayload.parse(payload);
+    return renderMessageAlertEmail({ ...a, since: new Date(since), url: notificationLink(publicOrigin, linkPath) });
   }
   if (template === "visit_confirmation") return renderVisitConfirmationEmail(visitPayload.parse(payload));
   if (template === "visit_reminder") return renderVisitReminderEmail(visitPayload.parse(payload));
@@ -242,6 +259,15 @@ export type DeliverySummary = { sent: number; failed: number; deferred: number; 
 /** Homeowner messages (0027, 0038, 0044, 0049–0051): checked again just before sending, since their reason can go away. */
 export const HOMEOWNER_TEMPLATES: readonly string[] = ["visit_confirmation", "visit_reminder", "proposal_nudge", "proposal", "contract_signing", "contract_executed", "invoice", "payment_received", "payment_failed", "refund"];
 
+/** Whether an email's reason still stands, for the templates whose reason can go away; true for the rest. */
+async function stillDue(admin: AppSupabaseClient, template: string, key: string): Promise<boolean> {
+  const check = HOMEOWNER_TEMPLATES.includes(template) ? "homeowner_message_still_due" : template === "message_alert" ? "message_alert_still_due" : null;
+  if (check === null) return true;
+  const { data, error } = await admin.rpc(check, { p_key: key });
+  if (error !== null) throw error;
+  return data;
+}
+
 /**
  * Leases due operations (optionally only those whose key starts with keyPrefix), sends them with links on
  * `publicOrigin` (this installation's PUBLIC_ORIGIN), and records
@@ -273,20 +299,16 @@ export async function deliverDue(
     const executed = op.template === "contract_executed" ? contractExecutedPayload.safeParse(op.payload) : null;
     const deliveryId = executed?.success === true ? executed.data.delivery : null;
     try {
-      if (HOMEOWNER_TEMPLATES.includes(op.template)) {
-        // Switched off, visit cancelled or moved, lead lost, or the day passed (final review #2): never sent.
-        const due = await admin.rpc("homeowner_message_still_due", { p_key: op.operation_key });
-        if (due.error !== null) throw due.error;
-        if (!due.data) {
-          const withdrawn = await admin
-            .from("outbound_operations")
-            .update({ status: "failed", payload: null, lease_until: null, last_error: "Withdrawn: no longer due" })
-            .eq("id", op.id)
-            .select("id");
-          if (withdrawn.error !== null) throw withdrawn.error;
-          if (recorded(op, withdrawn.data, "withdrawn")) summary.withdrawn += 1;
-          continue;
-        }
+      // Switched off, visit cancelled or moved, lead lost, the day passed (final review #2), or a message read: never sent.
+      if (!(await stillDue(admin, op.template, op.operation_key))) {
+        const withdrawn = await admin
+          .from("outbound_operations")
+          .update({ status: "failed", payload: null, lease_until: null, last_error: "Withdrawn: no longer due" })
+          .eq("id", op.id)
+          .select("id");
+        if (withdrawn.error !== null) throw withdrawn.error;
+        if (recorded(op, withdrawn.data, "withdrawn")) summary.withdrawn += 1;
+        continue;
       }
       const message =
         op.template === "contract_executed"

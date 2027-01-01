@@ -442,3 +442,32 @@ export function renderRefundEmail(data: RefundEmailData, publicOrigin: string): 
     note: "It doesn't make this amount due again. Call the office if you didn't expect it.",
   });
 }
+
+/** Who wrote, how many and which job; `author` and `jobName` are null for a private channel, which the email never mentions. */
+export type MessageAlertEmailData = {
+  companyName: string;
+  recipientName: string;
+  author: string | null;
+  jobName: string | null;
+  count: number;
+  since: Date;
+  timezone: string;
+  url: string;
+};
+
+/** A message nobody has read for 10 minutes (Phase 6A Task 3). Never the message's words. */
+export function renderMessageAlertEmail(data: MessageAlertEmailData): RenderedEmail {
+  const one = data.count === 1;
+  const how = one ? "a message" : `${String(data.count)} messages`;
+  const news = data.author !== null ? `${data.author} sent you ${how}` : `you have ${one ? "a new message" : `${String(data.count)} new messages`}`;
+  const time = new Intl.DateTimeFormat("en-US", { timeZone: data.timezone, hour: "numeric", minute: "2-digit" }).format(data.since);
+  return buttonMessage({
+    subject: `${data.companyName}: ${news}`,
+    companyName: data.companyName,
+    recipientName: data.recipientName,
+    paragraph: `${news.charAt(0).toUpperCase()}${news.slice(1)}${data.jobName === null ? "" : ` about ${data.jobName}`}. ${one ? "It has" : "They have"} been waiting since ${time}.`,
+    button: data.author === null ? "Open Messages" : "Read and reply",
+    url: data.url,
+    note: "You can choose which updates you get by email in your account.",
+  });
+}

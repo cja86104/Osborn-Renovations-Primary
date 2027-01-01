@@ -21,8 +21,8 @@ const SIGNED_IN = [
   "job_conversations", "mark_conversation_read", "message_targets", "my_conversations", "remove_from_channel", "send_message", "start_message_upload", "unsend_message",
 ];
 /** Only other functions run these. */
-const INTERNAL = ["conversation_answered_to", "conversation_candidates", "conversation_closed", "conversation_head", "conversation_needs_answer", "conversation_reader", "conversation_readers", "conversation_rights", "conversation_row", "lock_my_message", "message_body", "refuse_message_change", "require_channel_owner", "unread_messages"];
-const TABLES = ["conversation_members", "conversation_reads", "conversations", "message_files", "messages"];
+const INTERNAL = ["conversation_answered_to", "conversation_candidates", "conversation_closed", "conversation_head", "conversation_needs_answer", "conversation_reader", "conversation_readers", "conversation_rights", "conversation_row", "lock_my_message", "drop_message_notices", "drop_notices_off_job", "drop_notices_out_of_channel", "message_alert_address", "message_alert_due", "message_alert_since", "message_alert_stands", "message_alert_still_due", "message_body", "message_link", "message_news", "notify_conversation", "queue_message_alerts", "refuse_message_change", "require_channel_owner", "unread_messages"];
+const TABLES = ["conversation_members", "conversation_reads", "conversations", "message_alerts", "message_files", "messages"];
 
 describe("what the message migrations made", () => {
   it("every function is listed, visitors run none, and signed-in people only the ones that check who they are", async () => {
@@ -30,7 +30,7 @@ describe("what the message migrations made", () => {
       `select p.proname as name, has_function_privilege('anon', p.oid, 'execute') as anon, has_function_privilege('authenticated', p.oid, 'execute') as signed_in,
               coalesce(p.proconfig::text, '') like '%search_path=%' as fixed_path
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-       where n.nspname = 'public' and p.proname ~ '(message|conversation|channel|needs_answer|inbox)'
+       where n.nspname = 'public' and p.proname ~ '(message|conversation|channel|needs_answer|inbox|notices)'
          and p.proname not in ('homeowner_message_still_due', 'notification_channel_enabled', 'queue_homeowner_message', 'visit_message_details')
        order by 1`,
     );

@@ -1,4 +1,7 @@
-/** Browser side of a lead or check photo upload (Phase 2 spec §8): shrink, hash, sign, upload straight to storage, finish. */
+/**
+ * Browser side of a lead or check photo upload (Phase 2 spec §8): shrink, hash, sign, upload straight to storage, finish.
+ * A message's photos are shrunk and hashed the same way (Phase 6A).
+ */
 
 const MAX_EDGE = 2400;
 
@@ -21,7 +24,7 @@ export async function resizeForUpload(file: File, maxEdge = MAX_EDGE): Promise<B
   return canvas.convertToBlob({ type: "image/jpeg", quality: 0.85 });
 }
 
-async function sha256Hex(blob: Blob): Promise<string> {
+export async function sha256Hex(blob: Blob): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

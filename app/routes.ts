@@ -83,6 +83,11 @@ export default [
   route("api/leads/match", "routes/api.leads.match.ts"),
   // What Take payment asks every few seconds, and where it sends a total.
   route("api/quick-jobs/:jobId", "routes/api.quick-jobs.$jobId.ts"),
+  // An open conversation asks these itself, not through the router (Phase 6A).
+  route("api/messages/send", "routes/api.messages.send.ts"),
+  route("api/messages/files", "routes/api.messages.files.ts"),
+  route("api/messages/unread", "routes/api.messages.unread.ts"),
+  route("api/messages/:conversationId", "routes/api.messages.$conversationId.ts"),
   route("api/cron/outbound", "routes/api.cron.outbound.ts"),
   // Stripe's messages about online payments (Phase 5A); the address is set in Stripe's dashboard.
   route("api/stripe/webhook", "routes/api.stripe.webhook.ts"),

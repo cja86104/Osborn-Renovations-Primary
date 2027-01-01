@@ -312,6 +312,8 @@ describe("with years of messages", () => {
   it("everything waiting is there, the rest come 100 at a time with none missed or repeated, and no list takes long", async () => {
     const k = await m.jobPeople();
     const db = database().admin;
+    // No triggers while the past is written: each message would notify everyone.
+    await db.query("set session_replication_role = replica");
     await db.query("insert into public.jobs (name) select 'Old job ' || n from generate_series(1, 600) n");
     await db.query("insert into public.conversations (kind, job_id, last_seq) select x, j.id, 20 from public.jobs j, unnest(array['team', 'homeowner']) x where j.name like 'Old job %'");
     await db.query(
@@ -323,6 +325,7 @@ describe("with years of messages", () => {
     const old = (await db.query<{ id: string }>("select c.id from public.conversations c join public.jobs j on j.id = c.job_id where j.name = 'Old job 300' and c.kind = 'team'")).rows[0]?.id;
     await db.query("insert into public.messages (id, conversation_id, seq, author_name, from_office, body, sent_at) values (gen_random_uuid(), $1, 21, 'Someone', false, 'Hello?', now() - interval '3 years')", [old]);
     await db.query("update public.conversations set last_seq = 21 where id = $1", [old]);
+    await db.query("set session_replication_role = origin");
     await db.query("analyze");
 
     const first = await m.inboxPage(k.office);

@@ -140,6 +140,22 @@ describe("outbound queue", () => {
     }
   });
 
+  it("an email about a message that is no longer unread is withdrawn, never sent (Phase 6A Task 3)", async () => {
+    // No such alert: message_alert_still_due says no.
+    const key = `message:${crypto.randomUUID()}`;
+    const payload = { companyName: "Test Company", recipientName: "Ray", author: null, jobName: null, count: 1, since: new Date().toISOString(), timezone: "America/New_York", linkPath: "/field/messages" };
+    const inserted = await adminClient().from("outbound_operations").insert({ operation_key: key, channel: "email", recipient: "withdrawn@example.test", template: "message_alert", payload }).select("id");
+    expect(inserted.error).toBeNull();
+    try {
+      const transport = recordingTransport();
+      const result = await deliverDue(adminClient(), { limit: 10, leaseSeconds: 60, keyPrefix: key, publicOrigin: ORIGIN }, transport);
+      expect(result.withdrawn).toBe(1);
+      expect(transport.sent).toHaveLength(0);
+    } finally {
+      await adminClient().from("outbound_operations").delete().eq("operation_key", key);
+    }
+  });
+
   it("a row that disappears while its email is out is reported, not counted as sent (deep review)", async () => {
     const key = `${prefix}vanished`;
     await enqueueEmail(adminClient(), { operationKey: key, to: "r@example.test", template: "invitation", data });

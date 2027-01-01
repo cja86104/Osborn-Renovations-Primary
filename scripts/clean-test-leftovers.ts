@@ -5,6 +5,8 @@
 // go through delete_customer in a short-lived owner session made for the purpose and removed again. A job holds its
 // contract (0044), so the contracts of those jobs go first, with their invoices (0049) and payments (0050), signing requests, deliveries,
 // PDFs, notifications and queued email, and so does a quick job's total (0053); then contract template versions the test users saved.
+// A job and a person are kept while a conversation holds them (0056), so those go first too, with their messages, files,
+// notifications and queued alerts: every one on those jobs, with one of those people, or a channel one of them made.
 // Run it only while no test suite is running, or it removes that run's users mid-test.
 //   npm run test:clean-leftovers -- --dry-run   list what would be removed
 //   npm run test:clean-leftovers                remove it
@@ -83,18 +85,36 @@ const revisionIds = revisions.map((r) => r.id);
 const invoices = jobs.length === 0 ? [] : (must("read invoices", await admin.from("invoices").select("id, pdf_file_id").in("job_id", jobs)) ?? []);
 const contractPdfs = [...revisions.flatMap((r) => [r.sent_pdf_file_id, r.executed_pdf_file_id]), ...invoices.map((i) => i.pdf_file_id)].filter((id) => id !== null).filter((id) => !files.some((f) => f.id === id));
 if (contractPdfs.length > 0) files.push(...(must("read contract PDFs", await admin.from("files").select("id, bucket, path").in("id", contractPdfs)) ?? []));
+// What those people wrote or were written, and files they never sent.
+const conversations = [
+  ...new Set(
+    [
+      ...(jobs.length === 0 ? [] : (must("read jobs' conversations", await admin.from("conversations").select("id").in("job_id", jobs)) ?? [])),
+      ...(must("read people's conversations", await admin.from("conversations").select("id").in("person_id", users)) ?? []),
+      ...(must("read channels", await admin.from("conversations").select("id").eq("kind", "private").in("created_by", users)) ?? []),
+    ].map((c) => c.id),
+  ),
+];
+if (conversations.length > 0) {
+  const sentFiles = must("read message files", await admin.from("message_files").select("file_id, messages!inner(conversation_id)").in("messages.conversation_id", conversations)) ?? [];
+  const sentIds = sentFiles.map((f) => f.file_id);
+  if (sentIds.length > 0) {
+    const stored = must("read stored message files", await admin.from("files").select("id, bucket, path").or(`id.in.(${sentIds.join(",")}),derivative_of.in.(${sentIds.join(",")})`)) ?? [];
+    files.push(...stored.filter((f) => !files.some((known) => known.id === f.id)));
+  }
+}
 const templates = must("read contract templates", await admin.from("contract_template_versions").select("number").in("saved_by", users)) ?? [];
 
 console.log(
-  `${String(users.length)} test user(s), ${String(files.length)} file(s), ${String(jobs.length)} job(s), ${String(queued.length)} queued email(s), ${String(customers.length)} test customer(s) with their leads and estimates, ${String(contracts.length)} contract(s), ${String(invoices.length)} invoice(s), ${String(templates.length)} contract template version(s).`,
+  `${String(users.length)} test user(s), ${String(files.length)} file(s), ${String(jobs.length)} job(s), ${String(queued.length)} queued email(s), ${String(customers.length)} test customer(s) with their leads and estimates, ${String(contracts.length)} contract(s), ${String(conversations.length)} conversation(s), ${String(invoices.length)} invoice(s), ${String(templates.length)} contract template version(s).`,
 );
 if (logoAffected) console.log("One of these files is the current company logo; removing it clears the logo.");
 if (dryRun) process.exit(0);
 
-// Contract and invoice events notify every active owner and office, real people included.
-const about = [...contracts, ...invoices.map((i) => i.id)];
+// Contract, invoice and message events notify every active owner and office, real people included.
+const about = [...contracts, ...invoices.map((i) => i.id), ...conversations];
 if (about.length > 0) {
-  const told = must("read contract and invoice notifications", await admin.from("notifications").select("id").in("entity_id", about)) ?? [];
+  const told = must("read notifications about them", await admin.from("notifications").select("id").in("entity_id", about)) ?? [];
   if (told.length > 0) {
     must("delete emails about them", await admin.from("outbound_operations").delete().in("operation_key", told.map((n) => `notification:${n.id}`)));
     must("delete the notifications", await admin.from("notifications").delete().in("id", told.map((n) => n.id)));
@@ -141,6 +161,13 @@ for (const [bucket, paths] of byBucket) {
 if (files.length > 0) {
   const deleted = must("delete files", await admin.from("files").delete().in("id", files.map((f) => f.id)).select("id")) ?? [];
   console.log(`Removed ${String(deleted.length)} file record(s).`);
+}
+if (conversations.length > 0) {
+  const alerts = must("read message alerts", await admin.from("message_alerts").select("id").in("conversation_id", conversations)) ?? [];
+  if (alerts.length > 0) must("delete queued message alerts", await admin.from("outbound_operations").delete().in("operation_key", alerts.map((a) => `message:${a.id}`)));
+  must("delete messages", await admin.from("messages").delete().in("conversation_id", conversations));
+  const deleted = must("delete conversations", await admin.from("conversations").delete().in("id", conversations).select("id")) ?? [];
+  console.log(`Removed ${String(deleted.length)} conversation(s).`);
 }
 if (jobs.length > 0) {
   must("delete quick jobs", await admin.from("quick_jobs").delete().in("job_id", jobs));

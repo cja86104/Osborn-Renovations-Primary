@@ -305,14 +305,14 @@ isOneToOne: false
                   ]
                 },"conversation_reads": {
                   Row: {
-                    "alerted_seq": number,"conversation_id": string,"read_seq": number,"user_id": string
+                    "conversation_id": string,"read_seq": number,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "alerted_seq"?: number,"conversation_id": string,"read_seq"?: number,"user_id": string
+                    "conversation_id": string,"read_seq"?: number,"user_id": string
                   }
                   Update: {
-                    "alerted_seq"?: number,"conversation_id"?: string,"read_seq"?: number,"user_id"?: string
+                    "conversation_id"?: string,"read_seq"?: number,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -331,14 +331,14 @@ isOneToOne: false
                   ]
                 },"conversations": {
                   Row: {
-                    "cleared_seq": number,"closed_at": string | null,"closed_by": string | null,"created_at": string,"created_by": string | null,"id": string,"job_id": string | null,"kind": string,"last_seq": number,"name": string | null,"person_id": string | null,"sub_company_id": string | null,"version": number
+                    "cleared_seq": number,"closed_at": string | null,"closed_by": string | null,"considered_seq": number,"created_at": string,"created_by": string | null,"id": string,"job_id": string | null,"kind": string,"last_seq": number,"name": string | null,"person_id": string | null,"sub_company_id": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "cleared_seq"?: number,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"job_id"?: string | null,"kind": string,"last_seq"?: number,"name"?: string | null,"person_id"?: string | null,"sub_company_id"?: string | null,"version"?: number
+                    "cleared_seq"?: number,"closed_at"?: string | null,"closed_by"?: string | null,"considered_seq"?: number,"created_at"?: string,"created_by"?: string | null,"id"?: string,"job_id"?: string | null,"kind": string,"last_seq"?: number,"name"?: string | null,"person_id"?: string | null,"sub_company_id"?: string | null,"version"?: number
                   }
                   Update: {
-                    "cleared_seq"?: number,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"job_id"?: string | null,"kind"?: string,"last_seq"?: number,"name"?: string | null,"person_id"?: string | null,"sub_company_id"?: string | null,"version"?: number
+                    "cleared_seq"?: number,"closed_at"?: string | null,"closed_by"?: string | null,"considered_seq"?: number,"created_at"?: string,"created_by"?: string | null,"id"?: string,"job_id"?: string | null,"kind"?: string,"last_seq"?: number,"name"?: string | null,"person_id"?: string | null,"sub_company_id"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -958,6 +958,32 @@ isOneToOne: false
       columns: ["referred_by_customer_id"]
 isOneToOne: false
       referencedRelation: "customers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"message_alerts": {
+                  Row: {
+                    "conversation_id": string,"created_at": string,"id": string,"seq": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "conversation_id": string,"created_at"?: string,"id"?: string,"seq": number,"user_id": string
+                  }
+                  Update: {
+                    "conversation_id"?: string,"created_at"?: string,"id"?: string,"seq"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "message_alerts_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "message_alerts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -1750,6 +1776,9 @@ isOneToOne: false
 "discard_proposal":
 { Args: { "p_proposal": string }; Returns: undefined
                            },
+"drop_message_notices":
+{ Args: { "p_user": string }; Returns: undefined
+                           },
 "edit_message":
 { Args: { "p_body": string,"p_id": string }; Returns: Json
                            },
@@ -2120,8 +2149,28 @@ isOneToOne: false
 "mark_conversation_read":
 { Args: { "p_conversation": string,"p_seq": number }; Returns: undefined
                            },
+"message_alert_address":
+{ Args: { "p_user": string }; Returns: string
+                           },
+"message_alert_due":
+{ Args: { "p_after": number,"p_conversation": string,"p_upto": number,"p_user": string }; Returns: {
+              "author": string,"how_many": number,"newest": number,"since": string
+            }[]
+                           },
+"message_alert_since":
+{ Args: { "p_conversation": string,"p_user": string }; Returns: string
+                           },
+"message_alert_stands":
+{ Args: { "p_conversation": string,"p_user": string }; Returns: boolean
+                           },
+"message_alert_still_due":
+{ Args: { "p_key": string }; Returns: boolean
+                           },
 "message_body":
 { Args: { "p_body": string,"p_has_files": boolean }; Returns: string
+                           },
+"message_link":
+{ Args: { "p_conversation": string,"p_role": Database["public"]['Enums']["app_role"] }; Returns: string
                            },
 "message_targets":
 { Args: { "p_job": string }; Returns: Json
@@ -2214,6 +2263,9 @@ isOneToOne: false
                            },
 "notify_contract_staff":
 { Args: { "p_contract": string,"p_job": string,"p_kind": string,"p_title": string,"p_with_office": boolean }; Returns: undefined
+                           },
+"notify_conversation":
+{ Args: { "p_conversation": string,"p_writer": string }; Returns: undefined
                            },
 "notify_in_app":
 { Args: { "p_entity": string,"p_entity_type": string,"p_kind": string,"p_link": string,"p_recipient": string,"p_title": string }; Returns: undefined
@@ -2323,6 +2375,9 @@ isOneToOne: false
 "queue_invoice_emails":
 { Args: { "p_invoice": string }; Returns: number
                            },
+"queue_message_alerts":
+{ Args: { "p_now"?: string }; Returns: number
+                           },
 "queue_payment_emails":
 { Args: { "p_payment": string,"p_template": string }; Returns: undefined
                            },
@@ -2414,6 +2469,7 @@ isOneToOne: false
               "cleared_seq": number,
 "closed_at": string | null,
 "closed_by": string | null,
+"considered_seq": number,
 "created_at": string,
 "created_by": string | null,
 "id": string,
