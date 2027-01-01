@@ -183,8 +183,10 @@ It matches `Main`, `InboxPhone`, `ThreadPhone` and `Office`. The screen says who
 
 It matches `Channels`. Adding someone asks first and says what they will see.
 
-- [ ] **Step 1: Failing e2e tests:** `an owner makes one, and the people in it write to each other`, `office not in it see nothing in the inbox, the filter, or at its address`, `adding someone warns first, then they see what was said`, `removing someone while they have it open`, `the last owner has no Remove`, `closed: read, not written`, `crew and a trade partner find theirs in Messages`.
-- [ ] **Step 2: Implement.** **Step 3:** checks → exit 0. Stop for Chris: `npx playwright test tests/e2e/messages-channels.spec.ts tests/e2e/messages-office.spec.ts`.
+- [x] **Step 1: Failing e2e tests:** `an owner makes one, and the people in it write to each other`, `office not in it see nothing in the inbox, the filter, or at its address`, `adding someone warns first, then they see what was said`, `removing someone while they have it open`, `the last owner has no Remove`, `closed: read, not written`, `crew and a trade partner find theirs in Messages`.
+- [x] **Step 2: Implement.** **Step 3:** checks → exit 0. Stop for Chris: `npx playwright test tests/e2e/messages-channels.spec.ts tests/e2e/messages-office.spec.ts`.
+
+**Built 1 Jan 2027.** Two routes of their own, `office.messages.channel.tsx` and `office.messages.$where.people.tsx`, rather than more in `office.messages.$where.tsx`. Not drawn, added here: closing asks first (there is no way back), and an owner can leave once there is another.
 
 ### Task 8: Permission proof, docs and sign-off
 

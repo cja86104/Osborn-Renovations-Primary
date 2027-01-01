@@ -26,7 +26,12 @@ export default [
     route("jobs/:jobId/pay", "routes/office.jobs.$jobId.pay.tsx"),
     route("money", "routes/office.money.tsx"),
     // The list stays beside an open conversation on a desktop (Phase 6A).
-    route("messages", "routes/office.messages.tsx", [index("routes/office.messages._index.tsx"), route(":where", "routes/office.messages.$where.tsx")]),
+    route("messages", "routes/office.messages.tsx", [
+      index("routes/office.messages._index.tsx"),
+      route("channel", "routes/office.messages.channel.tsx"),
+      route(":where", "routes/office.messages.$where.tsx"),
+      route(":where/people", "routes/office.messages.$where.people.tsx"),
+    ]),
     route("leads", "routes/office.leads.tsx"),
     route("leads/new", "routes/office.leads.new.tsx"),
     route("leads/:leadId", "routes/office.leads.$leadId.tsx"),

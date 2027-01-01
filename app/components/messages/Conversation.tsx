@@ -36,6 +36,8 @@ type Props = {
   draftKey: string;
   /** For the office: whether its newest message is already answered, so No reply needed has nothing to do. */
   answered?: (conversation: string, newest: Message) => boolean;
+  /** Under the writing box: People, for the owner running a private channel. */
+  under?: ReactNode;
 };
 
 /** Everything lines up with the writing box: a column of its own, or, beside the office's list, all there is. */
@@ -47,7 +49,7 @@ const EDGES = "px-4 lg:in-data-wide:px-8";
  * Homeowner and States). Give it a key that changes with the conversation. New messages come into view only when the
  * person was already at the end; otherwise a button says so, and nothing under their eyes or thumbs moves.
  */
-export function Conversation({ page: first, target, viewer, tone, timeZone, readAt, phone, header: over, back, draftKey, answered }: Props) {
+export function Conversation({ page: first, target, viewer, tone, timeZone, readAt, phone, header: over, back, draftKey, answered, under }: Props) {
   const { state, watch } = useConversation(first, target);
   const { page, signal, checkedAt, gone, signedOut } = state;
   const running = usePageRunning();
@@ -232,6 +234,7 @@ export function Conversation({ page: first, target, viewer, tone, timeZone, read
         ) : (
           <p className="m-0 border-t border-line-strong px-4 py-4 text-[15px] leading-normal text-ink in-data-[theme=daylight]:border-line/25">{page.closed ? SEND_REFUSALS.closed : SEND_REFUSALS.nobody}</p>
         )}
+        {under !== undefined && <div className={cn("pb-4 lg:in-data-wide:pb-6", EDGES)}>{under}</div>}
       </div>
       {!running && openAtEnd && <script dangerouslySetInnerHTML={{ __html: OPEN_AT_END }} />}
     </div>
@@ -255,6 +258,19 @@ export function Notice({ children }: { children: ReactNode }) {
   );
 }
 
+/** For the office. The same whether it never was, or is a private channel they aren't in: nothing may hint at which. */
+export function NoSuchConversation({ back }: { back: string }) {
+  return (
+    <div className="flex flex-1 flex-col">
+      <ConversationHeader title="Messages" line={null} back={back} tone="dark" />
+      <Notice>
+        <p className="m-0">This conversation isn’t here. If you followed a link to it, it may have been deleted.</p>
+        <BackToMessages to={back} />
+      </Notice>
+    </div>
+  );
+}
+
 export function BackToMessages({ to }: { to: string }) {
   return (
     <Link to={to} className="inline-flex min-h-12 items-center border border-accent px-4 text-[15px] font-medium text-ink no-underline">
@@ -263,9 +279,9 @@ export function BackToMessages({ to }: { to: string }) {
   );
 }
 
-export function BackLink({ to, className }: { to: string; className?: string }) {
+export function BackLink({ to, className, label = "Back to Messages" }: { to: string; className?: string; label?: string }) {
   return (
-    <Link to={to} aria-label="Back to Messages" className={cn("flex size-12 shrink-0 items-center justify-center border border-accent text-accent in-data-[theme=daylight]:text-ink", className)}>
+    <Link to={to} aria-label={label} className={cn("flex size-12 shrink-0 items-center justify-center border border-accent text-accent in-data-[theme=daylight]:text-ink", className)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-5.5">
         <path d="M14.5 5 8 12l6.5 7" />
       </svg>
@@ -274,12 +290,17 @@ export function BackLink({ to, className }: { to: string; className?: string }) 
 }
 
 /** The bar over a conversation opened from the list: back, its name, and who is in it. */
-export function ConversationHeader({ title, line, back, tone, tools }: { title: string; line: ReactNode; back: string; tone: Tone; tools?: ReactNode }) {
+export function ConversationHeader({ title, line, back, tone, tools, locked = false }: { title: string; line: ReactNode; back: string; tone: Tone; tools?: ReactNode; /** A private channel. */ locked?: boolean }) {
   return (
     <div className={cn("border-b border-line-strong py-3 in-data-[theme=daylight]:border-line/25 lg:in-data-wide:sticky lg:in-data-wide:top-[calc(var(--titlebar-h)+0.75rem)] lg:in-data-wide:z-10 lg:in-data-wide:bg-paper lg:in-data-wide:py-5", EDGES)}>
       <div className={cn("flex items-center gap-3", COLUMN)}>
         {/* Beside the office's list on a desktop there is nothing to go back to. */}
         <BackLink to={back} className="lg:in-data-wide:hidden" />
+        {locked && (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-5.5 shrink-0 text-accent">
+            <path d="M5.5 11h13v9h-13zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
+          </svg>
+        )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h1 className={cn("m-0 font-heading leading-[1.15] text-ink [overflow-wrap:anywhere]", tone === "daylight" ? "text-[28px] font-bold" : "text-[23px] font-semibold lg:in-data-wide:text-[28px]")}>{title}</h1>
           {line !== null && <p className={cn("m-0 text-ink-muted", tone === "daylight" ? "text-[15px]" : "text-[13px] lg:in-data-wide:text-sm")}>{line}</p>}

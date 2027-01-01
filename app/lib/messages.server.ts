@@ -6,10 +6,12 @@ import {
   MESSAGE_FILES_MAX,
   MESSAGE_MAX,
   SEND_REFUSALS,
+  shapeChannelPeople,
   shapeConversation,
   shapeRows,
   shapeTargets,
   type ChangeAnswer,
+  type ChannelPerson,
   type Conversation,
   type ConversationAnswer,
   type ConversationHead,
@@ -24,6 +26,7 @@ import {
 import type { InboxAnswer } from "~/lib/inbox-watch";
 import { jobStatusLabel } from "~/lib/jobs";
 import { areaFor } from "~/lib/auth/areas";
+import { APP_ROLES } from "~/lib/auth/roles";
 import type { AppSupabaseClient } from "~/lib/supabase/server.server";
 
 /**
@@ -261,4 +264,80 @@ export async function findRecipients(ctx: ServerCtx, find: string): Promise<Reci
     jobs: [...found.values()].slice(0, JOBS_SHOWN).map((j) => ({ id: j.id, name: j.name, line: [j.customer?.display_name, jobStatusLabel(j.status)].filter((part) => part !== undefined).join(" · ") })),
     crew: people.data.map((p) => ({ id: p.id, name: p.display_name })),
   };
+}
+
+// ───────────────────────── Private channels ─────────────────────────
+// Only an owner who is in a channel runs it. To anyone else, another owner included, it isn't there.
+const CHANNEL_NAME_MAX = 60;
+
+export const channelSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .refine((name) => name !== "" && charCount(name) <= CHANNEL_NAME_MAX, { error: "Give the channel a name, up to 60 characters." }),
+  people: z.array(uuid).transform((ids) => [...new Set(ids)]),
+});
+
+async function peopleIn(ctx: ServerCtx, conversation: string): Promise<ChannelPerson[] | null> {
+  const { data, error } = await ctx.supabase.rpc("channel_people", { p_conversation: conversation });
+  if (error !== null) {
+    if (error.code === "42501") return null;
+    throw error;
+  }
+  return shapeChannelPeople(data);
+}
+
+/** A channel for the owner running it: its name, whether it is closed, and who is in it. Null when it isn't theirs to run. */
+export async function channelPeople(ctx: ServerCtx, conversation: string): Promise<{ name: string; closed: boolean; people: ChannelPerson[] } | null> {
+  // Before its first message: what it is, without what was said.
+  const [people, head] = await Promise.all([peopleIn(ctx, conversation), readConversation(ctx, conversation, { before: 1 })]);
+  if (people === null || head.kind !== "page") return null;
+  return { name: head.page.name ?? "", closed: head.page.closed, people };
+}
+
+/** Everyone who can be in a channel besides the owner asking: the staff, then trade partners, then homeowners. */
+export async function peopleForChannels(ctx: ServerCtx): Promise<(Named & { role: ChannelPerson["role"]; company: string | null })[]> {
+  const { data, error } = await ctx.supabase.from("profiles").select("id, display_name, role, company:sub_companies(name, status)").eq("status", "active").neq("id", ctx.user.id).order("display_name").order("id");
+  if (error !== null) throw error;
+  return data
+    .filter((p) => p.company?.status !== "removed")
+    .sort((a, b) => APP_ROLES.indexOf(a.role) - APP_ROLES.indexOf(b.role))
+    .map((p) => ({ id: p.id, name: p.display_name, role: p.role, company: p.company?.name ?? null }));
+}
+
+/** Nothing is reported as done until the database shows it. The name never goes in the error. */
+function mustStand(done: boolean): void {
+  if (!done) throw new Error("A private channel's change didn't stay.");
+}
+
+export async function createChannel(ctx: ServerCtx, { name, people }: z.infer<typeof channelSchema>): Promise<{ ok: true; conversation: string } | Refusal> {
+  const { data, error } = await ctx.supabase.rpc("create_channel", { p_name: name, p_people: people });
+  if (error !== null) return refusalOf(error);
+  const inIt = new Set((await peopleIn(ctx, data))?.map((p) => p.id));
+  mustStand([ctx.user.id, ...people].every((id) => inIt.has(id)));
+  return { ok: true, conversation: data };
+}
+
+export async function addToChannel(ctx: ServerCtx, conversation: string, person: string): Promise<ChangeAnswer> {
+  const { error } = await ctx.supabase.rpc("add_to_channel", { p_conversation: conversation, p_user: person });
+  if (error !== null) return refusalOf(error);
+  mustStand((await peopleIn(ctx, conversation))?.some((p) => p.id === person) === true);
+  return { ok: true };
+}
+
+/** Takes someone out, or leaves it, when the person is the owner asking: then there is nothing left to read back. */
+export async function removeFromChannel(ctx: ServerCtx, conversation: string, person: string): Promise<ChangeAnswer> {
+  const { error } = await ctx.supabase.rpc("remove_from_channel", { p_conversation: conversation, p_user: person });
+  if (error !== null) return refusalOf(error);
+  const left = await peopleIn(ctx, conversation);
+  mustStand(person === ctx.user.id ? left === null : left?.some((p) => p.id === person) === false);
+  return { ok: true };
+}
+
+/** For good: it can be read, not written in. */
+export async function closeChannel(ctx: ServerCtx, conversation: string): Promise<ChangeAnswer> {
+  const { error } = await ctx.supabase.rpc("close_channel", { p_conversation: conversation });
+  if (error !== null) return refusalOf(error);
+  mustStand((await channelPeople(ctx, conversation))?.closed === true);
+  return { ok: true };
 }

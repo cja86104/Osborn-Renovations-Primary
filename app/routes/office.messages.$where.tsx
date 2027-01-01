@@ -1,5 +1,5 @@
 import { data, Link, redirect, useOutletContext, type ShouldRevalidateFunctionArgs } from "react-router";
-import { BackToMessages, Conversation, ConversationHeader, Notice } from "~/components/messages/Conversation";
+import { Conversation, ConversationHeader, NoSuchConversation } from "~/components/messages/Conversation";
 import { NewMessage, NewMessageOnJob } from "~/components/messages/NewMessage";
 import { requireArea } from "~/lib/auth/area-guard.server";
 import { getCompanyPublic } from "~/lib/company.server";
@@ -59,22 +59,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export default function OfficeConversation({ loaderData }: Route.ComponentProps) {
-  const { all, listAddress } = useOutletContext<InboxContext>();
+  const { all, listAddress, filter } = useOutletContext<InboxContext>();
   switch (loaderData.view) {
     case "find":
       return <NewMessage first={loaderData.recipients} />;
     case "job":
       return <NewMessageOnJob key={loaderData.job.id} job={loaderData.job} targets={loaderData.targets} />;
     case "gone":
-      return (
-        <div className="flex flex-1 flex-col">
-          <ConversationHeader title="Messages" line={null} back={listAddress} tone="dark" />
-          <Notice>
-            <p className="m-0">This conversation isn’t here. Its job may have been deleted, or it’s a private channel you aren’t in.</p>
-            <BackToMessages to={listAddress} />
-          </Notice>
-        </div>
-      );
+      return <NoSuchConversation back={listAddress} />;
     case "conversation":
   }
   const { page, target, viewer, timeZone, readAt } = loaderData;
@@ -117,11 +109,21 @@ export default function OfficeConversation({ loaderData }: Route.ComponentProps)
           back={listAddress}
           tone="dark"
           tools={tools}
+          locked={page.kind === "private"}
         />
       )}
       back={listAddress}
       draftKey={`message:${viewer.id}:${about}`}
       answered={answered}
+      {...(page.kind === "private" && viewer.role === "owner"
+        ? {
+            under: (
+              <Link to={`${LIST}/${page.id ?? ""}/people${filter}`} className="flex min-h-12 items-center justify-center border border-line-strong px-4 text-[15px] font-medium text-ink no-underline hover:border-accent">
+                People
+              </Link>
+            ),
+          }
+        : {})}
     />
   );
 }

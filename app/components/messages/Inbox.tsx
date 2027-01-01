@@ -82,6 +82,13 @@ export function Inbox({ state, watch, show, viewer, owners, timeZone, beside, cl
           </ul>
         </div>
       ))}
+      {show === "private" && viewer.role === "owner" && (
+        <div className="border-t border-line px-5 py-4 lg:px-6">
+          <Link to="/office/messages/channel?show=private" className="message-cut flex min-h-12 items-center justify-center bg-accent px-4 text-[15px] font-semibold text-accent-ink no-underline">
+            New private channel
+          </Link>
+        </div>
+      )}
       {state.older && state.found !== "" && <p className="m-0 border-t border-line px-5 py-4 text-[15px] text-ink-muted lg:px-6">There are more than these. Type more of the name.</p>}
       {state.older && state.found === "" && show === "all" && (
         <div className="flex flex-col items-center gap-2 border-t border-line p-4">

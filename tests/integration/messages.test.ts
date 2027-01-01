@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { finishMessageUpload, sweepUnsentMessageFiles } from "~/lib/files/message-upload.server";
 import { getFileUrl } from "~/lib/files/upload.server";
 import type { Conversation, MessageTarget } from "~/lib/messages";
-import { clearNeedsAnswer, editMessage, findRecipients, jobConversations, jobTargets, markConversationRead, myConversations, readConversation, readConversationFor, readInbox, sendMessage, sendMessageSchema, unsendMessage } from "~/lib/messages.server";
+import { addToChannel, channelPeople, channelSchema, clearNeedsAnswer, closeChannel, createChannel, editMessage, peopleForChannels, findRecipients, jobConversations, jobTargets, markConversationRead, myConversations, readConversation, readConversationFor, readInbox, removeFromChannel, sendMessage, sendMessageSchema, unsendMessage } from "~/lib/messages.server";
 import { unreadFlags } from "~/lib/notifications.server";
 import { adminClient } from "./support/clients";
 import { ensureCompanySettings } from "./support/company";
@@ -112,6 +112,28 @@ describe("messages on Osborn Testing", () => {
       await expect(jobConversations(theirs, job)).rejects.toMatchObject({ code: "42501" });
       await expect(jobTargets(theirs, job)).rejects.toMatchObject({ code: "42501" });
     }
+  });
+
+  it("a private channel: made, added to, taken out of and closed, and only by its owner", async () => {
+    const mine = await ctx(owner);
+    const made = await createChannel(mine, channelSchema.parse({ name: `  Leadership ${RUN} `, people: [crew.id] }));
+    if (!made.ok) throw new Error(made.message);
+    const names = async () => (await channelPeople(mine, made.conversation))?.people.map((p) => p.id);
+    expect(await names()).toEqual([owner.id, crew.id]);
+    expect(await channelPeople(await ctx(office), made.conversation)).toBeNull();
+    expect(await addToChannel(await ctx(office), made.conversation, office.id)).toMatchObject({ ok: false, reason: "gone" });
+    expect(await addToChannel(mine, made.conversation, sub.id)).toEqual({ ok: true });
+    expect(await channelPeople(mine, made.conversation)).toMatchObject({ name: `Leadership ${RUN}`, closed: false });
+    expect((await channelPeople(mine, made.conversation))?.people.find((p) => p.id === sub.id)).toMatchObject({ company: `Messages Plumbing ${RUN}`, removable: true });
+    expect(await removeFromChannel(mine, made.conversation, sub.id)).toEqual({ ok: true });
+    expect(await names()).not.toContain(sub.id);
+    expect(await removeFromChannel(mine, made.conversation, owner.id)).toEqual({ ok: false, reason: "invalid", message: "A channel always keeps an owner." });
+    expect(await closeChannel(mine, made.conversation)).toEqual({ ok: true });
+    expect(await channelPeople(mine, made.conversation)).toMatchObject({ closed: true });
+    expect(await addToChannel(mine, made.conversation, sub.id)).toMatchObject({ ok: false, message: "This channel is closed." });
+    const offered = (await peopleForChannels(mine)).map((p) => p.id);
+    expect(offered).toEqual(expect.arrayContaining([office.id, crew.id, sub.id, homeowner.id]));
+    expect(offered).not.toContain(owner.id);
   });
 
   it("office can't open a private channel's photo by its link", async () => {

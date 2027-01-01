@@ -1,4 +1,4 @@
-import { data, Outlet, useParams, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { data, Outlet, useLocation, useSearchParams } from "react-router";
 import { Inbox } from "~/components/messages/Inbox";
 import { requireArea } from "~/lib/auth/area-guard.server";
 import { getCompanyPublic } from "~/lib/company.server";
@@ -12,10 +12,8 @@ export function meta() {
   return [{ title: "Messages · Command Center" }];
 }
 
-/** The list asks for itself once it is open (useInbox), so moving between conversations and filters never reads it again. */
-export function shouldRevalidate({ formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
-  return formMethod !== undefined && formMethod !== "GET" && defaultShouldRevalidate;
-}
+/** The list asks for itself once it is open (useInbox), and when told something changed, so it is never read again here. */
+export const shouldRevalidate = () => false;
 
 /** Messages for owner and office (Phase 6A spec §6). */
 export async function loader({ request }: Route.LoaderArgs) {
@@ -26,7 +24,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 /** What an open conversation needs from the list beside it. */
-export type InboxContext = { all: InboxAnswer; listAddress: string };
+export type InboxContext = { all: InboxAnswer; listAddress: string; /** The filter, for links that keep it: "" or "?show=…". */ filter: string };
 
 /** The list beside what is open on a desktop; on a phone, one at a time (locked mockups Main, InboxPhone and ThreadPhone). */
 export default function OfficeMessages({ loaderData }: Route.ComponentProps) {
@@ -34,8 +32,9 @@ export default function OfficeMessages({ loaderData }: Route.ComponentProps) {
   const { state, watch } = useInbox(inbox);
   const [query] = useSearchParams();
   const show = inboxShow(query.get("show"));
-  const beside = useParams().where !== undefined;
-  const context: InboxContext = { all: state.all, listAddress: show === "all" ? "/office/messages" : `/office/messages?show=${show}` };
+  const beside = useLocation().pathname.replace(/\/$/, "") !== "/office/messages";
+  const filter = show === "all" ? "" : `?show=${show}`;
+  const context: InboxContext = { all: state.all, listAddress: `/office/messages${filter}`, filter };
   return (
     <div data-fills="" data-wide="" className="flex min-w-0 flex-1 flex-col lg:flex-row">
       <Inbox

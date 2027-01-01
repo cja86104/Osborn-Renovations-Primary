@@ -67,7 +67,7 @@ export default function OneConversation({ loaderData }: Route.ComponentProps) {
       timeZone={timeZone}
       readAt={readAt}
       phone={phone}
-      header={<ConversationHeader title={titleOf(page, viewer)} line={line} back={list} tone={tone} />}
+      header={<ConversationHeader title={titleOf(page, viewer)} line={line} back={list} tone={tone} locked={page.kind === "private"} />}
       back={list}
       draftKey={`message:${viewer.id}:${about}`}
     />

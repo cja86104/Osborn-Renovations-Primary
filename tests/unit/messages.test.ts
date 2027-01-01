@@ -1,9 +1,9 @@
 // The words and shapes of messages (Phase 6A spec §6–§8), and the server's answers about them.
 import { redirect } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { agoLabel, authorLabel, conversationPath, dayLabel, emptyWords, leftLabel, ownerNames, peopleLine, previewOf, SEND_REFUSALS, shapeConversation, shapeRows, sizeLabel, titleOf, writeTo, type ConversationHead, type MessageRow } from "~/lib/messages";
+import { agoLabel, authorLabel, conversationPath, dayLabel, emptyWords, leftLabel, ownerNames, peopleLine, previewOf, SEND_REFUSALS, shapeChannelPeople, shapeConversation, shapeRows, sizeLabel, titleOf, writeTo, type ConversationHead, type MessageRow } from "~/lib/messages";
 import { answerInJson } from "~/lib/message-answers.server";
-import { editMessage, invalidMessage, messageTargetSchema, readConversation, sendMessage, sendMessageSchema } from "~/lib/messages.server";
+import { channelSchema, editMessage, invalidMessage, messageTargetSchema, readConversation, sendMessage, sendMessageSchema } from "~/lib/messages.server";
 import { fakeSupabase, PostgresRefusal, type FakeSupabase } from "./support/supabase-http";
 
 const ID = "8d7a3c1e-2f4b-4c6d-9e8f-0a1b2c3d4e5f";
@@ -232,5 +232,19 @@ describe("the server's answers", () => {
     expect(broken.init?.status).toBe(500);
     expect(JSON.stringify(broken.data) + JSON.stringify(logged.mock.calls)).not.toContain("secret words");
     logged.mockRestore();
+  });
+});
+
+describe("a private channel", () => {
+  const ben = { id: "b", name: "Ben Kowalski", role: "crew_lead", company: null, active: true, removable: true };
+  it("people are checked field by field", () => {
+    expect(shapeChannelPeople([ben])).toEqual([ben]);
+    expect(() => shapeChannelPeople([{ ...ben, email: "ben@example.test" }])).toThrow(/email/);
+  });
+  it("needs a name, counted in characters, and each person once", () => {
+    const id = crypto.randomUUID();
+    expect(channelSchema.parse({ name: " Leadership ", people: [id, id] })).toEqual({ name: "Leadership", people: [id] });
+    expect(channelSchema.safeParse({ name: "\u{1F600}".repeat(60), people: [] }).success).toBe(true);
+    for (const name of ["", "   ", "x".repeat(61)]) expect(channelSchema.safeParse({ name, people: [] }).error?.issues[0]?.message).toBe("Give the channel a name, up to 60 characters.");
   });
 });

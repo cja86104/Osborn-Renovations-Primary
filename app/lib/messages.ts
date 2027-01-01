@@ -61,6 +61,9 @@ export type Message = {
 };
 export type Conversation = ConversationHead & { version: number; canWrite: boolean; owners: Named[]; homeownerEmailsOff: boolean; older: boolean; messages: Message[] };
 
+/** Someone in a private channel, for the owner running it. `removable`: false for its last owner. */
+export type ChannelPerson = ConversationPerson & { company: string | null; active: boolean; removable: boolean };
+
 /** Who a new message can go to, on its first step. */
 export type Recipients = { jobs: (Named & { line: string })[]; crew: Named[] };
 
@@ -192,7 +195,7 @@ export function shapeConversation(raw: unknown): Conversation {
 export type Viewer = { id: string; role: AppRole };
 
 const isOffice = (role: AppRole) => (ORG_ROLES as readonly AppRole[]).includes(role);
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const listed = (words: readonly string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`);
 
 const firstNames = (people: readonly Named[]) => listed(people.map((p) => firstName(p.name)));
@@ -410,6 +413,15 @@ export function targetWords(c: ConversationHead): { title: string; line: string 
 
 /** Homeowner emails are switched off: what that means for these people. */
 export const emailsOffWords = (c: ConversationHead) => `Homeowner emails are off. ${c.people.length === 0 ? "They" : firstNames(c.people)} will only see this when they open the portal.`;
+
+/** Checks and converts who is in a private channel, as `channel_people` gives them: the person asking first. */
+export function shapeChannelPeople(raw: unknown): ChannelPerson[] {
+  return arr(raw, "people").map((v, i) => {
+    const path = `people[${String(i)}]`;
+    const o = only(v, ["id", "name", "role", "company", "active", "removable"], path);
+    return { id: str(o, "id", path), name: str(o, "name", path), role: oneOf(o, "role", ROLES, path), company: strOrNull(o, "company", path), active: bool(o, "active", path), removable: bool(o, "removable", path) };
+  });
+}
 
 /** Checks and converts who on a job can be written to, as `message_targets` gives them. The id is there once it has started. */
 export function shapeTargets(raw: unknown, job: Named): ConversationHead[] {

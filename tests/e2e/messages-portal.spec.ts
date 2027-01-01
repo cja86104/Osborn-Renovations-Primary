@@ -1,5 +1,5 @@
 // Messages for trade partners and homeowners (Phase 6A spec §7, §8; locked mockups Partner, Homeowner and States).
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { adminClient } from "../integration/support/clients";
 import { ensureCompanySettings } from "../integration/support/company";
@@ -156,6 +156,18 @@ test("someone with no project has nobody to write to yet", async ({ page }) => {
   expect(await adminClient().from("conversations").select("id").eq("person_id", alone.id).then((r) => r.data)).toEqual([]);
 });
 
+const topOf = async (what: Locator) => (await what.boundingBox())?.y ?? 0;
+/** Waits until it has not moved for half a second. */
+const standsStill = async (what: Locator) => {
+  await expect
+    .poll(async () => {
+      const was = await topOf(what);
+      await what.page().waitForTimeout(500);
+      return Math.abs((await topOf(what)) - was);
+    })
+    .toBe(0);
+};
+
 test("the page opens at the newest message before its code runs, and a tap as it wakes up isn't lost", async ({ page }) => {
   const owner = await createIdentity({ role: "owner", displayName: "Jon Owner" });
   const made = await (await signInAs(owner)).rpc("create_channel", { p_name: `Early ${RUN}`, p_people: [homeowner.id] });
@@ -182,6 +194,9 @@ test("the page opens at the newest message before its code runs, and a tap as it
   await expect(card).toBeVisible();
   // As the server sends it, the picker already knows what can go.
   await expect(page.getByLabel("Photos or PDFs")).toHaveAttribute("accept", /application\/pdf/);
+  // Its words can be there a moment before the page's styles, which put them thousands of pixels down.
+  await expect(card).toBeInViewport();
+  await standsStill(card);
   const box = await card.boundingBox();
   await page.mouse.move((box?.x ?? 0) + 40, (box?.y ?? 0) + 30);
   await page.mouse.down();
@@ -199,16 +214,11 @@ test("the page opens at the newest message before its code runs, and a tap as it
   await expect(newest).toBeInViewport();
   // The fonts and the logo arriving is the browser's own change: measured once the page has stood still for half a second.
   // Not document.fonts.ready: Safari keeps that until the page has loaded, and its code is being held back here.
-  const top = async () => (await newest.boundingBox())?.y ?? 0;
-  await expect.poll(async () => {
-    const was = await top();
-    await page.waitForTimeout(500);
-    return Math.abs((await top()) - was);
-  }).toBe(0);
-  const before = await top();
+  await standsStill(newest);
+  const before = await topOf(newest);
   held.go();
   await expect(page.getByRole("button", { name: "Photo or PDF" })).toBeEnabled({ timeout: 15_000 });
   await page.waitForTimeout(500);
-  expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await topOf(newest)) - before)).toBeLessThanOrEqual(2);
   expect(mismatches).toEqual([]);
 });
