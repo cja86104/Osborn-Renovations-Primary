@@ -78,10 +78,10 @@ export function PortalShell({ brand, portal, trade, user, children, ...loaded }:
   const job = jobIn(useLocation().search);
   const nav = portal === "homeowner" && job !== null ? tagged.map((item) => (item.icon === "home" || item.icon === "messages" ? { ...item, to: `${item.to}?job=${job}` } : item)) : tagged;
   return (
-    <div data-theme="command" className={cn("flex min-h-dvh flex-col [--titlebar-h:6.5rem] lg:p-3", SHELL_BACKGROUND)}>
+    <div data-theme="command" className={cn("group/shell flex min-h-dvh flex-col [--conversation-top:calc(var(--titlebar-h)+0.75rem)] [--titlebar-h:6.5rem] lg:p-3", SHELL_BACKGROUND)}>
       {/* Desktop: the mockup's square gold frame, over a page that scrolls normally. */}
       <ShellFrame cut={false} />
-      <header className="sticky top-0 z-30 border-b border-line-strong bg-(--cc-deep)/92 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur lg:top-3 lg:flex lg:h-(--titlebar-h) lg:items-center lg:px-8 lg:py-0 lg:backdrop-blur-none lg:bg-[radial-gradient(ellipse_at_50%_0%,var(--cc-glow)_0%,var(--cc-deep)_55%,var(--color-paper)_100%)] lg:bg-fixed">
+      <header className="sticky top-0 z-30 max-lg:group-has-data-conversation/shell:static border-b border-line-strong bg-(--cc-deep)/92 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur lg:top-3 lg:flex lg:h-(--titlebar-h) lg:items-center lg:px-8 lg:py-0 lg:backdrop-blur-none lg:bg-[radial-gradient(ellipse_at_50%_0%,var(--cc-glow)_0%,var(--cc-deep)_55%,var(--color-paper)_100%)] lg:bg-fixed">
           {portal === "homeowner" ? (
             <HomeownerTitle brand={brand} user={user} menu={menu} />
           ) : (

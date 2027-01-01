@@ -192,7 +192,9 @@ It matches `Channels`. Adding someone asks first and says what they will see.
 
 **Files:** Modify `tests/integration/permission-proof.test.ts`, `CLAUDE.md`, `CONTRACTOR-OS-BLUEPRINT.md`; create `docs/superpowers/handoffs/<sign-off date>-phase-6a-handoff.md`.
 
-- [ ] **Step 1:** Permission proof on Osborn Testing: every row of spec §10 and every leak in §11, each role against every new table, function and file, with a second owner.
-- [ ] **Step 2:** Self-review against the spec, the mockups and Review Focus; every finding fixed, test first.
-- [ ] **Step 3:** CLAUDE.md standing rules "Messages"; blueprint status and data model (`conversations` and its tables in place of `threads, thread_participants, messages, message_reads`; direct conversations are for crew); handoff.
+- [x] **Step 1:** Permission proof on Osborn Testing: every row of spec §10 and every leak in §11, each role against every new table, function and file, with a second owner.
+- [x] **Step 2:** Self-review against the spec, the mockups and Review Focus; every finding fixed, test first.
+- [x] **Step 3:** CLAUDE.md standing rules "Messages"; blueprint status and data model (`conversations` and its tables in place of `threads, thread_participants, messages, message_reads`; direct conversations are for crew); handoff.
 - [ ] **Step 4:** Chris: `npm run db:test`, the full `npm run test:e2e`, then spec §13's acceptance from an iPhone on the preview. The homeowner and email parts use his own addresses. Phase 6's own sign-off still waits on John's payment run.
+
+**Built 1 Jan 2027.** The proof covers all six kinds of conversation for ten people, a second owner who isn't invited among them. The review's finding: a long conversation hid its name and the way back; fixed in `ConversationHeader` and the three shells. Step 4 is Chris's.

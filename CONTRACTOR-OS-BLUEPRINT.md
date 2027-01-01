@@ -391,7 +391,7 @@ The homeowner opens one link and always knows three things: what's happening, wh
 
 ### Messaging (every role)
 
-**Status (1 Jan 2027):** Phase 6A, not built yet. Design approved and mockups locked (`docs/design/2027-01-01-phase-6a-mockups/`) by Chris; plan `docs/superpowers/plans/2027-01-01-phase-6a-messaging.md` approved by Chris (1 Jan 2027), being built. Design: `docs/superpowers/specs/2027-01-01-phase-6a-messaging-design.md`.
+**Status (1 Jan 2027):** Phase 6A is built (migrations 0055–0059) and waits for Chris's sign-off; handoff `docs/superpowers/handoffs/2027-01-01-phase-6a-handoff.md`. Mockups `docs/design/2027-01-01-phase-6a-mockups/`; plan `docs/superpowers/plans/2027-01-01-phase-6a-messaging.md`. Design: `docs/superpowers/specs/2027-01-01-phase-6a-messaging-design.md`.
 
 A simple in-app chat so anyone on a job can reach the office or the owner without texts or personal phone numbers. Modelled on the messaging in Auntie's Tykes, which works well in daily use (reference only; no code is copied).
 
@@ -400,7 +400,7 @@ A simple in-app chat so anyone on a job can reach the office or the owner withou
   - Job team thread: office, crew lead and crew on that job.
   - Sub thread: one per sub company per job, between that sub and the office, so trades never read each other's messages or pricing.
   - Homeowner thread: one per job, homeowner and office (the portal thread above).
-  - Direct thread: any user and the office, not tied to a job (time off, pay questions, general).
+  - Direct thread: each crew person and the office, not tied to a job (time off, pay questions, general). Trade partners and homeowners write about a job (design approved 1 Jan 2027).
   - Private channels: created by the owner, visible only to the members the owner invites, whatever their role or job (for example an owner-only channel for notes, plans and drafts, or a small leadership channel). Membership in the wider team or a job never grants access.
   Homeowners never see team or sub threads. Membership follows job membership: removing someone from a job removes them from its threads.
 - **Messages:** text plus photos and PDFs through the file storage, readable only by that thread's audience. A sender can edit or unsend a message for 1 minute after sending; after that it is part of the record and cannot be changed or deleted. Edits and unsends are audited.
@@ -676,7 +676,7 @@ This is a fresh repo with its own new schema. Before any SQL is written, the sch
 | Costing | budgets, budget_lines, vendors, purchase_orders, po_lines, sub_agreements, bills, bill_lines, receipts |
 | Compliance | jurisdictions, permits, inspections, lien_waivers, sub_compliance_docs, insurance_claims, claim_supplements |
 | Closeout | closeout_checklists, warranty_requests, review_requests, referrals, portfolio_items |
-| Messaging | threads, thread_participants, messages, message_reads |
+| Messaging | conversations, conversation_members (private channels only), messages, message_files, conversation_reads, message_alerts |
 | AI | ai_audit_log, ai_drafts, ai_previews, ai_usage |
 
 ### Additional relationships required by the workflows

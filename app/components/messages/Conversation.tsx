@@ -289,10 +289,20 @@ export function BackLink({ to, className, label = "Back to Messages" }: { to: st
   );
 }
 
-/** The bar over a conversation opened from the list: back, its name, and who is in it. */
+/**
+ * The bar over a conversation opened from the list: back, its name, and who is in it. It stays at the top, since a
+ * conversation opens at its newest message. On a phone the company's bar scrolls away to make room (`data-conversation`
+ * in the shells); what shows through beside the phone's camera is covered.
+ */
 export function ConversationHeader({ title, line, back, tone, tools, locked = false }: { title: string; line: ReactNode; back: string; tone: Tone; tools?: ReactNode; /** A private channel. */ locked?: boolean }) {
   return (
-    <div className={cn("border-b border-line-strong py-3 in-data-[theme=daylight]:border-line/25 lg:in-data-wide:sticky lg:in-data-wide:top-[calc(var(--titlebar-h)+0.75rem)] lg:in-data-wide:z-10 lg:in-data-wide:bg-paper lg:in-data-wide:py-5", EDGES)}>
+    <div
+      data-conversation=""
+      className={cn(
+        "sticky top-[env(safe-area-inset-top)] z-20 border-b border-line-strong bg-paper py-3 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-paper in-data-[theme=daylight]:border-line/25 lg:top-(--conversation-top) lg:before:hidden lg:in-data-wide:py-5",
+        EDGES,
+      )}
+    >
       <div className={cn("flex items-center gap-3", COLUMN)}>
         {/* Beside the office's list on a desktop there is nothing to go back to. */}
         <BackLink to={back} className="lg:in-data-wide:hidden" />

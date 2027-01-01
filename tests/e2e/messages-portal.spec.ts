@@ -16,6 +16,7 @@ let sub: TestIdentity;
 let homeowner: TestIdentity;
 let photo: Buffer;
 let job = "";
+let company = "";
 
 test.beforeAll(async () => {
   await ensureCompanySettings();
@@ -23,7 +24,7 @@ test.beforeAll(async () => {
   office = await createIdentity({ role: "office", displayName: "Karen Bell" });
 });
 test.beforeEach(async () => {
-  const company = await createSubCompany(`Ridgeway ${RUN}`, "Plumbing");
+  company = await createSubCompany(`Ridgeway ${RUN}`, "Plumbing");
   sub = await createIdentity({ role: "sub", displayName: "Luis Ortega", subCompanyId: company });
   homeowner = await createIdentity({ role: "homeowner", displayName: "Dana Miller" });
   job = await createJob(`Boiling Springs ${RUN}`);
@@ -221,4 +222,16 @@ test("the page opens at the newest message before its code runs, and a tap as it
   await page.waitForTimeout(500);
   expect(Math.abs((await topOf(newest)) - before)).toBeLessThanOrEqual(2);
   expect(mismatches).toEqual([]);
+});
+
+test("a long conversation keeps its name and the way back in view", async ({ page }) => {
+  const conversation = await writeMessage(sub, { kind: "company", job, company }, "First.");
+  // Theirs to write: the office person here also writes the 20 above, and 30 a minute is the limit.
+  for (let i = 2; i <= 12; i++) await writeMessage(sub, { conversation }, `Line ${String(i)}.\n\nAnd more.`);
+  await signIn(page, sub);
+  await page.goto(`/sub/messages/${conversation}`);
+  await expect(log(page).getByText("Line 12.")).toBeInViewport();
+  await expect(page.getByRole("heading", { level: 1, name: `Boiling Springs ${RUN}` })).toBeInViewport({ ratio: 1 });
+  await page.getByRole("link", { name: "Back to Messages" }).click();
+  await expect(page).toHaveURL(/\/sub\/messages$/);
 });

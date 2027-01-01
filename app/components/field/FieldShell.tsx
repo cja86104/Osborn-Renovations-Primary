@@ -25,8 +25,8 @@ type FieldShellProps = {
 export function FieldShell({ brand, user, children, ...loaded }: FieldShellProps) {
   const { nav, menu } = useUnreadMessages(loaded.nav, loaded.menu);
   return (
-    <div data-theme="daylight" className="flex min-h-dvh flex-col [--fieldbar-h:4.5rem]">
-      <header className="sticky top-0 z-30 flex items-center gap-3 bg-brand px-4 [--color-accent:var(--brand-accent-on-primary,#c9c9c9)] pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-brand-ink lg:h-(--fieldbar-h) lg:py-0">
+    <div data-theme="daylight" className="group/shell flex min-h-dvh flex-col [--conversation-top:var(--fieldbar-h)] [--fieldbar-h:4.5rem]">
+      <header className="sticky top-0 z-30 max-lg:group-has-data-conversation/shell:static flex items-center gap-3 bg-brand px-4 [--color-accent:var(--brand-accent-on-primary,#c9c9c9)] pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-brand-ink lg:h-(--fieldbar-h) lg:py-0">
         <div className="min-w-0 flex-1">
           <Wordmark brand={brand} surface="dark" size="md" className="text-brand-ink" />
         </div>

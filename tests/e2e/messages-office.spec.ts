@@ -110,8 +110,7 @@ test("No reply needed clears it, a new message brings it back", async ({ page },
   await expect(button).toBeVisible();
 });
 
-test("in a long conversation, a desktop keeps its name and No reply needed in view", async ({ page }, info) => {
-  test.skip(isPhone(info.project.name), "on a phone the button is under the newest message, as drawn");
+test("a long conversation keeps its name and No reply needed in view", async ({ page }, info) => {
   const conversation = await writeMessage(homeowner, { kind: "homeowner", job }, "First.");
   for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) await writeMessage(n % 2 === 0 ? owner : homeowner, { conversation }, `Line ${String(n)}.\n\nAnd more.`);
   await writeMessage(homeowner, { conversation }, "Last.");
@@ -119,6 +118,8 @@ test("in a long conversation, a desktop keeps its name and No reply needed in vi
   await page.goto(`/office/messages/${conversation}`);
   await expect(log(page).getByText("Last.")).toBeInViewport();
   await expect(page.getByRole("heading", { level: 1, name: await nameOf(homeowner) })).toBeInViewport();
+  // On a phone each conversation is its own page, so the way back stays too, in front of anything above it.
+  if (isPhone(info.project.name)) await page.getByRole("link", { name: "Back to Messages" }).click({ trial: true });
   await expect(page.getByRole("button", { name: "No reply needed" })).toBeInViewport();
 });
 

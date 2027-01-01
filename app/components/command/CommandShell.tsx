@@ -20,7 +20,7 @@ type CommandShellProps = {
 export function CommandShell({ brand, user, children, ...loaded }: CommandShellProps) {
   const { nav, menu } = useUnreadMessages(loaded.nav, loaded.menu);
   return (
-    <div data-theme="command" className={cn("flex min-h-dvh flex-col [--titlebar-h:7rem] lg:p-3", SHELL_BACKGROUND)}>
+    <div data-theme="command" className={cn("group/shell flex min-h-dvh flex-col [--conversation-top:calc(var(--titlebar-h)+0.75rem)] [--titlebar-h:7rem] lg:p-3", SHELL_BACKGROUND)}>
       {/* Desktop: the mockup's gold frame with the product's cut corners, over a page that scrolls normally. */}
       <ShellFrame cut />
       <TitleBar brand={brand} user={user} menu={menu} />

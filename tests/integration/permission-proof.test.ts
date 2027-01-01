@@ -1,5 +1,5 @@
 /**
- * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos, staff pay (0037), proposals (0038), contracts (0042–0047), invoices and payments (0049–0051), and quick jobs (0053–0054). Fresh identities for every role sign in and query tables and storage
+ * Phase 1 permission proof (spec §6.7), plus Phase 2's lead tables and lead photos, staff pay (0037), proposals (0038), contracts (0042–0047), invoices and payments (0049–0051), quick jobs (0053–0054), and messages (0055–0059). Fresh identities for every role sign in and query tables and storage
  * directly. Every refusal is paired with a control that shows the same query returning data for someone who
  * should see it, so a refusal can't pass because the query itself was broken.
  */
@@ -33,6 +33,7 @@ import { ensureCompanySettings } from "./support/company";
 import { ctxFor } from "./support/ctx";
 import { getTestEnv } from "./support/env";
 import { removeTestFiles } from "./support/files";
+import { uploadMessageFile } from "./support/messages";
 import {
   addMemberAsFixture,
   createAuthOnlyUser,
@@ -1242,6 +1243,236 @@ describe("quick jobs are owner and office, and whoever is going for that job onl
     expect(ok("set", await (await signInAs(crew)).rpc("set_quick_total", { p_job: job, p_total_cents: 22000, p_replaces: invoice }))).toMatchObject({ ok: true });
     expect((await total(job)).amount_cents).toBe(22000);
     expect(ok("old page", await adminClient().rpc("quick_pay_view", { p_key: key }))).toMatchObject({ state: "replaced" });
+  });
+});
+
+describe("messages reach only who is in the conversation (0055–0059; spec 2027-01-01 §10, §11)", () => {
+  const KINDS = ["team", "company", "other company", "homeowner", "direct", "private"] as const;
+  type Kind = (typeof KINDS)[number];
+  const NAME = `Proof channel ${crypto.randomUUID().slice(0, 8)}`;
+  const WORDS = `proof-words-${crypto.randomUUID().slice(0, 8)}`;
+  const FILE = `proof-file-${crypto.randomUUID().slice(0, 8)}.pdf`;
+  type Made = { conversation: string; message: string; file: string; to: Record<string, string>; by: TestIdentity };
+  const made = new Map<Kind, Made>();
+  let secondOwner: TestIdentity;
+  let otherHomeowner: TestIdentity;
+  let messageJob = "";
+
+  const of = (kind: Kind): Made => {
+    const found = made.get(kind);
+    if (found === undefined) throw new Error(`no ${kind} conversation`);
+    return found;
+  };
+  /** Everyone asked about, by a name a failure can say. */
+  const everyone = () => ({ owner, secondOwner, office, crewLead, crew, unassignedCrew, sub1, sub2, homeowner, otherHomeowner });
+  type Who = keyof ReturnType<typeof everyone>;
+  /** Spec §10, one line each. The channel was made by the owner with the crew lead and the homeowner. */
+  const READERS: Record<Kind, readonly Who[]> = {
+    team: ["owner", "secondOwner", "office", "crewLead", "crew"],
+    company: ["owner", "secondOwner", "office", "sub1"],
+    "other company": ["owner", "secondOwner", "office", "sub2"],
+    homeowner: ["owner", "secondOwner", "office", "homeowner"],
+    direct: ["owner", "secondOwner", "office", "crew"],
+    private: ["owner", "crewLead", "homeowner"],
+  };
+  const people = () => Object.entries(everyone()) as [Who, TestIdentity][];
+  const ctxOf = (person: TestIdentity) => ctxFor(person, subCompanyOf(person));
+
+  async function write(by: TestIdentity, to: Record<string, string>): Promise<Made> {
+    const file = await uploadMessageFile(await ctxOf(by), PDF, "application/pdf", FILE);
+    const message = crypto.randomUUID();
+    const { data, error } = await (await signInAs(by)).rpc("send_message", { p_id: message, p_to: to, p_body: WORDS, p_files: [file] });
+    if (error !== null) throw new Error(`send_message: ${error.message}`);
+    const answer = data as { ok: boolean; conversation: string };
+    if (!answer.ok) throw new Error("send_message was refused");
+    return { conversation: answer.conversation, message, file, to, by };
+  }
+
+  beforeAll(async () => {
+    secondOwner = await createIdentity({ role: "owner" });
+    otherHomeowner = await createIdentity({ role: "homeowner" });
+    messageJob = await createJob("Permission Proof Messages");
+    for (const person of [crewLead, crew, sub1, sub2, homeowner]) await addMemberAsFixture(messageJob, person.id);
+    made.set("team", await write(crew, { kind: "team", job: messageJob }));
+    made.set("company", await write(sub1, { kind: "company", job: messageJob, company: sub1Company }));
+    made.set("other company", await write(sub2, { kind: "company", job: messageJob, company: sub2Company }));
+    made.set("homeowner", await write(homeowner, { kind: "homeowner", job: messageJob }));
+    made.set("direct", await write(crew, { kind: "direct", person: crew.id }));
+    const channel = await (await signInAs(owner)).rpc("create_channel", { p_name: NAME, p_people: [crewLead.id, homeowner.id] });
+    if (channel.error !== null) throw new Error(`create_channel: ${channel.error.message}`);
+    made.set("private", await write(owner, { conversation: channel.data }));
+  }, 120_000);
+
+  it.each(KINDS)("%s: read by exactly who the spec says; to anyone else it is the same as one that never existed", async (kind) => {
+    const { conversation } = of(kind);
+    for (const [who, person] of people()) {
+      const client = await signInAs(person);
+      const page = await client.rpc("conversation_page", { p_conversation: conversation });
+      const allowed = READERS[kind].includes(who);
+      expect((await client.rpc("can_read_conversation", { p_conversation: conversation })).data, `${who} ${kind}`).toBe(allowed);
+      if (allowed) {
+        expect(JSON.stringify(page.data), `${who} reads ${kind}`).toContain(WORDS);
+        continue;
+      }
+      const never = await client.rpc("conversation_page", { p_conversation: crypto.randomUUID() });
+      expect({ data: page.data, error: page.error }, `${who} refused ${kind}`).toEqual({ data: never.data, error: never.error });
+      expect(JSON.stringify(page), `${who} refused ${kind}`).not.toContain(WORDS);
+    }
+  }, 60_000);
+
+  it.each(KINDS)("%s: its file opens for exactly the same people, by app and by direct storage request", async (kind) => {
+    const { file } = of(kind);
+    for (const [who, person] of people()) {
+      const allowed = READERS[kind].includes(who);
+      expect([(await appLink(person, file)) !== null, await downloads(person, file)], `${who} ${kind} file`).toEqual([allowed, allowed]);
+      const row = await (await signInAs(person)).from("files").select("id").eq("id", file);
+      expect(row.data?.length, `${who} ${kind} file row`).toBe(allowed ? 1 : 0);
+    }
+  }, 120_000);
+
+  it.each(KINDS)("%s: nobody outside it writes in it, marks it or changes what is in it, by its id or by what it is about", async (kind) => {
+    const { conversation, message, to, by } = of(kind);
+    for (const [who, person] of people()) {
+      const client = await signInAs(person);
+      const send = (target: Record<string, string>) => client.rpc("send_message", { p_id: crypto.randomUUID(), p_to: target, p_body: "x" });
+      if (!READERS[kind].includes(who)) {
+        for (const target of [{ conversation }, to]) expect((await send(target)).error?.code, `${who} writes ${kind}`).toBe("42501");
+        expect((await client.rpc("mark_conversation_read", { p_conversation: conversation, p_seq: 1 })).error?.code, `${who} marks ${kind}`).toBe("42501");
+      }
+      // A message is its writer's to change: nobody else's, an owner included.
+      if (person.id === by.id) continue;
+      expect((await client.rpc("edit_message", { p_id: message, p_body: "x" })).error?.code, `${who} edits ${kind}`).toBe("42501");
+      expect((await client.rpc("unsend_message", { p_id: message })).error?.code, `${who} unsends ${kind}`).toBe("42501");
+    }
+    const kept = await adminClient().from("messages").select("body, edited_at, unsent_at").eq("conversation_id", conversation);
+    expect(kept.data).toEqual([{ body: WORDS, edited_at: null, unsent_at: null }]);
+  }, 120_000);
+
+  it("the inbox, a job's conversations, who can be written to and No reply needed are owner and office only", async () => {
+    const { conversation } = of("homeowner");
+    for (const [who, person] of people()) {
+      const client = await signInAs(person);
+      const answers = [
+        await client.rpc("inbox_list"),
+        await client.rpc("job_conversations", { p_job: messageJob }),
+        await client.rpc("message_targets", { p_job: messageJob }),
+        await client.rpc("clear_needs_answer", { p_conversation: conversation, p_seq: 0 }),
+      ];
+      const staff = person.role === "owner" || person.role === "office";
+      expect(answers.map((a) => a.error?.code ?? null), who).toEqual(Array(4).fill(staff ? null : "42501"));
+    }
+  });
+
+  it("everyone else lists exactly their own, and never learns another company has one", async () => {
+    const expected: Partial<Record<Who, Kind[]>> = { crewLead: ["team", "private"], crew: ["team", "direct"], unassignedCrew: [], sub1: ["company"], sub2: ["other company"], homeowner: ["homeowner", "private"], otherHomeowner: [] };
+    for (const [who, person] of people()) {
+      const kinds = expected[who];
+      if (kinds === undefined) continue;
+      const { data, error } = await (await signInAs(person)).rpc("my_conversations");
+      expect(error).toBeNull();
+      // One nobody has written in yet has no id.
+      const ids = (data as { id: string | null }[]).map((c) => c.id).filter((id) => id !== null);
+      expect(ids.sort(), who).toEqual(kinds.map((k) => of(k).conversation).sort());
+      if (who === "sub1") expect(JSON.stringify(data)).not.toContain("Proof Electric Co");
+    }
+  });
+
+  it("only an owner who is in a channel runs it: another owner, office, and the people in it can't", async () => {
+    const { conversation } = of("private");
+    for (const [who, person] of people()) {
+      const client = await signInAs(person);
+      if (person.role !== "owner") expect((await client.rpc("create_channel", { p_name: "x", p_people: [] })).error?.code, `${who} makes`).toBe("42501");
+      if (who === "owner") continue;
+      const answers = [
+        await client.rpc("channel_people", { p_conversation: conversation }),
+        await client.rpc("add_to_channel", { p_conversation: conversation, p_user: person.id }),
+        await client.rpc("remove_from_channel", { p_conversation: conversation, p_user: crewLead.id }),
+        await client.rpc("close_channel", { p_conversation: conversation }),
+      ];
+      expect(answers.map((a) => a.error?.code), who).toEqual(Array(4).fill("42501"));
+      expect(JSON.stringify(answers), who).not.toContain(NAME);
+    }
+    const control = await (await signInAs(owner)).rpc("channel_people", { p_conversation: conversation });
+    expect((control.data as { id: string }[]).map((p) => p.id).sort()).toEqual([owner.id, crewLead.id, homeowner.id].sort());
+  });
+
+  it("a channel gives nothing away to another owner or office: not in lists, notifications, the history or the email queue", async () => {
+    const { conversation, message, file } = of("private");
+    const secrets = [NAME, WORDS, FILE];
+    for (const person of [secondOwner, office]) {
+      const client = await signInAs(person);
+      for (const list of [await client.rpc("inbox_list"), await client.rpc("inbox_list", { p_find: NAME }), await client.rpc("job_conversations", { p_job: messageJob })]) {
+        expect(list.error).toBeNull();
+        expect(JSON.stringify(list.data)).not.toContain(conversation);
+        expect(JSON.stringify(list.data)).not.toContain(NAME);
+      }
+      expect((await client.from("notifications").select("id").eq("entity_id", conversation)).data, person.role).toEqual([]);
+    }
+    const client = await signInAs(secondOwner);
+    const history = await client.from("audit_log").select("*").in("row_id", [conversation, message, file]);
+    expect(history.error).toBeNull();
+    // Control: what happened is on record, who and when.
+    expect((history.data ?? []).length).toBeGreaterThan(0);
+    // The words, the file's name and the channel's are in nobody's history, whatever the conversation.
+    const everywhere = await client.from("audit_log").select("*").in("row_id", KINDS.flatMap((k) => [of(k).conversation, of(k).message, of(k).file]));
+    // An owner sees who was emailed and when, never what an email holds.
+    expect((await client.from("outbound_operations").select("payload").limit(1)).error?.code).toBe("42501");
+    const queue = await client.from("outbound_operations").select("operation_key, recipient, template, status, last_error").order("created_at", { ascending: false }).limit(500);
+    expect([everywhere.error, queue.error]).toEqual([null, null]);
+    for (const secret of secrets) {
+      expect(JSON.stringify(everywhere.data)).not.toContain(secret);
+      expect(JSON.stringify(queue.data)).not.toContain(secret);
+    }
+    // Nor does it say that one of these is a private channel.
+    expect(JSON.stringify(history.data)).not.toContain('"private"');
+  });
+
+  it("nobody signed in reads or writes the message tables directly, owner and office included", async () => {
+    const tables = ["conversations", "conversation_members", "conversation_reads", "messages", "message_files", "message_alerts"] as const;
+    for (const [who, person] of people()) {
+      const client = await signInAs(person);
+      for (const table of tables) {
+        expect((await client.from(table).select("*").limit(1)).error?.code, `${who} reads ${table}`).toBe("42501");
+      }
+      const { conversation, message } = of("private");
+      const writes = [
+        await client.from("conversation_members").insert({ conversation_id: conversation, user_id: person.id }),
+        await client.from("messages").update({ body: "x" }).eq("id", message),
+        await client.from("messages").delete().eq("id", message),
+        await client.from("conversations").update({ closed_at: null }).eq("id", conversation),
+      ];
+      expect(writes.map((w) => w.error?.code), who).toEqual(Array(4).fill("42501"));
+    }
+  });
+
+  it("a visitor runs none of it, and only the server runs the alerts", async () => {
+    const { conversation } = of("team");
+    const visitor = anonClient();
+    for (const answer of [
+      await visitor.rpc("inbox_list"),
+      await visitor.rpc("my_conversations"),
+      await visitor.rpc("conversation_page", { p_conversation: conversation }),
+      await visitor.rpc("send_message", { p_id: crypto.randomUUID(), p_to: { conversation }, p_body: "x" }),
+    ])
+      expect(answer.error?.code).toBe("42501");
+    for (const client of [visitor, await signInAs(owner)]) {
+      expect((await client.rpc("queue_message_alerts")).error?.code).toBe("42501");
+      expect((await client.rpc("message_alert_still_due", { p_key: "x" })).error?.code).toBe("42501");
+    }
+  });
+
+  it("taken off the job or out of a channel, someone loses the words and the file at once", async () => {
+    const off = await (await signInAs(owner)).rpc("remove_from_channel", { p_conversation: of("private").conversation, p_user: crewLead.id });
+    expect(off.error).toBeNull();
+    const gone = await adminClient().from("job_members").update({ removed_at: new Date().toISOString() }).eq("job_id", messageJob).eq("user_id", sub1.id).select("id");
+    expect(gone.data).toHaveLength(1);
+    for (const [person, kind] of [[crewLead, "private"], [sub1, "company"]] as const) {
+      const client = await signInAs(person);
+      expect((await client.rpc("can_read_conversation", { p_conversation: of(kind).conversation })).data).toBe(false);
+      expect((await client.rpc("send_message", { p_id: crypto.randomUUID(), p_to: { conversation: of(kind).conversation }, p_body: "x" })).error?.code).toBe("42501");
+      await expectNoAccess(person, of(kind).file);
+      expect((await client.from("notifications").select("id").eq("entity_id", of(kind).conversation)).data).toEqual([]);
+    }
   });
 });
 

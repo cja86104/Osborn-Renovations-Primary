@@ -208,3 +208,18 @@ test("another person's conversation address says it isn't here", async ({ page }
   await page.goto("/portal/messages");
   await expect(page).toHaveURL(/\/field\/messages$/);
 });
+
+test("a long conversation keeps its name and the way back in view", async ({ page }) => {
+  let conversation = await writeMessage(other, { kind: "team", job }, "First.");
+  for (let i = 2; i <= 12; i++) conversation = await writeMessage(other, { conversation }, `Line ${String(i)}.\n\nAnd more.`);
+  await signIn(page, crew);
+  await page.goto(`/field/messages/${conversation}`);
+  await expect(log(page).getByText("Line 12.")).toBeInViewport();
+  const heading = page.getByRole("heading", { level: 1, name: new RegExp(`^${JOB}`) });
+  const back = page.getByRole("link", { name: "Back to Messages" });
+  for (const part of [heading, back]) await expect(part).toBeInViewport({ ratio: 1 });
+  // In view and not behind the bar above it.
+  await back.click({ trial: true });
+  await back.click();
+  await expect(page).toHaveURL(/\/field\/messages$/);
+});
