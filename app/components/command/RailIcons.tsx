@@ -76,6 +76,13 @@ const GLYPHS: Record<NavIconKey, React.ReactNode> = {
       <path d="M18 13v3c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5v-3" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" />
     </>
   ),
+  // An envelope, its flap gold (locked mockup Main, Phase 6A).
+  messages: (
+    <>
+      <path d="M16 7h28v21H16z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M16 8.5l14 11 14-11" fill="none" stroke="var(--color-accent)" strokeWidth="2.2" strokeLinejoin="round" />
+    </>
+  ),
   // A funnel with a lead dropping in: inquiries narrowing to jobs (drawn for this product).
   leads: (
     <>

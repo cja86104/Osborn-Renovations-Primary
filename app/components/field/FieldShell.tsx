@@ -6,6 +6,7 @@ import { LineIcon } from "~/components/shell/LineIcons";
 import { AccountMenu } from "~/components/shell/AccountMenu";
 import type { NavItem } from "~/lib/auth/nav";
 import type { Brand } from "~/lib/theme/wordmark";
+import { useUnreadMessages } from "~/lib/use-unread-messages";
 import { cn } from "~/lib/utils";
 
 type FieldShellProps = {
@@ -21,7 +22,8 @@ type FieldShellProps = {
  * role in tan, paper workspace, a bottom bar of 60px tiles on phones and a slim side rail on wide screens.
  * Highest contrast, 48px minimum targets, no 3D.
  */
-export function FieldShell({ brand, user, nav, menu, children }: FieldShellProps) {
+export function FieldShell({ brand, user, children, ...loaded }: FieldShellProps) {
+  const { nav, menu } = useUnreadMessages(loaded.nav, loaded.menu);
   return (
     <div data-theme="daylight" className="flex min-h-dvh flex-col [--fieldbar-h:4.5rem]">
       <header className="sticky top-0 z-30 flex items-center gap-3 bg-brand px-4 [--color-accent:var(--brand-accent-on-primary,#c9c9c9)] pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-brand-ink lg:h-(--fieldbar-h) lg:py-0">
@@ -41,7 +43,8 @@ export function FieldShell({ brand, user, nav, menu, children }: FieldShellProps
             <NavLink
               key={item.to}
               to={item.to}
-              end
+              // Messages stays lit in a conversation; Today is only Today.
+              end={item.icon !== "messages"}
               className={({ isActive }) =>
                 cn(
                   "relative flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 px-1 text-ink/75 lg:flex-none lg:py-3 lg:text-brand-ink/80",
@@ -68,7 +71,8 @@ export function FieldShell({ brand, user, nav, menu, children }: FieldShellProps
             </NavLink>
           ))}
         </nav>
-        <main className="mx-auto w-full max-w-md flex-1 px-4 pt-5 pb-32 lg:pb-10">{children}</main>
+        {/* A conversation (data-fills) brings its own edges and fills what is left above the bar. */}
+        <main className="mx-auto w-full max-w-md flex-1 px-4 pt-5 pb-32 has-data-fills:flex has-data-fills:flex-col has-data-fills:px-0 has-data-fills:pt-0 has-data-fills:pb-[calc(61px+env(safe-area-inset-bottom))] lg:pb-10 lg:has-data-fills:pb-0">{children}</main>
       </div>
     </div>
   );

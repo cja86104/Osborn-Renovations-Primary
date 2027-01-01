@@ -7,9 +7,11 @@ import {
   MESSAGE_MAX,
   SEND_REFUSALS,
   shapeConversation,
+  shapeRows,
   type ChangeAnswer,
   type Conversation,
   type ConversationAnswer,
+  type MessageRow,
   type MessageTarget,
   type Refusal,
   type RefusalReason,
@@ -62,7 +64,7 @@ export const conversationChangeSchema = z.discriminatedUnion("intent", [
 /** What to say about a message that can't be taken: our own words where we wrote some, never the schema's. */
 export function invalidMessage(error: z.ZodError): Refusal {
   const ours = error.issues.find((issue) => issue.code === "custom" || (issue.code === "too_big" && issue.path[0] === "files"));
-  return { ok: false, reason: "invalid", message: ours?.message ?? "That message couldn't be read. Please try again." };
+  return { ok: false, reason: "invalid", message: ours?.message ?? "That message couldn’t be read. Please try again." };
 }
 
 type PostgresError = { code: string; message: string };
@@ -76,6 +78,7 @@ function refusalOf(error: PostgresError): Refusal {
   throw error as unknown as Error;
 }
 
+const startedSchema = z.strictObject({ id: uuid });
 const reasonSchema = z.enum(["too_fast", "closed", "nobody", "files", "too_late"]);
 const changeSchema = z.union([z.object({ ok: z.literal(true) }), z.object({ ok: z.literal(false), reason: reasonSchema })]);
 const sentSchema = z.union([z.object({ ok: z.literal(true), conversation: uuid, seq }), z.object({ ok: z.literal(false), reason: reasonSchema })]);
@@ -155,8 +158,34 @@ export async function clearNeedsAnswer(ctx: ServerCtx, conversation: string, upT
   return error === null ? { ok: true } : refusalOf(error);
 }
 
-export async function hasUnreadMessages(ctx: ServerCtx): Promise<boolean> {
-  const { data, error } = await ctx.supabase.rpc("my_unread_flags").single();
+/** What the signed-in person can write to: started ones first, newest first, then those nobody has written in. */
+export async function myConversations(ctx: ServerCtx): Promise<MessageRow[]> {
+  const { data, error } = await ctx.supabase.rpc("my_conversations");
   if (error !== null) throw error;
-  return data.message_unread;
+  return shapeRows(data);
+}
+
+/** Who an address like `new?kind=team&job=…` is for; the company and the person are always the reader's own. */
+export function targetFrom(ctx: ServerCtx, query: URLSearchParams): MessageTarget | null {
+  const kind = query.get("kind");
+  const target =
+    kind === "direct"
+      ? { kind, person: ctx.user.id }
+      : kind === "company"
+        ? { kind, job: query.get("job"), company: ctx.user.subCompanyId }
+        : { kind, job: query.get("job") };
+  const parsed = messageTargetSchema.safeParse(target);
+  return parsed.success ? parsed.data : null;
+}
+
+/** A conversation by who it is for: its page, started or not. Gone when it isn't theirs. */
+export async function readConversationFor(ctx: ServerCtx, to: MessageTarget, known?: number): Promise<ConversationAnswer> {
+  const { data, error } = await ctx.supabase.rpc("conversation_for", { p_to: to });
+  if (error !== null) {
+    if (error.code === "42501") return { kind: "gone" };
+    throw error;
+  }
+  const started = startedSchema.safeParse(data);
+  if (started.success) return readConversation(ctx, started.data.id, {});
+  return known === 0 ? { kind: "same" } : { kind: "page", page: shapeConversation(data) };
 }

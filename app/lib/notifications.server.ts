@@ -21,14 +21,14 @@ export async function listNotifications(
   return data;
 }
 
-/** Whether the person has anything unread, and anything unread about leads (the Leads tile's New tag); one call (0030). */
-export async function unreadFlags(ctx: ServerCtx): Promise<{ any: boolean; leads: boolean }> {
+/** Whether the person has anything unread, anything unread about leads (the Leads tile's New tag) and any unread message (0057); one call (0030). */
+export async function unreadFlags(ctx: ServerCtx): Promise<{ any: boolean; leads: boolean; messages: boolean }> {
   const { data, error } = await ctx.supabase.rpc("my_unread_flags");
   if (error !== null) throw error;
   const row = data[0];
   // Lead news only ever reaches owner and office; the tag is theirs alone.
   const leadNews = ctx.user.role === "owner" || ctx.user.role === "office";
-  return { any: row?.any_unread === true, leads: leadNews && row?.lead_unread === true };
+  return { any: row?.any_unread === true, leads: leadNews && row?.lead_unread === true, messages: row?.message_unread === true };
 }
 
 export async function markRead(ctx: ServerCtx, ids: string[]): Promise<void> {

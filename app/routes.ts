@@ -1,8 +1,11 @@
 import { index, layout, type RouteConfig, route } from "@react-router/dev/routes";
 
-/** Notifications and account exist in every area; each area mounts the same page modules under its own path. */
+/** Messages, notifications and account exist in every area; each area mounts the same page modules under its own path. */
 function areaPages(area: "portal" | "sub" | "field") {
   return [
+    // The office has its own inbox (Phase 6A).
+    route("messages", "routes/messages._index.tsx", { id: `${area}-messages` }),
+    route("messages/:where", "routes/messages.$where.tsx", { id: `${area}-conversation` }),
     route("notifications", "routes/office.notifications.tsx", { id: `${area}-notifications` }),
     route("account", "routes/office.account.tsx", { id: `${area}-account` }),
   ];

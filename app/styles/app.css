@@ -250,3 +250,12 @@ html[data-page-surface="light"] body {
     display: block;
   }
 }
+
+/* One's own message on the dark screens (locked mockup Homeowner, Phase 6A): cut at the other two corners from a panel. */
+@utility message-cut {
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+.message-cut :focus-visible,
+.message-cut:focus-visible {
+  outline-offset: -3px;
+}

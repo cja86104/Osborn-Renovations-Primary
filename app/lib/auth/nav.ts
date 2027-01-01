@@ -9,6 +9,7 @@ export type NavIconKey =
   | "people"
   | "settings"
   | "notifications"
+  | "messages"
   | "account"
   | "more"
   | "projects"
@@ -26,7 +27,7 @@ export type NavItem = { label: string; to: string; icon: NavIconKey; badge?: "ne
  * Leads 2, New projects 1 (Plans inside it from Phase 7), Suppliers 10, Trade partners 1; Archive is off the rail.
  * Homeowners: Calendar 7, Photos 8, Files 6, Messages 6; and so on. Nothing appears before its screen does.
  */
-export function navItemsFor(role: AppRole, flags: { hasUnread: boolean; hasUnreadLeads?: boolean } = { hasUnread: false }): NavItem[] {
+export function navItemsFor(role: AppRole, flags: { hasUnread: boolean; hasUnreadLeads?: boolean; hasUnreadMessages?: boolean } = { hasUnread: false }): NavItem[] {
   // Crew, trade partners and homeowners have no notifications panel to glance at in a bar, so the bar carries a
   // Notifications tile that says New when something is unread (Chris, 9 Dec 2026). It stays in the account menu too.
   const notificationsTile = (home: string): NavItem => ({
@@ -34,6 +35,13 @@ export function navItemsFor(role: AppRole, flags: { hasUnread: boolean; hasUnrea
     to: `${home}/notifications`,
     icon: "notifications",
     ...(flags.hasUnread ? { badge: "new" as const } : {}),
+  });
+  // Messages (Phase 6A) says New while a message is unread.
+  const messagesTile = (home: string): NavItem => ({
+    label: "Messages",
+    to: `${home}/messages`,
+    icon: "messages",
+    ...(flags.hasUnreadMessages === true ? { badge: "new" as const } : {}),
   });
   switch (role) {
     case "owner":
@@ -48,12 +56,12 @@ export function navItemsFor(role: AppRole, flags: { hasUnread: boolean; hasUnrea
         { label: "Trade partners", to: "/office/trade-partners", icon: "trade-partners" },
       ];
     case "homeowner":
-      return [{ label: "Home", to: "/portal", icon: "home" }, notificationsTile("/portal")];
+      return [{ label: "Home", to: "/portal", icon: "home" }, messagesTile("/portal"), notificationsTile("/portal")];
     case "sub":
-      return [{ label: "Home", to: "/sub", icon: "home" }, notificationsTile("/sub")];
+      return [{ label: "Home", to: "/sub", icon: "home" }, messagesTile("/sub"), notificationsTile("/sub")];
     case "crew_lead":
     case "crew":
-      return [{ label: "Today", to: "/field", icon: "today" }, notificationsTile("/field")];
+      return [{ label: "Today", to: "/field", icon: "today" }, messagesTile("/field"), notificationsTile("/field")];
   }
 }
 

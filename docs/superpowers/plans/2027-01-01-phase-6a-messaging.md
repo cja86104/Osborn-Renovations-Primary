@@ -149,8 +149,18 @@
 
 It matches `Crew`, `CrewThread`, `Partner`, `Homeowner` and `States`. New messages scroll into view only when the person was already at the bottom; otherwise a "New messages" button shows. Files upload one after another with their progress, and Send waits for them.
 
-- [ ] **Step 1: Failing tests.** Unit: `a send whose answer was lost is one message after Try again`, `an older answer never replaces a newer one`, `an answer over 15 seconds old says it can't check`, `seconds left counts down and the buttons go at 0`. E2E: `crew write to the office and see the answer without reloading`, `crew write to John, and it says who will see it`, `a job team conversation`, `a trade partner sends a photo and a PDF`, `a homeowner writes, edits, then unsends`, `a failed send keeps the words and the files`, `a new message never touches what is being typed or moves the page`, `taken off the job while it is open`, `another person's conversation address says it isn't here`, `New shows in the bar and goes once read`.
-- [ ] **Step 2: Implement.** **Step 3:** checks → exit 0. Stop for Chris: `npx playwright test tests/e2e/messages-crew.spec.ts tests/e2e/messages-portal.spec.ts tests/e2e/field-today.spec.ts tests/e2e/portal-home.spec.ts tests/e2e/portal-shell.spec.ts tests/e2e/sub-home.spec.ts tests/e2e/phone-width.spec.ts`.
+- [x] **Step 1: Failing tests.** Unit: `a send whose answer was lost is one message after Try again`, `an older answer never replaces a newer one`, `an answer over 15 seconds old says it can't check`, `seconds left counts down and the buttons go at 0`. E2E: `crew write to the office and see the answer without reloading`, `crew write to John, and it says who will see it`, `a job team conversation`, `a trade partner sends a photo and a PDF`, `a homeowner writes, edits, then unsends`, `a failed send keeps the words and the files`, `a new message never touches what is being typed or moves the page`, `taken off the job while it is open`, `another person's conversation address says it isn't here`, `New shows in the bar and goes once read`.
+- [x] **Step 2: Implement.** **Step 3:** checks → exit 0. Stop for Chris: `npx playwright test tests/e2e/messages-crew.spec.ts tests/e2e/messages-portal.spec.ts tests/e2e/field-today.spec.ts tests/e2e/portal-home.spec.ts tests/e2e/portal-shell.spec.ts tests/e2e/sub-home.spec.ts tests/e2e/phone-width.spec.ts`.
+
+**Built 1 Jan 2027, as the plan has it, with these details:**
+- The behavior is in `app/lib/conversation-watch.ts`, with no React in it, so lost answers and timing are unit tested; `useConversation` is the thin React side. Files are `app/lib/use-message-files.ts` and `app/lib/files/message-upload.client.ts`.
+- Words changed after a send whose answer was lost: if the first version had got through, the changed ones stay in the box as a message of their own, and it says so.
+- One nobody has written in is asked for at `/api/messages/new?kind=&job=`, so it turns into the real one on an open screen when somebody else writes first.
+- What is typed is kept in the browser tab (`sessionStorage`, under the person's id) until it is sent. Picked files aren't.
+- `GET /api/messages/unread` answers `{ unread, notifications }`: reading a conversation reads its notification, so both New tags are checked together. `useUnreadMessages(nav, menu)` tags them.
+- `data-fills` on a screen tells the shells to give it the whole space above the bar.
+- The writing box stays at the bottom on a desktop; on a phone it follows the last message, and the page opens there, before its code runs (nothing said yet: at the top).
+- Left for Task 6: `/office/messages`, so until then a message notification for owner and office opens a page that isn't there; `messages` in `AREA_SUBPAGES`; refreshing the lists while they are looked at.
 
 ### Task 6: The office inbox
 

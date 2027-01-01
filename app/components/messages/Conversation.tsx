@@ -1,0 +1,235 @@
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { TapButton } from "~/components/ui/tap-button";
+import { normalizePhone, telUrl } from "~/lib/leads";
+import { clockLabel, emptyWords, SEND_REFUSALS, type Conversation as Page, type MessageTarget, type Viewer } from "~/lib/messages";
+import { usePageRunning } from "~/lib/page-running";
+import { useConversation } from "~/lib/use-conversation";
+import { cn } from "~/lib/utils";
+import { Composer } from "./Composer";
+import { MessageList } from "./MessageList";
+import type { Tone } from "./tone";
+
+/** This close to the end of the page still counts as being there. */
+const NEAR_END = 120;
+/** Run by the browser as it reads the page the server sent, before anything is on the screen. */
+const OPEN_AT_END = "window.scrollTo(0,document.documentElement.scrollHeight)";
+const atEndNow = () => document.documentElement.scrollHeight - (window.scrollY + window.innerHeight) < NEAR_END;
+// The server draws the page too, where there is nothing to measure.
+const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+type Props = {
+  page: Page;
+  /** Who it is for, while nobody has written yet. */
+  target: MessageTarget | null;
+  viewer: Viewer;
+  tone: Tone;
+  timeZone: string;
+  /** When the server made this page (ISO), so the browser draws the same days. */
+  readAt: string;
+  phone: string | null;
+  header: ReactNode;
+  /** Where the list of conversations is; null when this is all there is. */
+  back: string | null;
+  draftKey: string;
+};
+
+/**
+ * A conversation: what was said, and the writing box under it (Phase 6A spec §7, §8; locked mockups CrewThread, Partner,
+ * Homeowner and States). Give it a key that changes with the conversation. New messages come into view only when the
+ * person was already at the end; otherwise a button says so, and nothing under their eyes or thumbs moves.
+ */
+export function Conversation({ page: first, target, viewer, tone, timeZone, readAt, phone, header, back, draftKey }: Props) {
+  const { state, watch } = useConversation(first, target);
+  const { page, signal, checkedAt, gone, signedOut } = state;
+  const running = usePageRunning();
+  const [atEnd, setAtEnd] = useState(true);
+  const [news, setNews] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [olderFailed, setOlderFailed] = useState(false);
+  const end = useRef<HTMLDivElement>(null);
+  const was = useRef<{ top: number; first: number | undefined; last: number | undefined } | null>(null);
+
+  const toEnd = useCallback(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  }, []);
+
+  // Opens at the newest message. Coming from inside the app, that is after the router has put the page where it puts every
+  // new one. A page the server sent is already there (OPEN_AT_END below): moving it as its code starts running would slide
+  // it under a finger that is already down, and the tap would be lost (1 Jan 2027).
+  const [fromServer] = useState(!running);
+  const openAtEnd = first.messages.length > 0;
+  useEffect(() => {
+    if (fromServer || !openAtEnd) return;
+    const frame = window.requestAnimationFrame(toEnd);
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [fromServer, openAtEnd, toEnd]);
+
+  useEffect(() => {
+    const scrolled = () => {
+      const now = atEndNow();
+      setAtEnd(now);
+      if (now) setNews(false);
+    };
+    window.addEventListener("scroll", scrolled, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", scrolled);
+    };
+  }, []);
+
+  useEffect(() => {
+    watch.read(atEnd);
+  }, [watch, atEnd]);
+
+  // What was added above the writing box moves the page by as much, so the box stays where it was under the thumb. When
+  // they have scrolled up, only older messages (added above what they are reading) move it.
+  const firstSeq = page.messages[0]?.seq;
+  const lastSeq = page.messages.at(-1)?.seq;
+  useBeforePaint(() => {
+    const top = (end.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
+    const before = was.current;
+    was.current = { top, first: firstSeq, last: lastSeq };
+    if (before === null || top === before.top) return;
+    const olderAdded = before.first !== undefined && firstSeq !== undefined && firstSeq < before.first;
+    if (atEnd || olderAdded) window.scrollBy(0, top - before.top);
+    else if (lastSeq !== before.last) setNews(true);
+  });
+
+  const now = new Date(Math.max(Date.parse(readAt), checkedAt));
+  const call = phone === null ? null : telUrl(normalizePhone(phone) ?? phone.replace(/\D/g, ""));
+
+  if (gone) {
+    return (
+      <div data-fills="" className="flex flex-1 flex-col">
+        {header}
+        <Notice>
+          <p className="m-0">
+            {SEND_REFUSALS.gone} {call === null ? "Ask the office if that’s a mistake." : <><a href={call} className="font-semibold text-ink underline decoration-accent underline-offset-4">Call the office</a> if that’s a mistake.</>}
+          </p>
+          {back !== null && <BackToMessages to={back} />}
+        </Notice>
+      </div>
+    );
+  }
+
+  return (
+    <div data-fills="" className="flex min-w-0 flex-1 flex-col [overflow-anchor:none]">
+      {header}
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4.5 px-4 py-5">
+        {page.older && (
+          <TapButton
+            className="min-h-12 self-center border border-accent px-4 text-[15px] font-medium text-ink"
+            disabled={state.loadingOlder}
+            onClick={() => {
+              void watch.older().then((ok) => {
+                setOlderFailed(!ok);
+              });
+            }}
+          >
+            {state.loadingOlder ? "Loading…" : "Earlier messages"}
+          </TapButton>
+        )}
+        {olderFailed && (
+          <p role="alert" className="m-0 text-center text-[15px] text-danger">
+            Those didn’t load. Check your signal, then try again.
+          </p>
+        )}
+        {page.messages.length === 0 && (
+          <div className="panel-cut flex flex-col gap-3 border border-line-strong bg-surface p-4.5 in-data-[theme=daylight]:border-accent">
+            <h2 className="m-0 font-heading text-[21px] leading-[1.15] font-semibold text-ink">Nothing here yet</h2>
+            <p className="m-0 text-[15px] leading-normal text-ink">{emptyWords(page)}</p>
+          </div>
+        )}
+        <MessageList messages={page.messages} pageAt={state.pageAt} now={now} timeZone={timeZone} tone={tone} label="Messages" changes={watch} />
+      </div>
+      {news && (
+        <div className="sticky bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 flex h-0 items-end justify-center lg:bottom-64">
+          <TapButton className="min-h-12 border border-accent bg-accent px-5 text-base font-semibold text-accent-ink in-data-[theme=daylight]:border-brand in-data-[theme=daylight]:bg-brand in-data-[theme=daylight]:text-brand-ink" onClick={toEnd}>
+            New messages
+          </TapButton>
+        </div>
+      )}
+      <div ref={end} />
+      <div className={cn("mx-auto w-full max-w-3xl bg-paper lg:sticky lg:z-10", tone === "dark" ? "lg:bottom-3" : "lg:bottom-0")}>
+        {/* One line that never leaves the page, so a change in it is read out. */}
+        <div role="status" className={cn(signal === "unknown" || signedOut ? "px-4 pb-3.5" : "")}>
+          {signedOut ? (
+            <StatusPanel title="You’re signed out">
+              <a href="" className="font-semibold text-ink underline decoration-accent underline-offset-4">
+                Sign in again
+              </a>{" "}
+              to see new messages. What you wrote stays here.
+            </StatusPanel>
+          ) : signal === "unknown" ? (
+            <StatusPanel title="Can’t check for new messages">Last checked {clockLabel(new Date(checkedAt), timeZone)}. We’ll keep trying.</StatusPanel>
+          ) : (
+            sending && <span className="sr-only">Sending</span>
+          )}
+        </div>
+        {page.canWrite ? (
+          <Composer
+            page={page}
+            viewer={viewer}
+            tone={tone}
+            draftKey={draftKey}
+            onSending={setSending}
+            send={async (draft) => {
+              const result = await watch.send(draft);
+              if (result.kind === "sent" || result.kind === "earlier") window.requestAnimationFrame(toEnd);
+              return result;
+            }}
+          />
+        ) : (
+          <p className="m-0 border-t border-line-strong px-4 py-4 text-[15px] leading-normal text-ink in-data-[theme=daylight]:border-line/25">{page.closed ? SEND_REFUSALS.closed : SEND_REFUSALS.nobody}</p>
+        )}
+      </div>
+      {!running && openAtEnd && <script dangerouslySetInnerHTML={{ __html: OPEN_AT_END }} />}
+    </div>
+  );
+}
+
+function StatusPanel({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="panel-cut flex flex-col gap-1 border border-line-strong bg-surface p-4 in-data-[theme=daylight]:border-accent">
+      <span className="text-base font-semibold text-accent in-data-[theme=daylight]:text-ink">{title}</span>
+      <span className="text-[15px] leading-normal text-ink">{children}</span>
+    </div>
+  );
+}
+
+export function Notice({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto w-full max-w-3xl px-4 py-5">
+      <section className="panel-cut flex flex-col items-start gap-3.5 border border-line-strong bg-surface p-4.5 text-[15px] leading-normal text-ink in-data-[theme=daylight]:border-accent">{children}</section>
+    </div>
+  );
+}
+
+export function BackToMessages({ to }: { to: string }) {
+  return (
+    <Link to={to} className="inline-flex min-h-12 items-center border border-accent px-4 text-[15px] font-medium text-ink no-underline">
+      Back to Messages
+    </Link>
+  );
+}
+
+/** The bar over a conversation opened from the list: back, its name, and who is in it. */
+export function ConversationHeader({ title, line, back, tone }: { title: string; line: string | null; back: string; tone: Tone }) {
+  return (
+    <div className="border-b border-line-strong px-4 py-3 in-data-[theme=daylight]:border-line/25">
+      <div className="mx-auto flex max-w-3xl items-center gap-3">
+        <Link to={back} aria-label="Back to Messages" className="flex size-12 shrink-0 items-center justify-center border border-accent text-accent in-data-[theme=daylight]:text-ink">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-5.5">
+            <path d="M14.5 5 8 12l6.5 7" />
+          </svg>
+        </Link>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h1 className={cn("m-0 font-heading leading-[1.15] text-ink [overflow-wrap:anywhere]", tone === "daylight" ? "text-[28px] font-bold" : "text-[23px] font-semibold")}>{title}</h1>
+          {line !== null && <p className={cn("m-0 text-ink-muted", tone === "daylight" ? "text-[15px]" : "text-[13px]")}>{line}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}

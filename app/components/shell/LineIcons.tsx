@@ -94,6 +94,7 @@ const PATHS: Record<LineIconKey, ReactNode> = {
       <path d="M10 20.5a2 2 0 0 0 4 0" />
     </>
   ),
+  messages: <path d="M3.5 5.5h17v13h-17zM3.5 6.5l8.5 7 8.5-7" />,
   account: (
     <>
       <circle cx="12" cy="8.5" r="3.8" />

@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { finishMessageUpload, sweepUnsentMessageFiles } from "~/lib/files/message-upload.server";
 import { getFileUrl } from "~/lib/files/upload.server";
 import type { Conversation, MessageTarget } from "~/lib/messages";
-import { clearNeedsAnswer, editMessage, hasUnreadMessages, markConversationRead, readConversation, sendMessage, sendMessageSchema, unsendMessage } from "~/lib/messages.server";
+import { clearNeedsAnswer, editMessage, markConversationRead, myConversations, readConversation, readConversationFor, sendMessage, sendMessageSchema, unsendMessage } from "~/lib/messages.server";
+import { unreadFlags } from "~/lib/notifications.server";
 import { adminClient } from "./support/clients";
 import { ensureCompanySettings } from "./support/company";
 import { ctxFor } from "./support/ctx";
@@ -74,6 +75,20 @@ describe("messages on Osborn Testing", () => {
     expect(await urlFor(homeowner, mine.data?.id ?? "")).toBeNull();
   });
 
+  it("a conversation is found by who it is for, before and after its first message", async () => {
+    const other = await createJob(`Messages later ${RUN}`);
+    await addMemberAsFixture(other, crew.id);
+    const to = { kind: "team", job: other } as const;
+    expect(await readConversationFor(await ctx(crew), to)).toMatchObject({ kind: "page", page: { id: null, canWrite: true, messages: [] } });
+    expect(await readConversationFor(await ctx(crew), to, 0)).toEqual({ kind: "same" });
+    expect(await readConversationFor(await ctx(homeowner), to)).toEqual({ kind: "gone" });
+    const listed = async () => (await myConversations(await ctx(crew))).find((r) => r.job?.id === other)?.id;
+    expect(await listed()).toBeNull();
+    const { conversation } = await send(crew, to, "First");
+    expect(await readConversationFor(await ctx(crew), to, 0)).toMatchObject({ kind: "page", page: { id: conversation, messages: [{ body: "First" }] } });
+    expect(await listed()).toBe(conversation);
+  });
+
   it("office can't open a private channel's photo by its link", async () => {
     const made = await (await ctx(owner)).supabase.rpc("create_channel", { p_name: `Private ${RUN}`, p_people: [crew.id] });
     const conversation = made.data ?? "";
@@ -101,7 +116,7 @@ describe("messages on Osborn Testing", () => {
     const id = crypto.randomUUID();
     const first = await send(crew, { kind: "team", job }, "Running 15 late", [], id);
     expect(await send(crew, { kind: "team", job }, "Running 15 late", [], id)).toEqual(first);
-    expect(await hasUnreadMessages(await ctx(office))).toBe(true);
+    expect(await unreadFlags(await ctx(office))).toMatchObject({ messages: true, any: true });
     const page = await pageOf(office, first.conversation);
     expect(page.messages.map((m) => m.body)).toEqual(["Running 15 late"]);
     expect(await readConversation(await ctx(office), first.conversation, { known: page.version })).toEqual({ kind: "same" });

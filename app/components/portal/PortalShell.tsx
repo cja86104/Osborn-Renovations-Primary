@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
+import { useLocation } from "react-router";
 import { Wordmark } from "~/components/brand/Wordmark";
 import { IconRail } from "~/components/command/IconRail";
 import { AccountMenu } from "~/components/shell/AccountMenu";
 import { LineIcon } from "~/components/shell/LineIcons";
 import { ShellFrame, SHELL_BACKGROUND } from "~/components/shell/ShellFrame";
 import type { NavItem } from "~/lib/auth/nav";
+import { normalizeId } from "~/lib/ids";
 import type { Brand } from "~/lib/theme/wordmark";
+import { useUnreadMessages } from "~/lib/use-unread-messages";
 import { cn } from "~/lib/utils";
 
 type PortalShellProps = {
@@ -66,10 +69,16 @@ function TradePartnerTitle({ brand, trade, user, menu }: TitleProps & { trade: s
   );
 }
 
+const jobIn = (search: string) => normalizeId(new URLSearchParams(search).get("job") ?? "");
+
 /** The dark portal layout for homeowners and trade partners (locked mockups): title bar, rail or bottom bar, stage. */
-export function PortalShell({ brand, portal, trade, user, nav, menu, children }: PortalShellProps) {
+export function PortalShell({ brand, portal, trade, user, children, ...loaded }: PortalShellProps) {
+  const { nav: tagged, menu } = useUnreadMessages(loaded.nav, loaded.menu);
+  // A homeowner's Messages is about the project they have open, and Home goes back to it (Phase 6A).
+  const job = jobIn(useLocation().search);
+  const nav = portal === "homeowner" && job !== null ? tagged.map((item) => (item.icon === "home" || item.icon === "messages" ? { ...item, to: `${item.to}?job=${job}` } : item)) : tagged;
   return (
-    <div data-theme="command" className={cn("min-h-dvh [--titlebar-h:6.5rem] lg:p-3", SHELL_BACKGROUND)}>
+    <div data-theme="command" className={cn("flex min-h-dvh flex-col [--titlebar-h:6.5rem] lg:p-3", SHELL_BACKGROUND)}>
       {/* Desktop: the mockup's square gold frame, over a page that scrolls normally. */}
       <ShellFrame cut={false} />
       <header className="sticky top-0 z-30 border-b border-line-strong bg-(--cc-deep)/92 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur lg:top-3 lg:flex lg:h-(--titlebar-h) lg:items-center lg:px-8 lg:py-0 lg:backdrop-blur-none lg:bg-[radial-gradient(ellipse_at_50%_0%,var(--cc-glow)_0%,var(--cc-deep)_55%,var(--color-paper)_100%)] lg:bg-fixed">
@@ -79,9 +88,10 @@ export function PortalShell({ brand, portal, trade, user, nav, menu, children }:
             <TradePartnerTitle brand={brand} trade={trade} user={user} menu={menu} />
           )}
       </header>
-      <div className="lg:flex">
+      <div className="flex flex-1 flex-col lg:flex-row">
         <IconRail nav={nav} variant="portal" />
-        <main className="mx-auto w-full max-w-[1400px] min-w-0 flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-6 lg:pb-8">{children}</main>
+        {/* A conversation (data-fills) brings its own edges and fills what is left above the bar. */}
+        <main className="mx-auto w-full max-w-[1400px] min-w-0 flex-1 px-4 pt-5 pb-28 has-data-fills:flex has-data-fills:flex-col has-data-fills:px-0 has-data-fills:pt-0 has-data-fills:pb-[calc(61px+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:pt-6 lg:pb-8 lg:has-data-fills:pb-0">{children}</main>
       </div>
     </div>
   );

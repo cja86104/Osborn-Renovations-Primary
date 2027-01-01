@@ -25,12 +25,13 @@ test.afterAll(async () => {
 
 const mainNav = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "Main" });
 
-test("crew see Today and Notifications in the bar and the rest in the account menu", async ({ page }) => {
+test("crew see Today, Messages and Notifications in the bar and the rest in the account menu", async ({ page }) => {
   await signInThroughUi(page, crew);
   const links = mainNav(page).getByRole("link");
-  await expect(links).toHaveCount(2);
+  await expect(links).toHaveCount(3);
   await expect(links.nth(0)).toHaveText(/Today/);
-  await expect(links.nth(1)).toHaveText(/Notifications/);
+  await expect(links.nth(1)).toHaveText(/Messages/);
+  await expect(links.nth(2)).toHaveText(/Notifications/);
   await page.getByRole("banner").getByRole("button", { name: /account menu/i }).click();
   await expect(page.getByRole("menuitem", { name: /Notifications/ })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Account" })).toBeVisible();

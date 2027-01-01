@@ -1,7 +1,7 @@
 // The words and shapes of messages (Phase 6A spec §6–§8), and the server's answers about them.
 import { redirect } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { agoLabel, peopleLine, previewOf, SEND_REFUSALS, shapeConversation, shapeRows, titleOf, type ConversationHead, type MessageRow } from "~/lib/messages";
+import { agoLabel, authorLabel, conversationPath, dayLabel, emptyWords, leftLabel, ownerNames, peopleLine, previewOf, SEND_REFUSALS, shapeConversation, shapeRows, sizeLabel, titleOf, writeTo, type ConversationHead, type MessageRow } from "~/lib/messages";
 import { answerInJson } from "~/lib/message-answers.server";
 import { editMessage, invalidMessage, messageTargetSchema, readConversation, sendMessage, sendMessageSchema } from "~/lib/messages.server";
 import { fakeSupabase, PostgresRefusal, type FakeSupabase } from "./support/supabase-http";
@@ -120,6 +120,52 @@ describe("titleOf and peopleLine", () => {
   });
 });
 
+describe("words in a conversation (locked mockups CrewThread, Homeowner, Partner and States)", () => {
+  const john = { id: "j1", name: "John Osborn" };
+  const crew = { id: BEN.id, role: "crew" } as const;
+  const conversation = shapeConversation({ ...page, owners: [john] });
+  it("who wrote it: You, the office and owners by their place, everyone else by name", () => {
+    const [m] = conversation.messages;
+    if (m === undefined) throw new Error("no message");
+    expect(authorLabel({ ...m, mine: true })).toBe("You");
+    expect(authorLabel({ ...m, author: "Karen Bell", role: "office" })).toBe("Karen Bell · Office");
+    expect(authorLabel({ ...m, author: "John Osborn", role: "owner" })).toBe("John Osborn · Owner");
+    expect(authorLabel(m)).toBe("Dana Miller");
+  });
+  it("the day: today, yesterday, then the date", () => {
+    const now = new Date("2027-03-04T15:24:00Z");
+    expect(["2027-03-04T05:30:00Z", "2027-03-04T04:30:00Z", "2027-03-01T12:12:00Z", "2026-12-04T15:00:00Z"].map((at) => dayLabel(at, now, "America/New_York"))).toEqual(["Today", "Yesterday", "Mon, Mar 1", "Fri, Dec 4, 2026"]);
+  });
+  it("owners by first name, whole when two share it", () => {
+    expect(ownerNames([john])).toEqual(["John"]);
+    expect(ownerNames([john, { id: "j2", name: "John Reed" }, { id: "m", name: "Mary Osborn" }])).toEqual(["John Osborn", "John Reed", "Mary"]);
+  });
+  it("who the box writes to", () => {
+    expect(writeTo(conversation, { id: DANA.id, role: "homeowner" }, null)).toBe("Write to the office");
+    expect(writeTo(conversation, { id: DANA.id, role: "homeowner" }, "John")).toBe("Write to John");
+    expect(writeTo({ ...conversation, kind: "team" }, crew, null)).toBe("Write to everyone on the job");
+    expect(writeTo({ ...conversation, kind: "private", name: "Leadership" }, crew, null)).toBe("Write to Leadership");
+  });
+  it("nobody has written yet: who will see it", () => {
+    expect(emptyWords(conversation)).toBe("Ask a question or send a photo. The office and John will both see it.");
+    expect(emptyWords({ ...conversation, owners: [] })).toBe("Ask a question or send a photo. The office will see it.");
+    expect(emptyWords({ ...conversation, kind: "team", owners: [] })).toBe("Everyone on the job and the office will see what’s written here.");
+    expect(emptyWords({ ...conversation, kind: "private", owners: [] })).toBe("Only the people in this channel will see what’s written here.");
+  });
+  it("the minute, and a file's size", () => {
+    expect([60, 48, 5].map(leftLabel)).toEqual(["1:00 left", "0:48 left", "0:05 left"]);
+    expect([300, 2_201_000, 15 * 1024, 26_214_400].map(sizeLabel)).toEqual(["1 KB", "2.1 MB", "15 KB", "25 MB"]);
+  });
+  it("its address, started or not", () => {
+    const [started] = shapeRows([row]);
+    if (started === undefined) throw new Error("no row");
+    expect(conversationPath("portal", started)).toBe(`/portal/messages/${ID}`);
+    expect(conversationPath("portal", { ...started, id: null })).toBe(`/portal/messages/new?kind=homeowner&job=${JOB}`);
+    expect(conversationPath("sub", { ...started, id: null, kind: "company" })).toBe(`/sub/messages/new?kind=company&job=${JOB}`);
+    expect(conversationPath("field", { ...started, id: null, kind: "direct", job: null })).toBe("/field/messages/new?kind=direct");
+  });
+});
+
 describe("what a send may hold", () => {
   const ok = { id: ID, to: { conversation: ID }, body: " Hi\r\nthere ", files: [], forOwner: null };
   it("words or files, trimmed, up to 4,000 characters with an emoji counted once", () => {
@@ -143,7 +189,7 @@ describe("what a send may hold", () => {
     expect(words({ ...ok, body: "" })).toEqual({ ok: false, reason: "invalid", message: "Write something or add a file." });
     expect(words({ ...ok, body: "x".repeat(4001) })?.message).toBe("A message can be up to 4,000 characters.");
     expect(words({ ...ok, files: Array.from({ length: 11 }, () => crypto.randomUUID()) })?.message).toBe("A message can have up to 10 files.");
-    for (const broken of [null, { ...ok, id: "x" }, { ...ok, body: 4 }]) expect(words(broken)?.message).toBe("That message couldn't be read. Please try again.");
+    for (const broken of [null, { ...ok, id: "x" }, { ...ok, body: 4 }]) expect(words(broken)?.message).toBe("That message couldn’t be read. Please try again.");
   });
   it("goes to one place, described whole", () => {
     for (const to of [{ conversation: ID }, { kind: "team", job: JOB }, { kind: "homeowner", job: JOB }, { kind: "company", job: JOB, company: ID }, { kind: "direct", person: ID }]) expect(messageTargetSchema.safeParse(to).success).toBe(true);

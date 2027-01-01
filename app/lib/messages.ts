@@ -11,6 +11,8 @@ const { obj, arr, str, strOrNull, int, oneOf, bool } = shapeParts;
 
 export const MESSAGE_MAX = 4_000;
 export const MESSAGE_FILES_MAX = 10;
+/** What a message can carry. An iPhone turns its own photo format into JPEG for a picker that asks for these. */
+export const MESSAGE_FILE_TYPES: readonly string[] = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 
 export const CONVERSATION_KINDS = ["team", "company", "homeowner", "direct", "private"] as const;
 export type ConversationKind = (typeof CONVERSATION_KINDS)[number];
@@ -67,12 +69,12 @@ export type SendAnswer = { ok: true; conversation: string; seq: number } | Refus
 export type ChangeAnswer = { ok: true } | Refusal;
 
 export const SEND_REFUSALS = {
-  too_fast: "That's a lot of messages in one minute. Wait a moment, then try again.",
+  too_fast: "That’s a lot of messages in one minute. Wait a moment, then try again.",
   closed: "This channel is closed. You can still read it, but nobody can write in it.",
   nobody: "Nobody is left here to read it.",
-  files: "One of these files can't be sent. Take it off and add it again.",
-  too_late: "It's been more than a minute, so this message can't be changed.",
-  gone: "You can't open this conversation any more.",
+  files: "One of these files can’t be sent. Take it off and add it again.",
+  too_late: "It’s been more than a minute, so this message can’t be changed.",
+  gone: "You can’t open this conversation any more.",
 } as const;
 
 // ───────────────────────── Shapes ─────────────────────────
@@ -254,4 +256,64 @@ export function agoLabel(at: string, now: Date, timeZone: string, { waiting = fa
   }
   const sameYear = todayIn(now, timeZone).slice(0, 4) === todayIn(then, timeZone).slice(0, 4);
   return sameYear ? new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric" }).format(then) : formatDate(then, timeZone);
+}
+
+/** Who wrote it: the office and owners by their place, so a reply shows who sent it. */
+export function authorLabel(m: Pick<Message, "mine" | "author" | "role">): string {
+  if (m.mine) return "You";
+  return m.role === "owner" ? `${m.author} · Owner` : m.role === "office" ? `${m.author} · Office` : m.author;
+}
+
+export function clockLabel(at: Date, timeZone: string): string {
+  const { time, meridiem } = formatClock(at, timeZone);
+  return `${time} ${meridiem}`;
+}
+
+/** The line between days: Today, Yesterday, then "Mon, Mar 1", with the year when it isn't this one. */
+export function dayLabel(at: string, now: Date, timeZone: string): string {
+  const then = new Date(at);
+  const days = Math.round((Date.parse(todayIn(now, timeZone)) - Date.parse(todayIn(then, timeZone))) / DAY_MS);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  const thisYear = todayIn(now, timeZone).slice(0, 4) === todayIn(then, timeZone).slice(0, 4);
+  return new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric", ...(thisYear ? {} : { year: "numeric" }) }).format(then);
+}
+
+/** Owners as the To row names them: by first name, whole when two share it. */
+export function ownerNames(owners: readonly Named[]): string[] {
+  const firsts = owners.map((o) => firstName(o.name));
+  return owners.map((o, i) => (firsts.filter((f) => f === firsts[i]).length > 1 ? o.name : (firsts[i] ?? o.name)));
+}
+
+/** What the writing box is called. `owner`: the one picked in the To row. */
+export function writeTo(c: ConversationHead, viewer: Viewer, owner: string | null): string {
+  if (owner !== null) return `Write to ${owner}`;
+  if (c.kind === "private") return `Write to ${c.name ?? "this channel"}`;
+  if (c.kind === "team") return "Write to everyone on the job";
+  return isOffice(viewer.role) ? `Write to ${titleOf(c, viewer)}` : "Write to the office";
+}
+
+/** Who will see the first message, said before anyone has written. */
+export function emptyWords(c: Pick<Conversation, "kind" | "owners">): string {
+  if (c.kind === "team") return "Everyone on the job and the office will see what’s written here.";
+  if (c.kind === "private") return "Only the people in this channel will see what’s written here.";
+  const who = ownerNames(c.owners);
+  const seen = who.length === 0 ? "The office will see it." : `The office and ${listed(who)} will ${who.length === 1 ? "both" : "all"} see it.`;
+  return `Ask a question or send a photo. ${seen}`;
+}
+
+/** "0:48 left". */
+export const leftLabel = (seconds: number) => `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")} left`;
+
+export function sizeLabel(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  if (mb < 1) return `${String(Math.max(1, Math.round(bytes / 1024)))} KB`;
+  return `${mb.toFixed(1).replace(/\.0$/, "")} MB`;
+}
+
+/** Where a conversation opens in this area; one not started yet is named by what it is about. */
+export function conversationPath(area: string, c: ConversationHead): string {
+  const base = `/${area}/messages`;
+  if (c.id !== null) return `${base}/${c.id}`;
+  return `${base}/new?kind=${c.kind}${c.job === null ? "" : `&job=${c.job.id}`}`;
 }

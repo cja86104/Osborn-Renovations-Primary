@@ -1,17 +1,25 @@
 import { normalizeId } from "~/lib/ids";
 import { answerInJson } from "~/lib/message-answers.server";
 import type { ChangeAnswer, ConversationAnswer } from "~/lib/messages";
-import { clearNeedsAnswer, conversationChangeSchema, conversationQuerySchema, editMessage, invalidMessage, markConversationRead, readConversation, unsendMessage } from "~/lib/messages.server";
+import { clearNeedsAnswer, conversationChangeSchema, conversationQuerySchema, editMessage, invalidMessage, markConversationRead, readConversation, readConversationFor, targetFrom, unsendMessage } from "~/lib/messages.server";
 import { createSupabaseAdminClient } from "~/lib/supabase/server.server";
 import type { Route } from "./+types/api.messages.$conversationId";
 
-/** What is in a conversation now: `?known=` the version on the screen, `?before=` for older messages (Phase 6A spec §8). */
+/**
+ * What is in a conversation now: `?known=` the version on the screen, `?before=` for older messages (Phase 6A spec §8).
+ * `new?kind=&job=` is one nobody has written in yet, or the real one once somebody has.
+ */
 export function loader({ request, params }: Route.LoaderArgs) {
   return answerInJson<ConversationAnswer | { error: string }>(request, "Reading a conversation", async (session) => {
+    const { searchParams } = new URL(request.url);
+    const query = conversationQuerySchema.safeParse(Object.fromEntries(searchParams));
+    if (!query.success) return { body: { error: "Check the address." }, status: 400 };
+    if (params.conversationId === "new") {
+      const target = targetFrom(session, searchParams);
+      return { body: target === null ? { kind: "gone" } : await readConversationFor(session, target, query.data.known) };
+    }
     const id = normalizeId(params.conversationId);
     if (id === null) return { body: { kind: "gone" } };
-    const query = conversationQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
-    if (!query.success) return { body: { error: "Check the address." }, status: 400 };
     return { body: await readConversation(session, id, query.data) };
   });
 }

@@ -80,7 +80,7 @@ export default function TradePartnerHome({ loaderData }: Route.ComponentProps) {
           )}
           <NotificationsPanel items={latest} viewAllTo="/sub/notifications" />
         </div>
-        <ContactOfficePanel brand={brand} />
+        <ContactOfficePanel brand={brand} messagesTo={jobs.length === 0 ? null : "/sub/messages"} />
       </div>
     </div>
   );

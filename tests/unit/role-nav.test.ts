@@ -34,24 +34,31 @@ describe("navItemsFor (rail and phone bar: one tile per delivered phase screen)"
     expect(navItemsFor("office", { hasUnread: true, hasUnreadLeads: true }).find((i) => i.label === "Leads")?.badge).toBe("new");
     expect(navItemsFor("office", { hasUnread: true, hasUnreadLeads: false }).find((i) => i.label === "Leads")?.badge).toBeUndefined();
   });
-  it("homeowner: Home, then Notifications in the portal (9 Dec 2026)", () => {
-    expect(labels(navItemsFor("homeowner"))).toEqual(["Home", "Notifications"]);
-    expect(paths(navItemsFor("homeowner"))).toEqual(["/portal", "/portal/notifications"]);
+  it("homeowner: Home, Messages, Notifications in the portal (Messages 1 Jan 2027)", () => {
+    expect(labels(navItemsFor("homeowner"))).toEqual(["Home", "Messages", "Notifications"]);
+    expect(paths(navItemsFor("homeowner"))).toEqual(["/portal", "/portal/messages", "/portal/notifications"]);
   });
-  it("sub: Home, then Notifications in the trade partner portal", () => {
-    expect(labels(navItemsFor("sub"))).toEqual(["Home", "Notifications"]);
-    expect(paths(navItemsFor("sub"))).toEqual(["/sub", "/sub/notifications"]);
+  it("sub: Home, Messages, Notifications in the trade partner portal", () => {
+    expect(labels(navItemsFor("sub"))).toEqual(["Home", "Messages", "Notifications"]);
+    expect(paths(navItemsFor("sub"))).toEqual(["/sub", "/sub/messages", "/sub/notifications"]);
   });
-  it("crew lead and crew: Today, then Notifications in the field", () => {
+  it("crew lead and crew: Today, Messages, Notifications in the field", () => {
     for (const role of ["crew_lead", "crew"] as const) {
-      expect(labels(navItemsFor(role))).toEqual(["Today", "Notifications"]);
-      expect(paths(navItemsFor(role))).toEqual(["/field", "/field/notifications"]);
+      expect(labels(navItemsFor(role))).toEqual(["Today", "Messages", "Notifications"]);
+      expect(paths(navItemsFor(role))).toEqual(["/field", "/field/messages", "/field/notifications"]);
     }
   });
   it("the bar's Notifications tile says New when something is unread (crew, trade partners, homeowners)", () => {
     for (const role of ["homeowner", "sub", "crew_lead", "crew"] as const) {
       expect(navItemsFor(role, { hasUnread: true }).find((i) => i.label === "Notifications")?.badge).toBe("new");
       expect(navItemsFor(role, { hasUnread: false }).some((i) => i.badge !== undefined)).toBe(false);
+    }
+  });
+  it("Messages says New for a message, and only then (Phase 6A)", () => {
+    for (const role of ["homeowner", "sub", "crew_lead", "crew"] as const) {
+      const badges = (flags: { hasUnread: boolean; hasUnreadMessages?: boolean }) => navItemsFor(role, flags).filter((i) => i.badge === "new").map((i) => i.label);
+      expect(badges({ hasUnread: false, hasUnreadMessages: true })).toEqual(["Messages"]);
+      expect(badges({ hasUnread: true, hasUnreadMessages: false })).toEqual(["Notifications"]);
     }
   });
   it("owner and office keep Notifications on the home and in the menu, not the rail", () => {

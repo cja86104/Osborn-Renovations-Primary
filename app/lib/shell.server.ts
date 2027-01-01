@@ -18,7 +18,7 @@ export async function shellData(session: RequiredSession) {
       initials: initialsOf(session.user.displayName),
       roleLabel: roleLabel(session.user.role),
     },
-    nav: navItemsFor(session.user.role, { hasUnread: unread.any, hasUnreadLeads: unread.leads }),
+    nav: navItemsFor(session.user.role, { hasUnread: unread.any, hasUnreadLeads: unread.leads, hasUnreadMessages: unread.messages }),
     menu: menuItemsFor(session.user.role, { hasUnread: unread.any }),
   };
 }
