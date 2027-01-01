@@ -237,6 +237,12 @@ export function createConversationWatch(first: Conversation, target: MessageTarg
     },
     edit: (id: string, body: string) => change({ intent: "edit", id, body }),
     unsend: (id: string) => change({ intent: "unsend", id }),
+    /** No reply needed, up to this message. What to say, or null when it was saved. */
+    answered: async (seq: number): Promise<string | null> => {
+      const refusal = await change({ intent: "answered", seq });
+      if (refusal === null) ports.told();
+      return refusal;
+    },
     /** The messages before the first one shown. False when they couldn't be read. */
     older: async (): Promise<boolean> => {
       const before = state.page.messages[0]?.seq;

@@ -22,12 +22,12 @@ const routePaths = declaredPaths(routeConfig);
 const declared = (path: string) => routePaths.has(path);
 
 describe("navItemsFor (rail and phone bar: one tile per delivered phase screen)", () => {
-  it("owner and office: Job map, Money, Leads, New projects, Trade partners (9 Dec 2026 rail order; Money arrives in Phase 5)", () => {
+  it("owner and office: Job map, Messages, Money, Leads, New projects, Trade partners (9 Dec 2026 rail order; Messages second, 1 Jan 2027)", () => {
     for (const role of ["owner", "office"] as const) {
       const items = navItemsFor(role);
-      expect(labels(items)).toEqual(["Job map", "Money", "Leads", "New projects", "Trade partners"]);
-      expect(paths(items)).toEqual(["/office", "/office/money", "/office/leads", "/office/projects", "/office/trade-partners"]);
-      expect(items.map((i) => i.icon)).toEqual(["job-map", "money", "leads", "projects", "trade-partners"]);
+      expect(labels(items)).toEqual(["Job map", "Messages", "Money", "Leads", "New projects", "Trade partners"]);
+      expect(paths(items)).toEqual(["/office", "/office/messages", "/office/money", "/office/leads", "/office/projects", "/office/trade-partners"]);
+      expect(items.map((i) => i.icon)).toEqual(["job-map", "messages", "money", "leads", "projects", "trade-partners"]);
     }
   });
   it("owner and office: Leads says New while a lead notification is unread", () => {
@@ -55,10 +55,11 @@ describe("navItemsFor (rail and phone bar: one tile per delivered phase screen)"
     }
   });
   it("Messages says New for a message, and only then (Phase 6A)", () => {
-    for (const role of ["homeowner", "sub", "crew_lead", "crew"] as const) {
+    for (const role of APP_ROLES) {
       const badges = (flags: { hasUnread: boolean; hasUnreadMessages?: boolean }) => navItemsFor(role, flags).filter((i) => i.badge === "new").map((i) => i.label);
       expect(badges({ hasUnread: false, hasUnreadMessages: true })).toEqual(["Messages"]);
-      expect(badges({ hasUnread: true, hasUnreadMessages: false })).toEqual(["Notifications"]);
+      // The office keeps Notifications on its home and in the menu.
+      expect(badges({ hasUnread: true, hasUnreadMessages: false })).toEqual(role === "owner" || role === "office" ? [] : ["Notifications"]);
     }
   });
   it("owner and office keep Notifications on the home and in the menu, not the rail", () => {

@@ -8,15 +8,22 @@ import {
   SEND_REFUSALS,
   shapeConversation,
   shapeRows,
+  shapeTargets,
   type ChangeAnswer,
   type Conversation,
   type ConversationAnswer,
+  type ConversationHead,
   type MessageRow,
   type MessageTarget,
+  type Named,
+  type Recipients,
   type Refusal,
   type RefusalReason,
   type SendAnswer,
 } from "~/lib/messages";
+import type { InboxAnswer } from "~/lib/inbox-watch";
+import { jobStatusLabel } from "~/lib/jobs";
+import { areaFor } from "~/lib/auth/areas";
 import type { AppSupabaseClient } from "~/lib/supabase/server.server";
 
 /**
@@ -165,14 +172,15 @@ export async function myConversations(ctx: ServerCtx): Promise<MessageRow[]> {
   return shapeRows(data);
 }
 
-/** Who an address like `new?kind=team&job=…` is for; the company and the person are always the reader's own. */
+/** Who an address like `new?kind=team&job=…` is for. The office says which company or person; for anyone else it is their own. */
 export function targetFrom(ctx: ServerCtx, query: URLSearchParams): MessageTarget | null {
   const kind = query.get("kind");
+  const staff = areaFor(ctx.user.role) === "office";
   const target =
     kind === "direct"
-      ? { kind, person: ctx.user.id }
+      ? { kind, person: staff ? query.get("person") : ctx.user.id }
       : kind === "company"
-        ? { kind, job: query.get("job"), company: ctx.user.subCompanyId }
+        ? { kind, job: query.get("job"), company: staff ? query.get("company") : ctx.user.subCompanyId }
         : { kind, job: query.get("job") };
   const parsed = messageTargetSchema.safeParse(target);
   return parsed.success ? parsed.data : null;
@@ -188,4 +196,69 @@ export async function readConversationFor(ctx: ServerCtx, to: MessageTarget, kno
   const started = startedSchema.safeParse(data);
   if (started.success) return readConversation(ctx, started.data.id, {});
   return known === 0 ? { kind: "same" } : { kind: "page", page: shapeConversation(data) };
+}
+
+// ───────────────────────── Owner and office ─────────────────────────
+export const inboxQuerySchema = z.object({
+  find: z.string().trim().max(120).default(""),
+  before: z.iso.datetime({ offset: true }).optional(),
+});
+
+/** The inbox: what needs an answer, the private channels they are in, and the newest of the rest; or what `find` matches. */
+export async function readInbox(ctx: ServerCtx, { find = "", before }: { find?: string; before?: string | undefined } = {}): Promise<InboxAnswer> {
+  const readAt = new Date().toISOString();
+  const { data, error } = await ctx.supabase.rpc("inbox_list", { ...(find === "" ? {} : { p_find: find }), ...(before === undefined ? {} : { p_before: before }) });
+  if (error !== null) throw error;
+  const answer = z.strictObject({ rows: z.unknown(), older: z.boolean() }).parse(data);
+  return { rows: shapeRows(answer.rows), older: answer.older, readAt };
+}
+
+/** A job's conversations, for its card. */
+export async function jobConversations(ctx: ServerCtx, job: string): Promise<MessageRow[]> {
+  const { data, error } = await ctx.supabase.rpc("job_conversations", { p_job: job });
+  if (error !== null) throw error;
+  return shapeRows(data);
+}
+
+/** The active owners, for the "For John" filter. */
+export async function activeOwners(ctx: ServerCtx): Promise<Named[]> {
+  const { data, error } = await ctx.supabase.from("profiles").select("id, display_name").eq("role", "owner").eq("status", "active").order("created_at").order("id");
+  if (error !== null) throw error;
+  return data.map((p) => ({ id: p.id, name: p.display_name }));
+}
+
+/** Who on a job can be written to, or null when there is no such job. */
+export async function jobTargets(ctx: ServerCtx, jobId: string): Promise<{ job: Named; targets: ConversationHead[] } | null> {
+  const [job, targets] = await Promise.all([ctx.supabase.from("jobs").select("id, name").eq("id", jobId).maybeSingle(), ctx.supabase.rpc("message_targets", { p_job: jobId })]);
+  if (job.error !== null) throw job.error;
+  if (targets.error !== null) throw targets.error;
+  return job.data === null ? null : { job: job.data, targets: shapeTargets(targets.data, job.data) };
+}
+
+const JOBS_SHOWN = 8;
+const CREW_SHOWN = 20;
+const JOB_COLUMNS = "id, name, status, created_at";
+
+/** Jobs and crew to write to: those whose name, or customer's, has these words; with none, the newest open jobs and the crew. */
+export async function findRecipients(ctx: ServerCtx, find: string): Promise<Recipients> {
+  // % and _ are wildcards in ilike, and a backslash escapes: typed ones are matched as spaces.
+  const words = find.replace(/[%_\\*]/g, " ").trim();
+  const like = `%${words}%`;
+  const jobs = () => ctx.supabase.from("jobs").select(`${JOB_COLUMNS}, customer:customers(display_name)`).order("created_at", { ascending: false }).limit(JOBS_SHOWN);
+  const crew = ctx.supabase.from("profiles").select("id, display_name").in("role", ["crew_lead", "crew"]).eq("status", "active").order("display_name").limit(CREW_SHOWN);
+  const [byName, byCustomer, people] = await Promise.all([
+    words === "" ? jobs().neq("status", "complete") : jobs().ilike("name", like),
+    words === ""
+      ? null
+      : ctx.supabase.from("jobs").select(`${JOB_COLUMNS}, customer:customers!inner(display_name)`).ilike("customer.display_name", like).order("created_at", { ascending: false }).limit(JOBS_SHOWN),
+    words === "" ? crew : crew.ilike("display_name", like),
+  ]);
+  if (byName.error !== null) throw byName.error;
+  if (byCustomer !== null && byCustomer.error !== null) throw byCustomer.error;
+  if (people.error !== null) throw people.error;
+  const found = new Map([...byName.data, ...(byCustomer?.data ?? [])].map((j) => [j.id, j]));
+  return {
+    jobs: [...found.values()].slice(0, JOBS_SHOWN).map((j) => ({ id: j.id, name: j.name, line: [j.customer?.display_name, jobStatusLabel(j.status)].filter((part) => part !== undefined).join(" · ") })),
+    crew: people.data.map((p) => ({ id: p.id, name: p.display_name })),
+  };
 }

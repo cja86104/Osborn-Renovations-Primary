@@ -21,7 +21,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const session = await requireUser(request);
   const area = areaFor(session.user.role);
   const list = `/${area}/messages`;
-  if (area === "office" || !url.pathname.startsWith(`${list}/`)) throw redirect(area === "office" ? "/office" : list, { headers: session.headers });
+  if (area === "office" || !url.pathname.startsWith(`${list}/`)) throw redirect(list, { headers: session.headers });
   const id = normalizeId(params.where);
   const target: MessageTarget | null = params.where === "new" ? targetFrom(session, url.searchParams) : null;
   const read = async (): Promise<ConversationAnswer> => {

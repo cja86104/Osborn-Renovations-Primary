@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { finishMessageUpload, sweepUnsentMessageFiles } from "~/lib/files/message-upload.server";
 import { getFileUrl } from "~/lib/files/upload.server";
 import type { Conversation, MessageTarget } from "~/lib/messages";
-import { clearNeedsAnswer, editMessage, markConversationRead, myConversations, readConversation, readConversationFor, sendMessage, sendMessageSchema, unsendMessage } from "~/lib/messages.server";
+import { clearNeedsAnswer, editMessage, findRecipients, jobConversations, jobTargets, markConversationRead, myConversations, readConversation, readConversationFor, readInbox, sendMessage, sendMessageSchema, unsendMessage } from "~/lib/messages.server";
 import { unreadFlags } from "~/lib/notifications.server";
 import { adminClient } from "./support/clients";
 import { ensureCompanySettings } from "./support/company";
@@ -87,6 +87,31 @@ describe("messages on Osborn Testing", () => {
     const { conversation } = await send(crew, to, "First");
     expect(await readConversationFor(await ctx(crew), to, 0)).toMatchObject({ kind: "page", page: { id: conversation, messages: [{ body: "First" }] } });
     expect(await listed()).toBe(conversation);
+  });
+
+  it("the office's inbox, a job's card and who can be written to, and none of it for anyone else", async () => {
+    const { conversation } = await send(sub, { kind: "company", job, company }, "Can we start Monday?");
+    const staff = await ctx(office);
+    const waiting = (await readInbox(staff)).rows.find((r) => r.id === conversation);
+    expect(waiting).toMatchObject({ needsAnswer: true, company: { id: company } });
+    expect((await readInbox(staff, { find: `messages plumbing ${RUN}` })).rows.map((r) => r.id)).toEqual([conversation]);
+    expect((await readInbox(staff, { find: `nobody ${RUN}` })).rows).toEqual([]);
+    expect((await jobConversations(staff, job)).map((r) => r.id)).toContain(conversation);
+    const targets = await jobTargets(staff, job);
+    expect(targets?.targets.map((t) => t.kind)).toEqual(["team", "company", "homeowner"]);
+    expect(targets?.targets[1]?.id).toBe(conversation);
+    expect(await jobTargets(staff, crypto.randomUUID())).toBeNull();
+    // Another test here makes a second job with this run's code in its name.
+    const found = await findRecipients(staff, `${RUN}%`);
+    expect(found.jobs.map((j) => j.id)).toContain(job);
+    expect(found.jobs.every((j) => j.name.includes(RUN))).toBe(true);
+    expect(found.crew.map((p) => p.id)).toEqual([crew.id]);
+    for (const person of [crew, sub, homeowner]) {
+      const theirs = await ctx(person);
+      await expect(readInbox(theirs)).rejects.toMatchObject({ code: "42501" });
+      await expect(jobConversations(theirs, job)).rejects.toMatchObject({ code: "42501" });
+      await expect(jobTargets(theirs, job)).rejects.toMatchObject({ code: "42501" });
+    }
   });
 
   it("office can't open a private channel's photo by its link", async () => {

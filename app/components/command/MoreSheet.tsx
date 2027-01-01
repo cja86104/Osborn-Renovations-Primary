@@ -38,7 +38,8 @@ export function CommandPhoneBar({
       .flatMap((item) => (item.to === LEADS ? [item, SITE_VISITS] : [item])),
     ...menu,
   ];
-  const hasNew = menu.some((item) => item.badge === "new");
+  // Anything in the sheet that says New, messages among them.
+  const hasNew = sheetItems.some((item) => item.badge === "new");
   const [open, setOpen] = useState(false);
   const location = useLocation();
   // Close the sheet whenever the page changes, so a link tapped in it never leaves it covering the new page.

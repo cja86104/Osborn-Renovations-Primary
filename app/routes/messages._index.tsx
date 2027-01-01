@@ -37,7 +37,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const session = await requireUser(request);
   const area = areaFor(session.user.role);
   // The office's inbox is its own screen; someone in another area's address is sent to their own.
-  if (area === "office" || !url.pathname.startsWith(`/${area}/`)) throw redirect(area === "office" ? "/office" : `/${area}/messages`, { headers: session.headers });
+  if (area === "office" || !url.pathname.startsWith(`/${area}/`)) throw redirect(`/${area}/messages`, { headers: session.headers });
   await requireArea(request, area);
   const viewer: Viewer = { id: session.user.id, role: session.user.role };
   const [rows, brand, jobs] = await Promise.all([

@@ -7,6 +7,8 @@ import { JobTextFields, JobTextValues } from "~/components/command/JobTextFields
 import { Panel } from "~/components/command/Panel";
 import { StatusBadge } from "~/components/command/StatusBadge";
 import { ContractCard } from "~/components/contract/ContractCard";
+import { JobMessagesCard } from "~/components/jobs/JobMessagesCard";
+import { lineData } from "~/components/messages/InboxLine";
 import { QuickJobCard } from "~/components/jobs/QuickJobCard";
 import { PaymentsCard } from "~/components/payments/PaymentsCard";
 import { JobEstimateCard } from "~/components/estimate/EstimateCard";
@@ -69,6 +71,8 @@ import {
   updateJob,
 } from "~/lib/jobs.server";
 import { instantToLocalInput } from "~/lib/leads";
+import { conversationPath, jobRowOrder, onJobWords, type Viewer } from "~/lib/messages";
+import { jobConversations } from "~/lib/messages.server";
 import { quickCardTexts } from "~/lib/quick-jobs";
 import { callOffQuickJob, moveQuickJob, payLink, quickJobCard, setQuickTotal, TOTAL_REFUSALS, totalText, whenInstant, whenSchema } from "~/lib/quick-jobs.server";
 import { cn } from "~/lib/utils";
@@ -98,7 +102,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const jobId = jobIdParam.safeParse(params.jobId);
   if (!jobId.success) notFound();
   // Everything at once, so the panel waits for its longest chain of reads, not for all of them in turn (26 Dec 2026).
-  const [job, candidates, companyView, company, { estimate, accepted, savedByName }, contract, payments, quickRow] = await Promise.all([
+  const [job, candidates, companyView, company, { estimate, accepted, savedByName }, contract, payments, quickRow, conversations] = await Promise.all([
     getJobDetail(session, jobId.data),
     memberCandidates(session, jobId.data),
     getMapView(session.supabase),
@@ -109,6 +113,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     paymentsCardForJob(session, jobId.data),
     // A quick job's card, in place of Contract and Payments (Phase 5B): null for any other job.
     quickJobCard(session, jobId.data),
+    jobConversations(session, jobId.data),
   ]);
   if (job === null) notFound();
   // Written on the server in the company's time zone, so the browser shows the same text.
@@ -130,6 +135,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           local: { day: instantToLocalInput(quickRow.card.scheduledAt, timeZone).slice(0, 10), time: instantToLocalInput(quickRow.card.scheduledAt, timeZone).slice(11, 16) },
           link: quickRow.card.total === null ? null : payLink(quickRow.card.total.key),
         };
+  const viewer: Viewer = { id: session.user.id, role: session.user.role };
+  const now = new Date();
+  const messages = {
+    waiting: conversations.filter((c) => c.needsAnswer).length,
+    lines: conversations.sort(jobRowOrder).map((c) => lineData(c, { to: conversationPath("office", c), ...onJobWords(c, viewer), now, timeZone })),
+  };
   const contractNotice = contractNoticeSchema.safeParse(new URL(request.url).searchParams.get("contract"));
   const estimateSaved = latest === null ? null : savedText(latest.savedAt, savedByName, timeZone);
   // New projects sends `?pin=<reason>` when the new job was saved without a pin (spec 2026-12-10 §4).
@@ -151,6 +162,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       payments,
       invoiceLinks,
       quick,
+      messages,
       contractNotice: contractNotice.success ? CONTRACT_NOTICES[contractNotice.data] : null,
       isOwner: session.user.role === "owner",
     },
@@ -382,7 +394,7 @@ export default function JobPanel({ loaderData }: Route.ComponentProps) {
 
 function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loaderData"] }) {
   const { job, candidates, companyView, createdLabel, pinNotice, estimate, estimateSaved, accepted, timeZone } = loaderData;
-  const { contract, signLinks, contractNotice, isOwner, payments, invoiceLinks, quick } = loaderData;
+  const { contract, signLinks, contractNotice, isOwner, payments, invoiceLinks, quick, messages } = loaderData;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
@@ -428,7 +440,8 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
         </div>
       }
     >
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+      {/* One column no wider than the screen on a phone: a grid left to itself grows to fit its longest line. */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <Panel
           title="Job details"
           aside={
@@ -617,6 +630,7 @@ function JobPanelView({ loaderData }: { loaderData: Route.ComponentProps["loader
           message={message("customer")}
           busy={busy}
         />
+        <JobMessagesCard jobId={job.id} lines={messages.lines} waiting={messages.waiting} />
         {quick !== null && (
           <QuickJobCard
             {...quick}

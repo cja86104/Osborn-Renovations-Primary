@@ -9,6 +9,14 @@ export function tellMessagesRead(): void {
   window.dispatchEvent(new Event(READ));
 }
 
+/** Calls back when one is. Gives what stops it. */
+export function onMessagesRead(listener: () => void): () => void {
+  window.addEventListener(READ, listener);
+  return () => {
+    window.removeEventListener(READ, listener);
+  };
+}
+
 type Unread = { messages: boolean; notifications: boolean };
 
 async function askUnread(): Promise<Unread | null> {
@@ -48,12 +56,12 @@ export function useUnreadMessages(nav: NavItem[], menu: NavItem[]): { nav: NavIt
     };
     const timer = window.setInterval(check, EVERY_MS);
     document.addEventListener("visibilitychange", check);
-    window.addEventListener(READ, check);
+    const stop = onMessagesRead(check);
     return () => {
       on = false;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
-      window.removeEventListener(READ, check);
+      stop();
     };
   }, [nav]);
   if (answer?.nav !== nav) return { nav, menu };

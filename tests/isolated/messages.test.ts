@@ -425,3 +425,60 @@ describe("the record", () => {
     expect(rows.filter((r) => r.table_name === "conversations").map((r) => r.action)).toEqual(["insert"]);
   });
 });
+
+describe("opening a conversation and sending straight away", () => {
+  const waiting = async (count: number) => {
+    await expect
+      .poll(async () => (await database().admin.query<{ n: number }>("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'")).rows[0]?.n, { timeout: 10_000 })
+      .toBe(count);
+  };
+  /** A connection that can hold any row still, to stop the others exactly where the test needs them. */
+  const holderFor = async (who: string) => {
+    const client = await fx.as(who);
+    await client.query("reset role");
+    return client;
+  };
+  const stands = async (who: string, conversation: string) =>
+    (
+      await database().admin.query<{ read_seq: number; unread: number }>(
+        "select r.read_seq::int, (select count(*)::int from public.notifications n where n.recipient_id = r.user_id and n.entity_id = r.conversation_id and n.read_at is null) as unread from public.conversation_reads r where r.conversation_id = $1 and r.user_id = $2",
+        [conversation, who],
+      )
+    ).rows;
+
+  it("marking read and sending at once both go through (0059)", async () => {
+    const k = await m.jobPeople();
+    const { conversation } = await m.send(k.crew_lead, { kind: "team", job: k.job });
+    const holder = await holderFor(k.office);
+    const reader = await fx.as(k.crew);
+    // The send stops halfway, at somebody else's notification, holding the writer's own; then the writer's screen marks
+    // what it shows as read.
+    await holder.query("begin");
+    await holder.query("select 1 from public.notifications where recipient_id = $1 and entity_id = $2 for update", [k.office, conversation]);
+    const sent = m.send(k.crew, { conversation }, { body: "Got it." });
+    await waiting(1);
+    const marked = reader.query("select public.mark_conversation_read($1, 1)", [conversation]);
+    await waiting(2);
+    await holder.query("commit");
+    const outcome = await Promise.allSettled([sent, marked]);
+    expect(outcome.map((o) => (o.status === "fulfilled" ? "done" : String(o.reason)))).toEqual(["done", "done"]);
+    expect(await stands(k.crew, conversation)).toEqual([{ read_seq: 2, unread: 0 }]);
+  });
+
+  it("a message that arrives while an older one is being marked read still says New (0059)", async () => {
+    const k = await m.jobPeople();
+    const { conversation } = await m.send(k.crew_lead, { kind: "team", job: k.job });
+    await m.markRead(k.crew, conversation, 0);
+    const holder = await holderFor(k.office);
+    await holder.query("begin");
+    await holder.query("select 1 from public.conversation_reads where user_id = $1 and conversation_id = $2 for update", [k.crew, conversation]);
+    // Marking stops after it has looked at what the newest message is; another one comes before it goes on.
+    const marked = m.markRead(k.crew, conversation, 1);
+    await waiting(1);
+    const sent = m.send(k.crew_lead, { conversation });
+    await Promise.race([sent, new Promise((resolve) => setTimeout(resolve, 500))]);
+    await holder.query("commit");
+    await Promise.all([marked, sent]);
+    expect(await stands(k.crew, conversation)).toEqual([{ read_seq: 1, unread: 1 }]);
+  });
+});

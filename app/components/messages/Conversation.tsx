@@ -2,7 +2,8 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { Link } from "react-router";
 import { TapButton } from "~/components/ui/tap-button";
 import { normalizePhone, telUrl } from "~/lib/leads";
-import { clockLabel, emptyWords, SEND_REFUSALS, type Conversation as Page, type MessageTarget, type Viewer } from "~/lib/messages";
+import { ORG_ROLES, type AppRole } from "~/lib/auth/roles";
+import { clockLabel, emailsOffWords, emptyWords, SEND_REFUSALS, whoSees, type Conversation as Page, type Message, type MessageTarget, type Viewer } from "~/lib/messages";
 import { usePageRunning } from "~/lib/page-running";
 import { useConversation } from "~/lib/use-conversation";
 import { cn } from "~/lib/utils";
@@ -28,18 +29,25 @@ type Props = {
   /** When the server made this page (ISO), so the browser draws the same days. */
   readAt: string;
   phone: string | null;
-  header: ReactNode;
+  /** What is over it. For the office it takes the button that goes beside the name. */
+  header: ReactNode | ((tools: ReactNode) => ReactNode);
   /** Where the list of conversations is; null when this is all there is. */
   back: string | null;
   draftKey: string;
+  /** For the office: whether its newest message is already answered, so No reply needed has nothing to do. */
+  answered?: (conversation: string, newest: Message) => boolean;
 };
+
+/** Everything lines up with the writing box: a column of its own, or, beside the office's list, all there is. */
+const COLUMN = "mx-auto w-full max-w-3xl lg:in-data-wide:max-w-none";
+const EDGES = "px-4 lg:in-data-wide:px-8";
 
 /**
  * A conversation: what was said, and the writing box under it (Phase 6A spec §7, §8; locked mockups CrewThread, Partner,
  * Homeowner and States). Give it a key that changes with the conversation. New messages come into view only when the
  * person was already at the end; otherwise a button says so, and nothing under their eyes or thumbs moves.
  */
-export function Conversation({ page: first, target, viewer, tone, timeZone, readAt, phone, header, back, draftKey }: Props) {
+export function Conversation({ page: first, target, viewer, tone, timeZone, readAt, phone, header: over, back, draftKey, answered }: Props) {
   const { state, watch } = useConversation(first, target);
   const { page, signal, checkedAt, gone, signedOut } = state;
   const running = usePageRunning();
@@ -97,6 +105,28 @@ export function Conversation({ page: first, target, viewer, tone, timeZone, read
     else if (lastSeq !== before.last) setNews(true);
   });
 
+  // No reply needed: the newest message came from outside, and nobody has answered it or said this.
+  const office = (ORG_ROLES as readonly AppRole[]).includes(viewer.role);
+  const [cleared, setCleared] = useState({ to: 0, busy: false, refusal: null as string | null });
+  const newest = page.messages.filter((m) => !m.unsent).at(-1);
+  const waits = answered !== undefined && page.kind !== "private" && page.id !== null && newest !== undefined && !newest.fromOffice && newest.seq > cleared.to && !answered(page.id, newest);
+  const noReply = (className: string) =>
+    waits && (
+      <TapButton
+        className={cn("min-h-[46px] shrink-0 border border-line-strong px-4 text-[15px] font-medium text-ink hover:border-accent", className)}
+        disabled={cleared.busy}
+        onClick={() => {
+          setCleared((c) => ({ ...c, busy: true, refusal: null }));
+          void watch.answered(newest.seq).then((refusal) => {
+            setCleared((c) => ({ to: refusal === null ? newest.seq : c.to, busy: false, refusal }));
+          });
+        }}
+      >
+        No reply needed
+      </TapButton>
+    );
+  const header = typeof over === "function" ? over(noReply("hidden lg:block")) : over;
+
   const now = new Date(Math.max(Date.parse(readAt), checkedAt));
   const call = phone === null ? null : telUrl(normalizePhone(phone) ?? phone.replace(/\D/g, ""));
 
@@ -106,7 +136,7 @@ export function Conversation({ page: first, target, viewer, tone, timeZone, read
         {header}
         <Notice>
           <p className="m-0">
-            {SEND_REFUSALS.gone} {call === null ? "Ask the office if that’s a mistake." : <><a href={call} className="font-semibold text-ink underline decoration-accent underline-offset-4">Call the office</a> if that’s a mistake.</>}
+            {SEND_REFUSALS.gone} {office ? "Ask an owner if that’s a mistake." : call === null ? "Ask the office if that’s a mistake." : <><a href={call} className="font-semibold text-ink underline decoration-accent underline-offset-4">Call the office</a> if that’s a mistake.</>}
           </p>
           {back !== null && <BackToMessages to={back} />}
         </Notice>
@@ -117,7 +147,7 @@ export function Conversation({ page: first, target, viewer, tone, timeZone, read
   return (
     <div data-fills="" className="flex min-w-0 flex-1 flex-col [overflow-anchor:none]">
       {header}
-      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4.5 px-4 py-5">
+      <div className={cn("flex flex-1 flex-col gap-4.5 py-5", COLUMN, EDGES)}>
         {page.older && (
           <TapButton
             className="min-h-12 self-center border border-accent px-4 text-[15px] font-medium text-ink"
@@ -139,10 +169,16 @@ export function Conversation({ page: first, target, viewer, tone, timeZone, read
         {page.messages.length === 0 && (
           <div className="panel-cut flex flex-col gap-3 border border-line-strong bg-surface p-4.5 in-data-[theme=daylight]:border-accent">
             <h2 className="m-0 font-heading text-[21px] leading-[1.15] font-semibold text-ink">Nothing here yet</h2>
-            <p className="m-0 text-[15px] leading-normal text-ink">{emptyWords(page)}</p>
+            <p className="m-0 text-[15px] leading-normal text-ink">{office ? whoSees(page) : emptyWords(page)}</p>
           </div>
         )}
-        <MessageList messages={page.messages} pageAt={state.pageAt} now={now} timeZone={timeZone} tone={tone} label="Messages" changes={watch} />
+        <MessageList messages={page.messages} pageAt={state.pageAt} now={now} timeZone={timeZone} tone={tone} label="Messages" changes={watch} office={office} oneSide={office && page.kind !== "private"} />
+        {noReply("self-center lg:hidden")}
+        {cleared.refusal !== null && (
+          <p role="alert" className="m-0 text-center text-[15px] text-danger">
+            {cleared.refusal}
+          </p>
+        )}
       </div>
       {news && (
         <div className="sticky bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 flex h-0 items-end justify-center lg:bottom-64">
@@ -152,7 +188,7 @@ export function Conversation({ page: first, target, viewer, tone, timeZone, read
         </div>
       )}
       <div ref={end} />
-      <div className={cn("mx-auto w-full max-w-3xl bg-paper lg:sticky lg:z-10", tone === "dark" ? "lg:bottom-3" : "lg:bottom-0")}>
+      <div className={cn("bg-paper lg:sticky lg:z-10", COLUMN, tone === "dark" ? "lg:bottom-3" : "lg:bottom-0")}>
         {/* One line that never leaves the page, so a change in it is read out. */}
         <div role="status" className={cn(signal === "unknown" || signedOut ? "px-4 pb-3.5" : "")}>
           {signedOut ? (
@@ -168,6 +204,18 @@ export function Conversation({ page: first, target, viewer, tone, timeZone, read
             sending && <span className="sr-only">Sending</span>
           )}
         </div>
+        {page.homeownerEmailsOff && page.canWrite && (
+          <div className={cn("pb-3.5", EDGES)}>
+            <div className="panel-cut flex flex-col items-start gap-1 border border-line-strong bg-surface p-4 text-[15px] leading-normal text-ink">
+              <p className="m-0">{emailsOffWords(page)}</p>
+              {viewer.role === "owner" && (
+                <Link to="/office/settings/leads" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4">
+                  Open the switch in Settings
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
         {page.canWrite ? (
           <Composer
             page={page}
@@ -215,20 +263,28 @@ export function BackToMessages({ to }: { to: string }) {
   );
 }
 
-/** The bar over a conversation opened from the list: back, its name, and who is in it. */
-export function ConversationHeader({ title, line, back, tone }: { title: string; line: string | null; back: string; tone: Tone }) {
+export function BackLink({ to, className }: { to: string; className?: string }) {
   return (
-    <div className="border-b border-line-strong px-4 py-3 in-data-[theme=daylight]:border-line/25">
-      <div className="mx-auto flex max-w-3xl items-center gap-3">
-        <Link to={back} aria-label="Back to Messages" className="flex size-12 shrink-0 items-center justify-center border border-accent text-accent in-data-[theme=daylight]:text-ink">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-5.5">
-            <path d="M14.5 5 8 12l6.5 7" />
-          </svg>
-        </Link>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h1 className={cn("m-0 font-heading leading-[1.15] text-ink [overflow-wrap:anywhere]", tone === "daylight" ? "text-[28px] font-bold" : "text-[23px] font-semibold")}>{title}</h1>
-          {line !== null && <p className={cn("m-0 text-ink-muted", tone === "daylight" ? "text-[15px]" : "text-[13px]")}>{line}</p>}
+    <Link to={to} aria-label="Back to Messages" className={cn("flex size-12 shrink-0 items-center justify-center border border-accent text-accent in-data-[theme=daylight]:text-ink", className)}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-5.5">
+        <path d="M14.5 5 8 12l6.5 7" />
+      </svg>
+    </Link>
+  );
+}
+
+/** The bar over a conversation opened from the list: back, its name, and who is in it. */
+export function ConversationHeader({ title, line, back, tone, tools }: { title: string; line: ReactNode; back: string; tone: Tone; tools?: ReactNode }) {
+  return (
+    <div className={cn("border-b border-line-strong py-3 in-data-[theme=daylight]:border-line/25 lg:in-data-wide:sticky lg:in-data-wide:top-[calc(var(--titlebar-h)+0.75rem)] lg:in-data-wide:z-10 lg:in-data-wide:bg-paper lg:in-data-wide:py-5", EDGES)}>
+      <div className={cn("flex items-center gap-3", COLUMN)}>
+        {/* Beside the office's list on a desktop there is nothing to go back to. */}
+        <BackLink to={back} className="lg:in-data-wide:hidden" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h1 className={cn("m-0 font-heading leading-[1.15] text-ink [overflow-wrap:anywhere]", tone === "daylight" ? "text-[28px] font-bold" : "text-[23px] font-semibold lg:in-data-wide:text-[28px]")}>{title}</h1>
+          {line !== null && <p className={cn("m-0 text-ink-muted", tone === "daylight" ? "text-[15px]" : "text-[13px] lg:in-data-wide:text-sm")}>{line}</p>}
         </div>
+        {tools}
       </div>
     </div>
   );

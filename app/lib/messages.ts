@@ -61,6 +61,9 @@ export type Message = {
 };
 export type Conversation = ConversationHead & { version: number; canWrite: boolean; owners: Named[]; homeownerEmailsOff: boolean; older: boolean; messages: Message[] };
 
+/** Who a new message can go to, on its first step. */
+export type Recipients = { jobs: (Named & { line: string })[]; crew: Named[] };
+
 /** What the server answers about an open conversation. */
 export type ConversationAnswer = { kind: "page"; page: Conversation } | { kind: "same" } | { kind: "gone" };
 export type RefusalReason = keyof typeof SEND_REFUSALS;
@@ -192,6 +195,8 @@ const isOffice = (role: AppRole) => (ORG_ROLES as readonly AppRole[]).includes(r
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const listed = (words: readonly string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`);
 
+const firstNames = (people: readonly Named[]) => listed(people.map((p) => firstName(p.name)));
+
 /** "Dana and Sam Miller", or whole names when they don't share the last one. */
 function fullNames(people: readonly Named[]): string {
   const parts = people.map((p) => p.name.trim().split(/\s+/));
@@ -231,14 +236,19 @@ export function peopleLine(c: ConversationHead, viewer: Viewer): string {
 
 const counted = (n: number, one: string, alone: string) => (n === 0 ? [] : [n === 1 ? alone : `${String(n)} ${one}s`]);
 
-/** The last message in a list: who by first name, its words, and how many files. Never a file's name. */
-export function previewOf(row: Pick<MessageRow, "last">): string | null {
+/**
+ * The last message in a list: who by first name, its words, and how many files. Never a file's name. A crew person's own
+ * conversation is already under their name, so their words stand alone.
+ */
+export function previewOf(row: Pick<MessageRow, "last" | "kind">): string | null {
   const { last } = row;
   if (last === null) return null;
   if (last.unsent) return `${last.mine ? "You" : last.author} unsent a message`;
   const files = [...counted(last.photos, "photo", "1 photo"), ...counted(last.pdfs, "PDF", "PDF")].join(", ");
   const words = (last.body ?? "").replace(/\s+/g, " ").trim();
-  return `${last.mine ? "You" : firstName(last.author)}: ${[words, files].filter((part) => part !== "").join(" ")}`;
+  const what = [words, files].filter((part) => part !== "").join(" ");
+  if (row.kind === "direct" && !last.mine && !last.fromOffice) return what;
+  return `${last.mine ? "You" : firstName(last.author)}: ${what}`;
 }
 
 const WEEK = 7;
@@ -290,7 +300,18 @@ export function writeTo(c: ConversationHead, viewer: Viewer, owner: string | nul
   if (owner !== null) return `Write to ${owner}`;
   if (c.kind === "private") return `Write to ${c.name ?? "this channel"}`;
   if (c.kind === "team") return "Write to everyone on the job";
-  return isOffice(viewer.role) ? `Write to ${titleOf(c, viewer)}` : "Write to the office";
+  if (!isOffice(viewer.role)) return "Write to the office";
+  if (c.kind === "company") return `Write to ${c.company?.name ?? "them"}`;
+  if (c.kind === "direct") return `Write to ${firstName(c.person?.name ?? "them")}`;
+  return `Write to ${c.people.length === 0 ? "them" : firstNames(c.people)}`;
+}
+
+/** For the office, before a message is written: everyone who will read it. */
+export function whoSees(c: ConversationHead): string {
+  if (c.kind === "private") return "Only the people in this channel will see this.";
+  if (c.kind === "team") return "Everyone on the job and the office will see this.";
+  const them = c.kind === "company" ? c.company?.name : c.kind === "direct" ? c.person?.name : fullNames(c.people);
+  return `Only ${them ?? ""} and the office will see this.`;
 }
 
 /** Who will see the first message, said before anyone has written. */
@@ -315,5 +336,86 @@ export function sizeLabel(bytes: number): string {
 export function conversationPath(area: string, c: ConversationHead): string {
   const base = `/${area}/messages`;
   if (c.id !== null) return `${base}/${c.id}`;
-  return `${base}/new?kind=${c.kind}${c.job === null ? "" : `&job=${c.job.id}`}`;
+  // Everyone else's company or direct conversation is always their own; the office has to say whose.
+  const whose = area !== "office" ? "" : `${c.company === null ? "" : `&company=${c.company.id}`}${c.person === null ? "" : `&person=${c.person.id}`}`;
+  return `${base}/new?kind=${c.kind}${c.job === null ? "" : `&job=${c.job.id}`}${whose}`;
+}
+
+// ───────────────────────── The office inbox (spec §6) ─────────────────────────
+export const INBOX_SHOWS = ["all", "needs-answer", "for-me", "private"] as const;
+export type InboxShow = (typeof INBOX_SHOWS)[number];
+export const inboxShow = (value: string | null): InboxShow => INBOX_SHOWS.find((s) => s === value) ?? "all";
+
+/** What a filter shows. `for-me`: an owner's own, and every owner's to the office. */
+export function filterInbox(rows: readonly MessageRow[], show: InboxShow, viewer: Viewer): MessageRow[] {
+  switch (show) {
+    case "all":
+      return [...rows];
+    case "needs-answer":
+      return rows.filter((r) => r.needsAnswer);
+    case "for-me":
+      return rows.filter((r) => r.forOwners.some((o) => viewer.role !== "owner" || o.id === viewer.id));
+    case "private":
+      return rows.filter((r) => r.kind === "private");
+  }
+}
+
+export function inboxCounts(rows: readonly MessageRow[], viewer: Viewer): Record<Exclude<InboxShow, "all">, number> {
+  const count = (show: InboxShow) => filterInbox(rows, show, viewer).length;
+  return { "needs-answer": count("needs-answer"), "for-me": count("for-me"), private: count("private") };
+}
+
+export type InboxSection = { title: "Needs an answer" | "Private channels" | "Answered"; rows: MessageRow[] };
+
+/** The list in its parts. Among everything, a private channel shows only while something in it is unread; `found` shows any that match. */
+export function inboxSections(rows: readonly MessageRow[], show: InboxShow, viewer: Viewer, found = false): InboxSection[] {
+  const shown = filterInbox(rows, show, viewer);
+  const sections: InboxSection[] = [
+    { title: "Needs an answer", rows: shown.filter((r) => r.needsAnswer) },
+    { title: "Private channels", rows: shown.filter((r) => r.kind === "private" && (show === "private" || found || r.unread > 0)) },
+    { title: "Answered", rows: shown.filter((r) => !r.needsAnswer && r.kind !== "private") },
+  ];
+  return sections.filter((s) => s.rows.length > 0);
+}
+
+/** "For John". To an owner it is their own; to the office it names the owner when there is one. */
+export function forOwnerLabel(viewer: Viewer, owners: readonly Named[]): string {
+  const own = owners.find((o) => o.id === viewer.id);
+  if (own !== undefined) return `For ${firstName(own.name)}`;
+  const [only, ...others] = owners;
+  return only !== undefined && others.length === 0 ? `For ${firstName(only.name)}` : "For an owner";
+}
+
+/** The tag on a message, or a line of the list, written to an owner by name. */
+export const forTag = (owners: readonly Named[]): string | null => (owners.length === 0 ? null : `For ${firstNames(owners)}`);
+
+/** A job's card: what needs an answer first, then the newest. */
+export function jobRowOrder(a: MessageRow, b: MessageRow): number {
+  const at = (r: MessageRow) => (r.last === null ? 0 : Date.parse(r.last.at));
+  return Number(b.needsAnswer) - Number(a.needsAnswer) || at(b) - at(a);
+}
+
+/** On a job's card, where the job itself needs no saying. */
+export function onJobWords(c: ConversationHead, viewer: Viewer): { title: string; line: string } {
+  if (c.kind === "team") return { title: "Job team", line: c.people.length === 0 ? "Nobody on the crew yet" : firstNames(c.people) };
+  return { title: titleOf(c, viewer), line: c.kind === "company" ? "Trade partner" : c.people.length > 1 ? "Homeowners" : "Homeowner" };
+}
+
+/** One choice under "Who is it for?". */
+export function targetWords(c: ConversationHead): { title: string; line: string } {
+  if (c.kind === "team") return { title: "The job team", line: firstNames(c.people) };
+  if (c.kind === "company") return { title: c.company?.name ?? "", line: listed(c.people.map((p) => p.name)) };
+  return { title: c.people.length > 1 ? "The homeowners" : "The homeowner", line: fullNames(c.people) };
+}
+
+/** Homeowner emails are switched off: what that means for these people. */
+export const emailsOffWords = (c: ConversationHead) => `Homeowner emails are off. ${c.people.length === 0 ? "They" : firstNames(c.people)} will only see this when they open the portal.`;
+
+/** Checks and converts who on a job can be written to, as `message_targets` gives them. The id is there once it has started. */
+export function shapeTargets(raw: unknown, job: Named): ConversationHead[] {
+  return arr(raw, "targets").map((v, i) => {
+    const path = `targets[${String(i)}]`;
+    const o = only(v, ["kind", "company", "people", "conversation"], path);
+    return shapeHead({ id: o.conversation, kind: o.kind, job, company: o.company, person: null, name: null, people: o.people, closed: false }, path);
+  });
 }

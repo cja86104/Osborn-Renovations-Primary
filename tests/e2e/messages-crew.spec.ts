@@ -206,5 +206,5 @@ test("another person's conversation address says it isn't here", async ({ page }
   }
   // Another area's address goes to their own.
   await page.goto("/portal/messages");
-  await expect(page).toHaveURL(/\/field$/);
+  await expect(page).toHaveURL(/\/field\/messages$/);
 });

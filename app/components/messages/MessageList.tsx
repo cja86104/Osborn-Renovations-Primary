@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { TapButton } from "~/components/ui/tap-button";
 import { secondsLeftAt } from "~/lib/conversation-watch";
 import { charCount } from "~/lib/jobs";
-import { authorLabel, clockLabel, dayLabel, leftLabel, MESSAGE_MAX, sizeLabel, type Message, type MessageFile } from "~/lib/messages";
+import { authorLabel, clockLabel, forTag, dayLabel, leftLabel, MESSAGE_MAX, sizeLabel, type Message, type MessageFile } from "~/lib/messages";
 import { cn } from "~/lib/utils";
 import { SIZES, type Tone } from "./tone";
 
@@ -11,8 +11,11 @@ const fileUrl = (id: string) => `/api/files/${id}/url?open=1`;
 
 type Changes = { edit: (id: string, body: string) => Promise<string | null>; unsend: (id: string) => Promise<string | null> };
 
-/** A conversation's messages by day, oldest first: a log, so a new one is read out. */
-export function MessageList({ messages, pageAt, now, timeZone, tone, label, changes }: { messages: Message[]; pageAt: number; now: Date; timeZone: string; tone: Tone; label: string; changes: Changes }) {
+/**
+ * A conversation's messages by day, oldest first: a log, so a new one is read out. `office`: it is the office looking,
+ * which sees who a message was written to; `oneSide`: everyone in the office is on the reader's side.
+ */
+export function MessageList({ messages, pageAt, now, timeZone, tone, label, changes, office = false, oneSide = false }: { messages: Message[]; pageAt: number; now: Date; timeZone: string; tone: Tone; label: string; changes: Changes; office?: boolean; oneSide?: boolean }) {
   const days: { day: string; messages: Message[] }[] = [];
   for (const m of messages) {
     const day = dayLabel(m.sentAt, now, timeZone);
@@ -31,7 +34,7 @@ export function MessageList({ messages, pageAt, now, timeZone, tone, label, chan
                 {m.mine ? "You" : m.author} unsent a message
               </p>
             ) : (
-              <OneMessage key={m.id} message={m} pageAt={pageAt} timeZone={timeZone} tone={tone} changes={changes} />
+              <OneMessage key={m.id} message={m} pageAt={pageAt} timeZone={timeZone} tone={tone} changes={changes} ours={m.mine || (oneSide && m.fromOffice)} forWho={office && m.forOwner !== null ? forTag([{ id: m.id, name: m.forOwner }]) : null} />
             ),
           )}
         </div>
@@ -40,7 +43,7 @@ export function MessageList({ messages, pageAt, now, timeZone, tone, label, chan
   );
 }
 
-function OneMessage({ message: m, pageAt, timeZone, tone, changes }: { message: Message; pageAt: number; timeZone: string; tone: Tone; changes: Changes }) {
+function OneMessage({ message: m, pageAt, timeZone, tone, changes, ours, forWho }: { message: Message; pageAt: number; timeZone: string; tone: Tone; changes: Changes; ours: boolean; forWho: string | null }) {
   const [editing, setEditing] = useState(false);
   const size = SIZES[tone];
   const inside = editing ? (
@@ -53,11 +56,12 @@ function OneMessage({ message: m, pageAt, timeZone, tone, changes }: { message: 
   );
   const padding = cn("flex flex-col gap-2.5 px-4 py-3", size.body);
   return (
-    <article className={cn("flex max-w-[86%] flex-col gap-1.5", m.mine ? "items-end self-end" : "items-start self-start", editing && "w-full")}>
+    <article className={cn("flex max-w-[86%] flex-col gap-1.5 lg:in-data-wide:max-w-[72%]", ours ? "items-end self-end" : "items-start self-start", editing && "w-full")}>
+      {forWho !== null && <span className="hud bg-accent px-1.5 py-1 text-[10px] leading-none font-semibold whitespace-nowrap text-accent-ink">{forWho}</span>}
       <p className={cn("m-0 text-ink-muted", size.name)}>
-        <b className={cn("font-semibold text-ink", m.mine && "in-data-[theme=command]:text-accent")}>{authorLabel(m)}</b> · <span className="tabular font-hud">{clockLabel(new Date(m.sentAt), timeZone)}</span>
+        <b className={cn("font-semibold text-ink", ours && "in-data-[theme=command]:text-accent")}>{authorLabel(m)}</b> · <span className="tabular font-hud">{clockLabel(new Date(m.sentAt), timeZone)}</span>
       </p>
-      {!m.mine ? (
+      {!ours ? (
         <div className={cn("max-w-full border border-line bg-surface in-data-[theme=daylight]:border-line/25", padding)}>{inside}</div>
       ) : tone === "daylight" ? (
         <div className={cn("panel-cut max-w-full bg-brand text-brand-ink [--color-accent:var(--brand-accent-on-primary,#c9c9c9)]", editing && "w-full", padding)}>{inside}</div>

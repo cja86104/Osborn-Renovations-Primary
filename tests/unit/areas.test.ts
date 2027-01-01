@@ -34,6 +34,12 @@ describe("areas", () => {
     expect(areaRedirect("sub", "/office/settings/financial")).toBe("/sub");
   });
 
+  it("Messages moves between areas; one conversation's address goes home (Phase 6A)", () => {
+    expect(areaRedirect("crew", "/portal/messages")).toBe("/field/messages");
+    expect(areaRedirect("owner", "/field/messages")).toBe("/office/messages");
+    expect(areaRedirect("sub", "/office/messages/8d7a3c1e-2f4b-4c6d-9e8f-0a1b2c3d4e5f")).toBe("/sub");
+  });
+
   it("staff outside /office go to the same page in /office", () => {
     expect(areaRedirect("owner", "/portal")).toBe("/office");
     expect(areaRedirect("office", "/field/notifications")).toBe("/office/notifications");

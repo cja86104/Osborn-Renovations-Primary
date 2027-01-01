@@ -236,6 +236,13 @@ describe("changing one's own message", () => {
     expect(posts(s.asked).map((a) => a.body)).toEqual([{ intent: "edit", id: "m1", body: "New" }, { intent: "unsend", id: "m1" }]);
     expect(watch.get().page.messages[0]?.body).toBe("New");
   });
+  it("no reply needed is saved up to the message on the screen, and the tags are checked", async () => {
+    const s = server(({ body }) => (body === null ? same : ok({ ok: true })));
+    const watch = createConversationWatch(page(3, [said(1)]), null, s.ports);
+    expect(await watch.answered(1)).toBeNull();
+    expect(posts(s.asked).map((a) => a.body)).toEqual([{ intent: "answered", seq: 1 }]);
+    expect(s.told).toHaveBeenCalledTimes(1);
+  });
   it("too late is said, and so is no signal", async () => {
     const late = createConversationWatch(page(3, [said(1)]), null, server(() => ok({ ok: false, reason: "too_late", message: "Too late." })).ports);
     expect(await late.edit("m1", "New")).toBe("Too late.");

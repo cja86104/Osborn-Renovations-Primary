@@ -25,6 +25,8 @@ export default [
     // Take payment for a quick job, as crew see it (Phase 5B).
     route("jobs/:jobId/pay", "routes/office.jobs.$jobId.pay.tsx"),
     route("money", "routes/office.money.tsx"),
+    // The list stays beside an open conversation on a desktop (Phase 6A).
+    route("messages", "routes/office.messages.tsx", [index("routes/office.messages._index.tsx"), route(":where", "routes/office.messages.$where.tsx")]),
     route("leads", "routes/office.leads.tsx"),
     route("leads/new", "routes/office.leads.new.tsx"),
     route("leads/:leadId", "routes/office.leads.$leadId.tsx"),
@@ -89,6 +91,8 @@ export default [
   // An open conversation asks these itself, not through the router (Phase 6A).
   route("api/messages/send", "routes/api.messages.send.ts"),
   route("api/messages/files", "routes/api.messages.files.ts"),
+  route("api/messages/inbox", "routes/api.messages.inbox.ts"),
+  route("api/messages/recipients", "routes/api.messages.recipients.ts"),
   route("api/messages/unread", "routes/api.messages.unread.ts"),
   route("api/messages/:conversationId", "routes/api.messages.$conversationId.ts"),
   route("api/cron/outbound", "routes/api.cron.outbound.ts"),

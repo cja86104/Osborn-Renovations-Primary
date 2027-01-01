@@ -6,7 +6,7 @@ export type Area = "office" | "portal" | "sub" | "field";
 export type AreaHome = "/office" | "/portal" | "/sub" | "/field";
 
 /** Pages every area has under its own prefix, so a link to one of them can move between areas. */
-export const AREA_SUBPAGES = ["notifications", "account"] as const;
+export const AREA_SUBPAGES = ["notifications", "account", "messages"] as const;
 
 const AREAS: readonly Area[] = ["office", "portal", "sub", "field"];
 

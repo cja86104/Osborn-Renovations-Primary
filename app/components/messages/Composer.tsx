@@ -100,7 +100,7 @@ export function Composer({ page, viewer, tone, draftKey, send, onSending }: { pa
 
   return (
     <form
-      className="flex flex-col gap-2.5 border-t border-line-strong px-4 pt-3.5 pb-4 in-data-[theme=daylight]:border-line/25"
+      className="flex flex-col gap-2.5 border-t border-line-strong px-4 pt-3.5 pb-4 lg:in-data-wide:px-8 lg:in-data-wide:pb-6 in-data-[theme=daylight]:border-line/25"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();

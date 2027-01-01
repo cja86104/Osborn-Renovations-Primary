@@ -170,8 +170,10 @@ It matches `Crew`, `CrewThread`, `Partner`, `Homeowner` and `States`. New messag
 
 It matches `Main`, `InboxPhone`, `ThreadPhone` and `Office`. The screen says who will see a new message before it is written. Homeowner conversations say "Homeowner emails are off" with the link to Settings · Leads (owners) while the switch is off.
 
-- [ ] **Step 1: Failing tests.** Unit: `filters and counts agree`, `finding asks the server once typing stops, and says when nothing matches`. E2E: `office answers crew, a trade partner and a homeowner from one screen`, `a reply shows who sent it`, `No reply needed clears it, a new message brings it back`, `For John shows only his`, `a new message in two steps, and it says who will see it`, `the job panel lists its conversations and starts one`, `on a phone it is in More, tagged New`, `homeowner emails off is said`.
-- [ ] **Step 2: Implement.** **Step 3:** checks → exit 0. Stop for Chris: `npx playwright test tests/e2e/messages-office.spec.ts tests/e2e/command-shell.spec.ts tests/e2e/job-panel.spec.ts tests/e2e/job-map.spec.ts tests/e2e/phone-width.spec.ts`.
+- [x] **Step 1: Failing tests.** Unit: `filters and counts agree`, `finding asks the server once typing stops, and says when nothing matches`. E2E: `office answers crew, a trade partner and a homeowner from one screen`, `a reply shows who sent it`, `No reply needed clears it, a new message brings it back`, `For John shows only his`, `a new message in two steps, and it says who will see it`, `the job panel lists its conversations and starts one`, `on a phone it is in More, tagged New`, `homeowner emails off is said`.
+- [x] **Step 2: Implement.** **Step 3:** checks → exit 0. Stop for Chris: `npx playwright test tests/e2e/messages-office.spec.ts tests/e2e/command-shell.spec.ts tests/e2e/job-panel.spec.ts tests/e2e/job-map.spec.ts tests/e2e/phone-width.spec.ts`.
+
+**Built 1 Jan 2027.** Also made: `app/lib/inbox-watch.ts`, `use-inbox.ts`, `InboxLine.tsx`, `/api/messages/inbox` and `/api/messages/recipients`. `filterInbox` and `inboxCounts` take who is looking as well. A job's conversations are read by `jobConversations` in `messages.server.ts`, not `jobs.server.ts`. Comparing with the mockups found two faults the tests had missed, each now with a test: a long message made the job panel wider than a phone, and on a desktop a long conversation's name and No reply needed scrolled out of reach. Left for Task 7: making and running private channels; the inbox already lists them.
 
 ### Task 7: Private channels on screen
 

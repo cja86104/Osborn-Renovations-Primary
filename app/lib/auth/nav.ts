@@ -48,6 +48,8 @@ export function navItemsFor(role: AppRole, flags: { hasUnread: boolean; hasUnrea
     case "office":
       return [
         { label: "Job map", to: "/office", icon: "job-map" },
+        // Second (Chris, 1 Jan 2027; locked mockup Main).
+        messagesTile("/office"),
         // Money (Phase 5A): every invoice across jobs.
         { label: "Money", to: "/office/money", icon: "money" },
         // Leads (Phase 2) says New while a lead notification is unread (spec 2026-12-10 §7.1).
