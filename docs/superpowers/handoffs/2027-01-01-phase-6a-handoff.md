@@ -6,7 +6,8 @@ natively, task by task, with no subagents (Chris). The standing rules are in `CL
 "Messages in Postgres", "Lock order for messages", "Message lists and channels", "Message alerts", "Messages on the
 server", "Message screens", "The office inbox" and "Private channels on screen".
 
-**Not signed off yet.** The steps are below. No real message email has been seen arriving yet.
+**Signed off by Chris on 1 Jan 2027.** `npm run db:test` and the permission proof's rerun are green. Whether the message
+emails were seen arriving wasn't recorded.
 
 ## What is built
 
@@ -70,7 +71,8 @@ it and marking read waited on each other in Postgres (0059).
   or person, and guess there is a channel. The spec accepts this (§11).
 - **Not explained yet:** in the full browser run of 1 Jan one job page never answered within 22 s, after a contract was
   countersigned. The signature itself was saved. The same page took 31.7 s on 28 Dec and 16 s on 29 Dec, before messaging.
-  The app sets no time limit on its requests to Supabase, so one that stalls keeps the page waiting.
+  Since the sign-off (1 Jan 2027) a read that gets no answer is given up after 10 s, asked once more for 15 s, and then the
+  page says so with Try again. Saves are never cut short or repeated, so one that stalls still waits.
 - Someone taken off a job or out of a channel gets nothing new from the app at once. A file they had **already opened** can
   still be fetched again for a while by someone who knows how to ask Supabase directly: it keeps a copy for them until their
   sign-in token runs out, or behind a link they kept. They could have saved that file anyway.
@@ -84,4 +86,4 @@ it and marking read waited on each other in Postgres (0059).
 
 ## Next
 
-Chris decides after sign-off: the rest of Phase 6 (the homeowner portal's home, documents, photos), or 5C once he has met John.
+Chris decides: the rest of Phase 6 (the homeowner portal's home, documents, photos), or 5C once he has met John.

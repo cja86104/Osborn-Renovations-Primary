@@ -1,0 +1,43 @@
+/**
+ * The Postgres functions the app calls that can't change anything, so a call that gets no answer may be given up and
+ * made again (read-limit.server.ts). tests/isolated/read-functions.test.ts compares this list with Postgres, in
+ * alphabetical order. Never add a function that saves something: it could then run twice.
+ */
+export const READ_FUNCTIONS: ReadonlySet<string> = new Set([
+  "channel_people",
+  "company_today",
+  "contract_card",
+  "contract_for_signer",
+  "contracts_awaiting_execution",
+  "conversation_for",
+  "conversation_page",
+  "current_contract_template",
+  "current_labor_rate_cents",
+  "homeowner_message_still_due",
+  "inbox_list",
+  "invoice_for_homeowner",
+  "invoices_awaiting_send",
+  "job_contacts",
+  "job_conversations",
+  "job_status_counts",
+  "message_alert_still_due",
+  "message_targets",
+  "money_list",
+  "my_account",
+  "my_contracts",
+  "my_conversations",
+  "my_notification_prefs",
+  "my_payments",
+  "my_proposals",
+  "my_quick_jobs",
+  "my_unread_flags",
+  "payments_card",
+  "proposal_card",
+  "proposal_for_homeowner",
+  "proposal_for_office",
+  "quick_job_card",
+  "quick_job_for_taker",
+  "quick_live_payment",
+  "quick_pay_view",
+  "staff_never_signed_in",
+]);

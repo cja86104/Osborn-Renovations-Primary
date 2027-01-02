@@ -76,7 +76,11 @@ export async function inviteUser(ctx: ServerCtx, input: CreateInvitationInput): 
           p_pay_type: input.pay.type,
           p_amount_cents: input.pay.cents,
         });
-  if (error !== null) throw new InvitationError(error.message, error.code);
+  if (error !== null) {
+    // Only these carry words written to be shown; anything else is Postgres talking, and never reaches the form.
+    if (error.code === "42501" || error.code === "22023" || error.code === "P0002") throw new InvitationError(error.message, error.code);
+    throw error;
+  }
   const operationKey = `invitation:${invitationId}`;
   await deliverDue(
     createSupabaseAdminClient(),

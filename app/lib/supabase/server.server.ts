@@ -2,8 +2,13 @@ import { createServerClient, parseCookieHeader, serializeCookieHeader } from "@s
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "~/lib/database.types";
 import { getServerEnv } from "~/lib/env.server";
+import { withReadLimit } from "~/lib/supabase/read-limit.server";
+import { withRealErrors } from "~/lib/supabase/real-errors.server";
 
 export type AppSupabaseClient = SupabaseClient<Database>;
+
+/** Every client gives up a read that gets no answer and asks once more; fetch is looked up when it is used. */
+const limitedFetch = withReadLimit((input, init) => fetch(input, init));
 
 /**
  * A Supabase client acting as the visitor of this request (cookie session, publishable key).
@@ -13,7 +18,8 @@ export type AppSupabaseClient = SupabaseClient<Database>;
 export function createSupabaseServerClient(request: Request): { supabase: AppSupabaseClient; headers: Headers } {
   const env = getServerEnv();
   const headers = new Headers();
-  const supabase = createServerClient<Database>(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+  const supabase = withRealErrors(createServerClient<Database>(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+    global: { fetch: limitedFetch },
     cookies: {
       getAll() {
         return parseCookieHeader(request.headers.get("Cookie") ?? "");
@@ -27,7 +33,7 @@ export function createSupabaseServerClient(request: Request): { supabase: AppSup
         }
       },
     },
-  });
+  }));
   return { supabase, headers };
 }
 
@@ -37,9 +43,10 @@ export function createSupabaseServerClient(request: Request): { supabase: AppSup
  */
 export function createSupabaseAnonClient(): AppSupabaseClient {
   const env = getServerEnv();
-  return createClient<Database>(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+  return withRealErrors(createClient<Database>(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+    global: { fetch: limitedFetch },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+  }));
 }
 
 /**
@@ -48,7 +55,8 @@ export function createSupabaseAnonClient(): AppSupabaseClient {
  */
 export function createSupabaseAdminClient(): AppSupabaseClient {
   const env = getServerEnv();
-  return createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+  return withRealErrors(createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+    global: { fetch: limitedFetch },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+  }));
 }

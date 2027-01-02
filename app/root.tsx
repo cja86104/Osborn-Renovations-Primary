@@ -12,9 +12,11 @@ import {
 
 import type { Route } from "./+types/root";
 import { NavigationProgress } from "./components/NavigationProgress";
+import { Button } from "./components/ui/button";
 import { Toaster } from "./components/ui/toast";
 import { companyDisplayName, getCompanyPublic } from "./lib/company.server";
 import { iconHref, iconVersion, shortNameFor } from "./lib/pwa/manifest";
+import { isReadTimeout } from "./lib/supabase/read-timeout";
 import { createSupabaseAnonClient } from "./lib/supabase/server.server";
 import { brandCssVariables } from "./lib/theme/brand";
 import { shouldRevalidateBrand } from "./lib/theme/brand-revalidate";
@@ -88,8 +90,13 @@ export default function App() {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   let title = "Something went wrong";
   let details = "Please try again. If it keeps happening, contact the office.";
+  const { pathname, search } = useLocation();
+  const unanswered = isReadTimeout(error);
 
-  if (isRouteErrorResponse(error)) {
+  if (unanswered) {
+    title = "This is taking too long";
+    details = "No answer came back in time, so we stopped waiting. If you were saving something, check whether it saved before you do it again.";
+  } else if (isRouteErrorResponse(error)) {
     if (error.status === 404) {
       title = "Page not found";
       details = "The page you were looking for doesn't exist.";
@@ -101,13 +108,19 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 
   const stack = import.meta.env.DEV && error instanceof Error ? error.stack : undefined;
   // On a dark area's address the page behind is dark (pageSurfaceFor), so the message takes the dark theme's text.
-  const dark = pageSurfaceFor(useLocation().pathname) === "dark";
+  const dark = pageSurfaceFor(pathname) === "dark";
 
   return (
     <main data-theme={dark ? "command" : undefined} className="min-h-dvh px-4 py-16">
       <div className="mx-auto max-w-2xl">
         <h1>{title}</h1>
         <p>{details}</p>
+        {/* A plain link, so it asks for the whole page afresh and works before the page's code runs. */}
+        {unanswered && (
+          <Button asChild variant={dark ? "accent" : "primary"} className="mt-6">
+            <a href={`${pathname}${search}`}>Try again</a>
+          </Button>
+        )}
         {stack !== undefined && (
           <pre className="mt-6 overflow-x-auto text-sm">
             <code>{stack}</code>

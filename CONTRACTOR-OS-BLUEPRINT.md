@@ -391,7 +391,7 @@ The homeowner opens one link and always knows three things: what's happening, wh
 
 ### Messaging (every role)
 
-**Status (1 Jan 2027):** Phase 6A is built (migrations 0055–0059) and waits for Chris's sign-off; handoff `docs/superpowers/handoffs/2027-01-01-phase-6a-handoff.md`. Mockups `docs/design/2027-01-01-phase-6a-mockups/`; plan `docs/superpowers/plans/2027-01-01-phase-6a-messaging.md`. Design: `docs/superpowers/specs/2027-01-01-phase-6a-messaging-design.md`.
+**Status (1 Jan 2027):** Phase 6A is built (migrations 0055–0059) and signed off by Chris on 1 Jan 2027; handoff `docs/superpowers/handoffs/2027-01-01-phase-6a-handoff.md`. Mockups `docs/design/2027-01-01-phase-6a-mockups/`; plan `docs/superpowers/plans/2027-01-01-phase-6a-messaging.md`. Design: `docs/superpowers/specs/2027-01-01-phase-6a-messaging-design.md`.
 
 A simple in-app chat so anyone on a job can reach the office or the owner without texts or personal phone numbers. Modelled on the messaging in Auntie's Tykes, which works well in daily use (reference only; no code is copied).
 
@@ -879,6 +879,8 @@ Newest last. Each entry names what changed and where the blueprint now says it.
 | 30 Dec 2026 | 5C (QuickBooks Online) is parked, and 5A and 5B stay unsigned, until Chris meets with John. Phase 6 goes ahead first, starting with messaging | Chris | Phase 5 · Payments and QuickBooks Online; Phase 6 · Homeowner portal |
 | 30 Dec 2026 | A message sent directly to the owner also lands in the shared office inbox, so owner and office both see it. Message alerts go by email only for now, no texts | Chris | Phase 6 · Messaging |
 | 1 Jan 2027 | Messages to the office that nobody reads are emailed to office staff only; John is emailed only for ones marked For John, or for all of them when there are no office staff. Phase 6A (messaging) design approved (spec `docs/superpowers/specs/2027-01-01-phase-6a-messaging-design.md`) | Chris | Phase 6 · Messaging |
+| 1 Jan 2027 | Phase 6A (messaging) signed off by Chris (handoff `docs/superpowers/handoffs/2027-01-01-phase-6a-handoff.md`). Phase 6 itself stays open until the payment run with John | Chris | Phase 6 · Homeowner portal |
+| 1 Jan 2027 | Reading from the database has a time limit: one more try, then the page says so. Saves are never cut short or sent twice | Chris | Security, testing, observability and deployment |
 
 ## Optional client work after the core
 
