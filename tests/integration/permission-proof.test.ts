@@ -89,12 +89,16 @@ async function appLink(identity: TestIdentity, fileId: string): Promise<string |
   return getFileUrl(await ctxFor(identity, subCompanyOf(identity)), fileId);
 }
 
-/** A direct storage request for the file's stored object, made with the person's own session. */
+/**
+ * A direct storage request for the file's stored object, made with the person's own session. It asks storage itself each
+ * time (`cacheNonce`): Supabase's download cache hands someone the copy it gave them before, until their sign-in token
+ * runs out, without asking again who may read it (Supabase docs, "Authenticated URLs and CDN caching").
+ */
 async function downloads(identity: TestIdentity, fileId: string): Promise<boolean> {
   const row = await adminClient().from("files").select("bucket, path").eq("id", fileId).single();
   if (row.error !== null) throw new Error(`file ${fileId}: ${row.error.message}`);
   const client = await signInAs(identity);
-  return (await client.storage.from(row.data.bucket).download(row.data.path)).error === null;
+  return (await client.storage.from(row.data.bucket).download(row.data.path, { cacheNonce: crypto.randomUUID() })).error === null;
 }
 
 /** File rows the person can select directly on the given jobs. */

@@ -50,7 +50,7 @@ Phase 6's own sign-off still waits on John's payment run (5A and 5B).
 ## Final review
 
 A self-review by the author (no subagent, Chris's instruction) against the spec, the mockups and the plan's Review Focus.
-Every Review Focus item has a test. The permission proof found no leak. What the review and the comparisons with the mockups
+Every Review Focus item has a test. The permission proof found no leak in the app or the database rules. What the review and the comparisons with the mockups
 found, all fixed, each with a test:
 
 - A conversation opens at its newest message, so a long one hid its name and the way back, on phones everywhere and on the
@@ -68,6 +68,12 @@ it and marking read waited on each other in Postgres (0059).
 - The history says that a message was sent, when and by whom, never its words, and never that a conversation is private.
   An owner reading the raw history through the API (no screen shows it) could still notice messages that belong to no job
   or person, and guess there is a channel. The spec accepts this (§11).
+- **Not explained yet:** in the full browser run of 1 Jan one job page never answered within 22 s, after a contract was
+  countersigned. The signature itself was saved. The same page took 31.7 s on 28 Dec and 16 s on 29 Dec, before messaging.
+  The app sets no time limit on its requests to Supabase, so one that stalls keeps the page waiting.
+- Someone taken off a job or out of a channel gets nothing new from the app at once. A file they had **already opened** can
+  still be fetched again for a while by someone who knows how to ask Supabase directly: it keeps a copy for them until their
+  sign-in token runs out, or behind a link they kept. They could have saved that file anyway.
 - No texts, no voice notes and no sending while offline: voice and offline come with the field app (Phase 8).
 
 ## Before John uses it
